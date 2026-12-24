@@ -223,23 +223,13 @@ export function benchmarkRows(b: BenchmarkView): TableData {
 
 // -- Predicted against measured ------------------------------------------------------------------------
 
-const CALIBRATION = "calibration (in-sample)";
-
 /** Predicted and measured epoch time of every run with both, on log axes, with the diagonal of a
- * perfect prediction. Calibration runs (the ones that set a constant) are told apart from the
- * validation ones. */
+ * perfect prediction. */
 export function scatterOption(rows: RunPredictionRow[], names: Map<string, string>, t: ChartTheme): EChartsCoreOption {
   const pts = rows.flatMap((r) => (r.predicted_s != null && r.measured_s != null ? [r] : []));
   const values = pts.flatMap((r) => [r.predicted_s!, r.measured_s!]);
   const lo = Math.pow(10, Math.floor(Math.log10(Math.min(...values, 10)) ));
   const hi = Math.pow(10, Math.ceil(Math.log10(Math.max(...values, 100))));
-  const dot = (kind: string, color: string) => ({
-    type: "scatter",
-    name: kind === "Calibration" ? msg("pred.kind.calibration") : msg("pred.kind.validation"),
-    data: pts.filter((r) => (r.kind === CALIBRATION) === (kind === "Calibration")).map((r) => ({ value: [r.predicted_s!, r.measured_s!], run: r.run_id, error: r.error_pct })),
-    symbolSize: 11,
-    itemStyle: { color, borderColor: t.surface, borderWidth: 1.5, opacity: 0.9 },
-  });
   const axis = (name: string) => ({ type: "log" as const, min: lo, max: hi, name, nameLocation: "middle" as const, nameGap: 30, ...axisName(t), axisLabel: axisLabel(t, { formatter: (v: number) => fmtSpan(v) }), ...quiet, ...gridLines(t) });
   return {
     ...base(t, { left: 56, right: 24, top: 16, bottom: 48 }),
@@ -255,15 +245,20 @@ export function scatterOption(rows: RunPredictionRow[], names: Map<string, strin
     yAxis: { ...axis(msg("pred.c.measuredAxis")), nameLocation: "end" as const, nameGap: 12, nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13, align: "left" } },
     series: [
       { type: "line", name: msg("pred.c.perfectPred"), data: [[lo, lo], [hi, hi]], symbol: "none", silent: true, lineStyle: { width: 1.5, type: [5, 5] as number[], color: t.ink2 } },
-      dot("Validation", t.accent),
-      dot("Calibration", t.series[1] ?? t.valLoss),
+      {
+        type: "scatter",
+        name: msg("cmp.chart.run"),
+        data: pts.map((r) => ({ value: [r.predicted_s!, r.measured_s!], run: r.run_id, error: r.error_pct })),
+        symbolSize: 11,
+        itemStyle: { color: t.accent, borderColor: t.surface, borderWidth: 1.5, opacity: 0.9 },
+      },
     ],
   };
 }
 
 export function runsTable(rows: RunPredictionRow[], names: Map<string, string>): TableData {
   return {
-    header: [msg("cmp.chart.run"), msg("pred.cost.gpu"), msg("pred.c.hPredEpoch"), msg("pred.r.hError"), msg("pred.r.hBenchmark"), msg("pred.r.hError"), msg("pred.c.hMeasEpoch"), msg("pred.r.hKind")],
+    header: [msg("cmp.chart.run"), msg("pred.cost.gpu"), msg("pred.c.hPredEpoch"), msg("pred.r.hError"), msg("pred.r.hBenchmark"), msg("pred.r.hError"), msg("pred.c.hMeasEpoch")],
     rows: rows.map((r) => [
       names.get(r.run_id) ?? r.run_id,
       r.gpu ?? "-",
@@ -272,7 +267,6 @@ export function runsTable(rows: RunPredictionRow[], names: Map<string, string>):
       r.benchmark_s?.toFixed(1) ?? "-",
       fmtError(r.benchmark_error_pct),
       r.measured_s?.toFixed(1) ?? "-",
-      r.kind,
     ]),
   };
 }

@@ -64,7 +64,7 @@ export function estimate(over: Partial<PredictionView["answer"]> = {}, trust: Pa
       energy_epoch_wh: 4.2,
       energy_total_wh: 62.9,
       bottleneck: "compute",
-      speedup: 1.91,
+      warning: "", speedup: 1.91,
       efficiency: 0.96,
       train_ips_per_gpu: 26,
       throughput_source: "FLOPs only",
@@ -124,8 +124,8 @@ export function quality(): QualityView {
     curve: [1, 2, 3, 4].map((e) => ({ epoch: e, val_f1: 0.2 * e, train_f1: 0.25 * e })),
     notes: [],
     groups: [
-      { gpu: "Tesla T4", kind: "validation (out-of-sample)", n: 46, median_abs_pct: 16.7, mean_signed_pct: -3.2, within_pct: 0.565 },
-      { gpu: "Tesla T4", kind: "calibration (in-sample)", n: 4, median_abs_pct: 9.4, mean_signed_pct: -4.4, within_pct: 0.75 },
+      { gpu: "Tesla T4", n: 46, median_abs_pct: 16.7, mean_signed_pct: -3.2, within_pct: 0.565 },
+      { gpu: "Tesla V100", n: 4, median_abs_pct: 9.4, mean_signed_pct: -4.4, within_pct: 0.75 },
     ],
     done: 186,
     total: 186,
@@ -139,7 +139,7 @@ export function scaling(): PredictorScalingView {
 }
 
 export function prediction(id: string, over: Partial<RunPredictionRow> = {}): RunPredictionRow {
-  return { run_id: id, gpu: "Tesla T4", gpu_known: true, n_gpus: 2, batch_per_gpu: 48, img_size: 224, n_train: 5000, predicted_s: 120, measured_s: 100, error_pct: 20, predicted_wh: 4, measured_wh: 3.5, kind: "validation (out-of-sample)", throughput: "FLOPs only", skipped: "", notes: [], ...over };
+  return { run_id: id, gpu: "Tesla T4", gpu_known: true, n_gpus: 2, batch_per_gpu: 48, img_size: 224, n_train: 5000, predicted_s: 120, measured_s: 100, error_pct: 20, predicted_wh: 4, measured_wh: 3.5, throughput: "FLOPs only", skipped: "", notes: [], ...over };
 }
 
 export function runPredictions(rows: RunPredictionRow[], running = false): RunPredictions {

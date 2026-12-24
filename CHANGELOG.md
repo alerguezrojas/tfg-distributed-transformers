@@ -11,8 +11,17 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   para datasets que no se leen de un fichero suelto. En el terminal, `scripts/predict.py --monitor-set --sample`
   ([`docs/explicar.md`](docs/explicar.md)).
 
+- **Rango probable del tiempo también en fp32** (*Predictor*, *Lanzar*, `paravit estimate`): entre 0,84 y 1,19 veces lo
+  predicho, con 28 configuraciones ya entrenadas.
+
 ### Cambiado
 
+- **El tiempo en precisión completa (fp32) se predice mucho mejor.** Antes solo contaba los FLOPs y se equivocaba hasta
+  6 veces en EfficientNet y ConvNeXt; ahora usa los tres términos, como AMP, y el error medio frente a entrenamientos
+  reales es del 11 %. ConvNeXt es la excepción: en fp32 tarda entre 1,5 y 2,9 veces lo predicho, y la web avisa y
+  recomienda AMP ([`docs/performance_model.md`](docs/performance_model.md), §8 y §11).
+- *Lanzar* enseña el error típico del predictor medido con todos los runs reales de cada GPU y precisión.
+- *Predictor → ¿Acierta?* ya no separa calibración y validación: ningún run fija las velocidades del predictor.
 - Donde la web enseña un mapa de Grad-CAM dice que es orientativo: según la red, puede no señalar lo que el modelo usa.
 
 ### Corregido

@@ -8,9 +8,8 @@ predictor needs is listed with the reason, never guessed.
 
 Profiling a model outside the curated table needs torch, so it happens in a child process
 (``profiles.ProfileStore``) and the first pass over the logs can take a while: it runs in a
-background thread and ``snapshot`` reports how far it has got. Calibration against validation:
-only the single-GPU fp32 ViT-B on a T4 pinned a constant (the MFU, docs/performance_model.md, 4);
-every other run is a test the predictor did not see.
+background thread and ``snapshot`` reports how far it has got. No run set the speeds it is judged by:
+they come from benchmarks (docs/performance_model.md, 8).
 """
 from __future__ import annotations
 
@@ -35,12 +34,6 @@ from src.runs.run_check import (
 )
 from src.runs.run_registry import RunInfo, discover_benchmark_csvs
 
-#: The one setup whose own measurement set a constant of the predictor (MFU, section 4 of
-#: docs/performance_model.md): single-GPU fp32 ViT-B on a T4.
-CALIBRATION_MODEL = "vit_base_patch16_224"
-CALIBRATION_GPU = "Tesla T4"
-IN_SAMPLE = "calibration"
-OUT_OF_SAMPLE = "validation"
 WITHIN_PCT = 20.0            # "close" for the share of runs inside +-20 %
 
 
@@ -59,7 +52,6 @@ class RunPrediction:
     error_pct: float | None          # (predicted - measured) / measured, in percent
     predicted_wh: float | None
     measured_wh: float | None
-    kind: str                        # IN_SAMPLE or OUT_OF_SAMPLE
     throughput: str                  # where the predicted throughput comes from, in words
     skipped: str = ""                # why there is no estimate ("" when there is)
     notes: tuple[str, ...] = field(default_factory=tuple)
@@ -75,15 +67,7 @@ class RunCheck:
     benchmark: Measured | None
     no_benchmark: str                # why there is none ("" when there is)
     rows: list[CheckRow]
-    kind: str
     partial_energy: bool = False     # the run measured the energy of one of its GPUs
-
-
-def kind_of(strategy: str, precision: str, model: str, gpu: str | None) -> str:
-    """Calibration (in-sample) for the setup that pinned the MFU, validation otherwise."""
-    pinned = (strategy == "single" and precision == "fp32"
-              and model.split(".", 1)[0] == CALIBRATION_MODEL and gpu == CALIBRATION_GPU)
-    return IN_SAMPLE if pinned else OUT_OF_SAMPLE
 
 
 @dataclass(frozen=True)
@@ -192,11 +176,8 @@ class RunEngine:
                                 real_energy_per_epoch(frame) if whole else None)
         prior = (expected_best_f1(run.model, inputs.n_train)[0]
                  if inputs.dataset == PRIOR_DATASET and inputs.n_train else None)
-        known = gpu_spec(inputs.gpu) if inputs.gpu else None
         return RunCheck(inputs=inputs, estimate=estimate, benchmark=benchmark, no_benchmark=why,
                         rows=check_rows(estimate, benchmark, measured, prior),
-                        kind=kind_of(inputs.strategy, inputs.precision, run.model,
-                                     known.name if known else inputs.gpu),
                         partial_energy=not whole and real_energy_per_epoch(frame) is not None)
 
     def predict_run(self, run: RunInfo, reports: Sequence) -> RunPrediction | None:
@@ -217,7 +198,6 @@ class RunEngine:
             predicted_s=estimate.predicted_s, measured_s=estimate.measured_s,
             error_pct=estimate.error_pct, predicted_wh=estimate.energy_wh,
             measured_wh=real_energy_per_epoch(frame),
-            kind=kind_of(inputs.strategy, inputs.precision, run.model, gpu),
             throughput=self._describe(estimate.throughput_model) if estimate.predicted_s else "",
             skipped=estimate.skipped, notes=tuple(estimate.notes), benchmark_s=benchmark_s,
             benchmark_error_pct=error_pct(benchmark_s, estimate.measured_s))
@@ -275,7 +255,6 @@ def typical_abs_error(errors: Sequence[float]) -> float | None:
 @dataclass(frozen=True)
 class ErrorGroup:
     gpu: str
-    kind: str
     n: int
     median_abs_pct: float
     mean_signed_pct: float
@@ -283,13 +262,13 @@ class ErrorGroup:
 
 
 def error_groups(records: Sequence[RunPrediction]) -> list[ErrorGroup]:
-    """Error of the epoch time per GPU and kind (calibration or validation), largest group first."""
-    groups: dict[tuple[str, str], list[float]] = {}
+    """Error of the epoch time per GPU, largest group first."""
+    groups: dict[str, list[float]] = {}
     for r in records:
         if r.error_pct is not None and r.gpu:
-            groups.setdefault((r.gpu, r.kind), []).append(r.error_pct)
-    out = [ErrorGroup(gpu=g, kind=k, n=len(v), median_abs_pct=statistics.median(abs(e) for e in v),
+            groups.setdefault(r.gpu, []).append(r.error_pct)
+    out = [ErrorGroup(gpu=g, n=len(v), median_abs_pct=statistics.median(abs(e) for e in v),
                       mean_signed_pct=statistics.fmean(v),
                       within_pct=sum(abs(e) <= WITHIN_PCT for e in v) / len(v))
-           for (g, k), v in groups.items()]
-    return sorted(out, key=lambda g: (-g.n, g.gpu, g.kind))
+           for g, v in groups.items()]
+    return sorted(out, key=lambda g: (-g.n, g.gpu))

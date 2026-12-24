@@ -75,6 +75,13 @@ describe("Predictor page", () => {
     expect(screen.getByText(/It comes from 70 similar setups .* in 8 of every 10 .* with a new dataset, in 64 %/)).toBeInTheDocument();
   });
 
+  it("puts next to the figures why a run will take clearly longer, instead of the range", async () => {
+    mockApi({ ...API, "/api/predictor/estimate": estimate({ warning: "ConvNeXt in fp32 trained slower." }) });
+    renderAt("/predictor");
+    expect(await screen.findByText("ConvNeXt in fp32 trained slower.")).toBeInTheDocument();
+    expect(screen.queryByText(/^No likely range/)).toBeNull();
+  });
+
   it("opens with the sentence and the four figures of the default configuration", async () => {
     mockApi(API);
     renderAt("/predictor");
@@ -166,8 +173,8 @@ describe("Predictor page", () => {
     await userEvent.click(screen.getByRole("button", { name: "How accurate it is" }));
     expect(screen.queryByRole("heading", { name: "Time per epoch" })).toBeNull();
     const table = await screen.findByRole("table", { name: /Error of the predicted epoch time by GPU/ });
-    expect(within(table).getByText("Validation")).toBeInTheDocument();
-    expect(within(table).getByText("Calibration")).toBeInTheDocument();
+    expect(within(table).getByText("Tesla T4")).toBeInTheDocument();
+    expect(within(table).getByText("Tesla V100")).toBeInTheDocument();
   });
 
   it("sets the predictor against the real runs, one machine at a time", async () => {

@@ -1193,8 +1193,6 @@ export const en = {
   "pred.view.settings": "Choose settings",
   "pred.view.accuracy": "How accurate it is",
   "pred.view.benchmark": "Benchmarks",
-  "pred.kind.validation": "Validation",
-  "pred.kind.calibration": "Calibration",
 
   // Predictor limits (bottleneck)
   "pred.limit.compute": "compute",
@@ -1242,7 +1240,7 @@ export const en = {
   "pred.set.energy": "Energy per epoch",
   "pred.set.saturated": "It is the smallest batch, from 16 up, within 5 % of the fastest one: a larger one takes more memory and saves almost no time.",
   "pred.set.fastest": "It is the largest batch compared: with the smaller ones, from 16 up, every epoch takes over 5 % longer.",
-  "pred.set.blind": "There are no measurements of speed by batch for this GPU: this is the largest one compared.",
+  "pred.set.blind": "There is no speed by batch for this network and this GPU: this is the largest one compared.",
   "pred.set.largest": "It is the largest batch that fits in the GPU's memory.",
   "pred.set.fewer": "There are {n} GPUs, but with {used} every epoch takes the same or nearly (under 5 % more).",
   "pred.set.pipeline": "The network does not fit in one GPU, so it is split in two.",
@@ -1282,7 +1280,7 @@ export const en = {
   "pred.form.diskRam": "dataset in memory (no disk)",
   "pred.form.rc": "Measured img/s",
   "pred.form.rcHint": "One GPU, fp32, from a benchmark. Empty: none.",
-  "pred.form.transferred": "Mixed precision is moved here from another GPU by its datasheet.",
+  "pred.form.transferred": "The speed is moved here from another GPU by its datasheet.",
   "pred.form.nameplate": "Power is a nameplate estimate.",
   "pred.form.range": "Between {min} and {max}.",
 
@@ -1478,9 +1476,8 @@ export const en = {
   "pred.q.errRunning": "Still checking the runs: {done} of {total}.",
   "pred.q.checking": "Checking the runs of logs/ against the predictor...",
   "pred.q.noData": "No run has the data the predictor needs (GPU, dataset size, batch).",
-  "pred.q.errCaption": "Error of the predicted epoch time by GPU and kind of run",
+  "pred.q.errCaption": "Error of the predicted epoch time by GPU",
   "pred.q.hGpu": "GPU",
-  "pred.q.hKind": "Kind",
   "pred.q.hRuns": "Runs",
   "pred.q.hMedian": "Median error",
   "pred.q.hBias": "Bias",
@@ -1517,9 +1514,8 @@ export const en = {
   "pred.r.hPredicted": "Predicted",
   "pred.r.hMeasured": "Measured",
   "pred.r.hError": "Error",
-  "pred.r.hKind": "Kind",
   "pred.r.hNotes": "Notes",
-  "pred.r.howto": "Predicted is the time of an epoch (training plus validation) for the run's own setup; measured is the median of its epochs without the first, which pays the warm-up. A positive error means the predictor was slower than the run. Calibration is the setup that set the MFU constant (one GPU, fp32, ViT-B on a T4); every other run is validation. Linear probes are left out: the predictor models full fine-tuning.",
+  "pred.r.howto": "Predicted is the time of an epoch (training plus validation) for the run's own setup; measured is the median of its epochs without the first, which pays the warm-up. A positive error means the predictor was slower than the run. The predictor's speeds come from benchmarks, not from these runs. Linear probes are left out: the predictor models full fine-tuning.",
 
   // Predictor charts
   "pred.c.valF1": "Validation F1",
@@ -2503,8 +2499,6 @@ export const en = {
   "console.cmp.inspection": "The run records inspection data (monitor or X-ray): the measured epochs include that cost, which the predictor does not model.",
   "console.cmp.perRank": "With several GPUs, the measured values are those of process 0.",
   "console.cmp.splitMemory": "With the model split across GPUs, the measured peak is that of the fullest GPU, while the predictor gives the mean per stage: the GPU with the embedding or the head comes out above it.",
-  "console.cmp.inSample": "Calibration: this setup set one of the predictor's constants.",
-  "console.cmp.outOfSample": "Validation: the predictor's constants did not come from this setup.",
   "console.cmp.notes": "Predictor notes ({n})",
   "console.cmp.throughput": "Throughput from: {what}.",
   "nav.live": "Active",

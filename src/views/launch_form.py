@@ -21,7 +21,7 @@ from src.jobs.spec import (CONFIGS_DIR, FNS, INSPECTS, LAYERS, OVERRIDE_KEYS, PR
                            TRACES, JobSpec)
 from src.performance_model import (
     DEFAULT_MICRO_BATCHES, MODEL_TABLE, THROUGHPUT_FITS, THROUGHPUT_MEASURED, USABLE_VRAM_FRACTION,
-    ModelSpec, estimate_vram_gb, gpu_spec, predict,
+    ModelSpec, estimate_vram_gb, gpu_spec, predict, slow_in_fp32,
 )
 from src.prediction_range import time_range
 from src.training.strategies import available_strategies, get_strategy
@@ -298,12 +298,15 @@ def form_problems(values: FormValues, spec: JobSpec) -> list[str]:
 # ── Estimate ─────────────────────────────────────────────────────────────────────────
 
 #: Typical error of the predictor, by how the throughput is obtained (docs/performance_model.md
-#: section 8 and "Validación con entrenamientos reales"). Time per epoch of real trainings,
-#: mean absolute error.
-_ERR_THREE_TERM = {"RTX 3060 Ti": 8, "Tesla T4": 15, "Tesla V100": 13}      # calibrated GPUs
+#: section 8 and "Validación con entrenamientos reales"). Time per epoch of real trainings, mean
+#: absolute error over the different setups (``scripts/prediction_range_study.py report``, 24/12/2026).
+#: The V100 has no such training in fp32: its figure is the one of its benchmarks, each network left out.
+_ERR_THREE_TERM = {"amp": {"RTX 3060 Ti": 11, "Tesla T4": 17, "Tesla V100": 15},
+                   "fp32": {"RTX 3060 Ti": 11, "Tesla T4": 11, "Tesla V100": 14}}
+_ERR_SLOW_FP32 = "1.5 to 2.9 times slower"       # ConvNeXt, performance_model.slow_in_fp32
 _ERR_TRANSFERRED = "20 to 45 %"      # datasheet transfer to a GPU without its own fit (19 % at
                                      # 512 px on the 3060 Ti, x1.46 on the T4 at 224 px)
-_ERR_FLOPS_ONLY = "50 % or more"     # MFU only (fp32/tf32/bf16): 54 % at 512 px, 114 % at 224 px
+_ERR_FLOPS_ONLY = "50 % or more"     # MFU only (tf32/bf16): 54 % at 512 px, 114 % at 224 px
 _ERR_MEMORY = "about 4 %"            # 150 measured peaks, in-sample (AMP 3.9 %, fp32 2.3 %)
 
 
@@ -329,15 +332,17 @@ class Estimate:
     notes: tuple[str, ...] = ()
 
 
-def time_error_text(gpu: str, precision: str, throughput_model: str) -> tuple[str, bool]:
+def time_error_text(gpu: str, precision: str, throughput_model: str, model: str = "") -> tuple[str, bool]:
     """``(typical error of the time per epoch, throughput fitted on this GPU)`` for this case."""
     spec = gpu_spec(gpu)
     own = spec is not None and spec.name in THROUGHPUT_FITS
     if throughput_model == THROUGHPUT_MEASURED:
         return "calibrated with a measurement", True
     if throughput_model == "three-term":
+        if slow_in_fp32(model, precision):
+            return _ERR_SLOW_FP32, False
         if own:
-            return f"about {_ERR_THREE_TERM.get(spec.name, 15)} %", True
+            return f"about {_ERR_THREE_TERM[precision].get(spec.name, 15)} %", True
         return _ERR_TRANSFERRED, False
     return _ERR_FLOPS_ONLY, False
 
@@ -401,7 +406,7 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
     capacity = gpu.vram_gb
     limit = free_gb if free_gb is not None else capacity * USABLE_VRAM_FRACTION
     fits = p.vram_per_gpu_gb <= limit
-    error, calibrated = time_error_text(gpu.name, precision, p.throughput_model)
+    error, calibrated = time_error_text(gpu.name, precision, p.throughput_model, p.model_name)
     around = time_range(p, n_train, uncounted=uncounted or _deep_or_uncounted(spec))
     return Estimate(
         gpu=gpu.name, n_gpus=n, epoch_s=p.time_per_epoch_total_s, total_s=p.time_total_s,

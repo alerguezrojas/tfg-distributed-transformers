@@ -583,13 +583,13 @@ La pestaña activa viaja en la URL (`?tab=architecture`) y `?theme=dark|light` f
 |---|---|
 | `GET /api/predictor/options` | `PredictorOptions`: modelos de la tabla y los ya perfilados, GPU de `GPU_TABLE` (con su ajuste de throughput), estrategias, precisiones, discos, resoluciones, presets de dataset, valores por omisión y límites |
 | `GET /api/predictor/estimate?model=&gpu=&strategy=&n_gpus=&precision=&batch=&img_size=&train=&val=&epochs=...` | `PredictionView`: frase, tiempo por época (entrenamiento + validación) y total, memoria por GPU y si cabe, energía, cuello de botella, tablas de fórmulas (tiempo, memoria, energía), supuestos y el error del predictor en esa GPU (`trust`) |
-| `GET /api/predictor/quality?...` | `QualityView`: F1 esperado (prior empírico), curva y error del predictor por GPU separando calibración (*in-sample*) y validación (*out-of-sample*) |
+| `GET /api/predictor/quality?...` | `QualityView`: F1 esperado (prior empírico), curva y error del predictor por GPU |
 | `GET /api/predictor/recommend?model=&gpu=&n_gpus=&train=...&hours=` | `RecommendView`: batch, estrategia y precisión para una red, unas GPU y un tiempo, con las épocas que caben (y las que cabrían si cada época tardase más, según el error mediano en esa GPU) y los batches comparados. La regla está en `src/recommend.py` |
 | `GET /api/predictor/scaling?...` | `PredictorScalingView`: 1, 2, 4 y 8 GPUs (aceleración, eficiencia, cuello de botella, memoria y energía) y coste en la nube |
 | `GET /api/predictor/benchmarks` y `/benchmarks/{id}?epochs=` | Informes de `paravit benchmark` de `logs/` y su lectura (rendimiento por lote, memoria, precisión, DDP, coste) |
 | `GET /api/predictor/runs` | `RunPredictions`: cada run de `logs/` predicho con la configuración que registró (manifiesto primero, luego el log), con su error |
 | `GET /api/runs/{id}/prediction` | `PredictionSetup`: el formulario de un run (o por qué no se puede), para el enlace "Predict this configuration" |
-| `GET /api/runs/{id}/estimate` | `RunLiveEstimate`: la respuesta del predictor para la configuración que registró el run, sin sus medidas (tiempo por época, imágenes por segundo de un proceso sin el límite de disco, con la sincronización y la burbuja, y la capacidad de cómputo de una GPU, pico de memoria en GB decimales como `max_memory_allocated`, energía, cuello de botella y si es calibración o validación), o por qué no la hay. Es lo que compara la consola con lo que mide el run; un run que aún entrena también la tiene |
+| `GET /api/runs/{id}/estimate` | `RunLiveEstimate`: la respuesta del predictor para la configuración que registró el run, sin sus medidas (tiempo por época, imágenes por segundo de un proceso sin el límite de disco, con la sincronización y la burbuja, y la capacidad de cómputo de una GPU, pico de memoria en GB decimales como `max_memory_allocated`, energía y cuello de botella), o por qué no la hay. Es lo que compara la consola con lo que mide el run; un run que aún entrena también la tiene |
 
 Todos los parámetros se validan con listas blancas o rangos (422 si no). El nombre de una GPU tal
 como lo registra un run (`Tesla V100-PCIE-32GB`) se resuelve a su entrada de la tabla. La API sigue
@@ -1170,11 +1170,11 @@ etiqueta de los pesos se ignora). API en `src/api/model_catalog.py` (lógica), `
 - `tests/unit/test_model_cards.py` construye cada red (en `meta`) y comprueba que las cifras
   versionadas son las suyas; si falla tras subir timm, se regenera el JSON y se revisa el cambio.
 
-### Predictor: calibración y validación
+### Predictor: cómo se comprueba con los runs
 
-El predictor solo se calibró con una configuración: un run `single`, fp32, ViT-B en la T4 (fijó
-MFU = 0,17). Solo esos runs se marcan "calibration (in-sample)"; todos los demás son "validation
-(out-of-sample)" y los errores de ambos grupos no se mezclan. El tiempo de época que se predice y se
+Las velocidades del predictor salen de benchmarks (`docs/performance_model.md`, §8), no de los runs con los
+que se compara; hasta la 1.18.0 había una excepción, el ViT-B en fp32 en la T4, que fijaba el MFU.
+El tiempo de época que se predice y se
 compara incluye la validación; el medido es la mediana de las épocas sin la primera. Los runs de
 máquinas distintas no se promedian: el error se lee por GPU, y "All GPUs, mixed" lo dice.
 

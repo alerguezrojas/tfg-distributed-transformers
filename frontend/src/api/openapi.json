@@ -5460,11 +5460,6 @@
             "title": "Gpu",
             "type": "string"
           },
-          "kind": {
-            "description": "calibration (in-sample) | validation (out-of-sample)",
-            "title": "Kind",
-            "type": "string"
-          },
           "mean_signed_pct": {
             "title": "Mean Signed Pct",
             "type": "number"
@@ -5485,7 +5480,6 @@
         },
         "required": [
           "gpu",
-          "kind",
           "n",
           "median_abs_pct",
           "mean_signed_pct",
@@ -10475,6 +10469,12 @@
           "vram_gb": {
             "title": "Vram Gb",
             "type": "number"
+          },
+          "warning": {
+            "default": "",
+            "description": "Why the run will take clearly longer than this, or empty.",
+            "title": "Warning",
+            "type": "string"
           }
         },
         "required": [
@@ -10516,7 +10516,7 @@
             "type": "boolean"
           },
           "throughput_fit": {
-            "description": "measured | transferred | none: whether the AMP throughput fit was measured on this GPU or moved from another by the datasheets.",
+            "description": "measured | transferred | none: whether the throughput fit was measured on this GPU or moved from another by the datasheets.",
             "title": "Throughput Fit",
             "type": "string"
           },
@@ -12177,12 +12177,6 @@
             "description": "GPU a benchmark has to run on to be comparable.",
             "title": "Gpu"
           },
-          "kind": {
-            "default": "",
-            "description": "calibration (in-sample) | validation (out-of-sample)",
-            "title": "Kind",
-            "type": "string"
-          },
           "no_benchmark": {
             "default": "",
             "description": "Why no benchmark report can be compared.",
@@ -12524,12 +12518,6 @@
             ],
             "title": "Img Size"
           },
-          "kind": {
-            "default": "",
-            "description": "calibration (in-sample) | validation (out-of-sample)",
-            "title": "Kind",
-            "type": "string"
-          },
           "n_gpus": {
             "anyOf": [
               {
@@ -12772,11 +12760,6 @@
             "title": "Img Size",
             "type": "integer"
           },
-          "kind": {
-            "description": "calibration (in-sample) | validation (out-of-sample)",
-            "title": "Kind",
-            "type": "string"
-          },
           "measured_s": {
             "anyOf": [
               {
@@ -12869,7 +12852,6 @@
           "run_id",
           "gpu_known",
           "img_size",
-          "kind",
           "throughput"
         ],
         "title": "RunPredictionRow",

@@ -17,16 +17,17 @@ from pathlib import Path
 from src.api import predictor_schemas
 from src.i18n import cat, fmt_int, tr
 from src.api.predictor_runs import (
-    IN_SAMPLE, OUT_OF_SAMPLE, RunEngine, error_groups, kind_of, typical_abs_error,
+    RunEngine, error_groups, typical_abs_error,
 )
 from src.api.profiles import ProfileStore
 from src.api.service import RunStore
 from src.cloud_cost import estimate_costs
 from src.performance_model import (
     DEFAULT_MICRO_BATCHES, DISK_RIO, GPU_TABLE, MODEL_TABLE, N_FULL_TRAIN, N_SUBSET_TRAIN,
-    STRATEGIES, THROUGHPUT_FITS, ModelSpec, Prediction, gpu_spec, predict, predict_quality, throughput_fit,
+    STRATEGIES, THROUGHPUT_FITS, THROUGHPUT_THREE_TERM, ModelSpec, Prediction, gpu_spec, predict, predict_quality,
+    slow_in_fp32, slow_in_fp32_note, throughput_fit,
 )
-from src.prediction_range import COVERAGE, NEW_DATASET_COVERAGE, time_range
+from src.prediction_range import COVERAGE, time_range
 from src.recommend import epochs_in, recommend
 from src.run_manifest import read_config_line, read_manifest
 from src.views import predictor_tables as tables
@@ -222,7 +223,11 @@ def _time_range(pred: Prediction, n_train: int) -> predictor_schemas.TimeRange |
     return predictor_schemas.TimeRange(
         epoch_low_s=epoch_s * fit.low, epoch_high_s=epoch_s * fit.high, total_low_s=total_s * fit.low,
         total_high_s=total_s * fit.high, setups=fit.setups, coverage=COVERAGE,
-        new_dataset_coverage=NEW_DATASET_COVERAGE)
+        new_dataset_coverage=fit.new_dataset)
+
+
+def _slower(pred: Prediction) -> bool:
+    return pred.throughput_model == THROUGHPUT_THREE_TERM and slow_in_fp32(pred.model_name, pred.precision)
 
 
 def estimate(predictor: Predictor, params: predictor_schemas.PredictorParams) -> predictor_schemas.PredictionView:
@@ -244,7 +249,8 @@ def estimate(predictor: Predictor, params: predictor_schemas.PredictorParams) ->
         sentence=prediction_line(plan, n_trust.median_abs_pct),
         epoch_s=pred.time_per_epoch_total_s, train_epoch_s=pred.time_per_epoch_train_s,
         eval_epoch_s=pred.time_per_epoch_eval_s, total_s=pred.time_total_s,
-        train_total_s=pred.time_total_train_s, range=_time_range(pred, p.train), epochs=p.epochs, batch_per_gpu=pred.batch_per_gpu,
+        train_total_s=pred.time_total_train_s, range=_time_range(pred, p.train),
+        warning=slow_in_fp32_note() if _slower(pred) else "", epochs=p.epochs, batch_per_gpu=pred.batch_per_gpu,
         vram_gb=pred.vram_per_gpu_gb, gpu_vram_gb=gpu.vram_gb, fits=pred.fits_in_memory,
         recommended_batch=pred.recommended_batch, energy_epoch_wh=pred.energy_per_epoch_wh,
         energy_total_wh=pred.energy_total_wh, bottleneck=pred.bottleneck, speedup=pred.speedup,
@@ -287,16 +293,11 @@ def quality(predictor: Predictor, params: predictor_schemas.PredictorParams) -> 
         curve=[predictor_schemas.QualityPoint(epoch=e, val_f1=v, train_f1=t)
                for e, v, t in zip(q.curve_epochs, q.curve_val_f1, q.curve_train_f1, strict=True)],
         notes=list(q.notes),
-        groups=[predictor_schemas.ErrorGroupRow(gpu=g.gpu, kind=_kind_label(g.kind), n=g.n,
+        groups=[predictor_schemas.ErrorGroupRow(gpu=g.gpu, n=g.n,
                                       median_abs_pct=g.median_abs_pct,
                                       mean_signed_pct=g.mean_signed_pct, within_pct=g.within_pct)
                 for g in error_groups(snap.records)],
         done=snap.done, total=snap.total, running=snap.running)
-
-
-def _kind_label(kind: str) -> str:
-    return {IN_SAMPLE: "calibration (in-sample)",
-            OUT_OF_SAMPLE: "validation (out-of-sample)"}.get(kind, kind)
 
 
 # ── Scaling and cost ───────────────────────────────────────────────────────────────────────
@@ -556,7 +557,7 @@ def run_predictions(predictor: Predictor) -> predictor_schemas.RunPredictions:
         run_id=r.run_id, gpu=r.gpu, gpu_known=r.gpu_known, n_gpus=r.n_gpus,
         batch_per_gpu=r.batch_per_gpu, img_size=r.img_size, n_train=r.n_train,
         predicted_s=r.predicted_s, measured_s=r.measured_s, error_pct=r.error_pct,
-        predicted_wh=r.predicted_wh, measured_wh=r.measured_wh, kind=_kind_label(r.kind),
+        predicted_wh=r.predicted_wh, measured_wh=r.measured_wh,
         throughput=r.throughput, skipped=r.skipped, notes=list(r.notes),
         benchmark_s=r.benchmark_s, benchmark_error_pct=r.benchmark_error_pct) for r in snap.records]
     return predictor_schemas.RunPredictions(rows=rows, done=snap.done, total=snap.total, running=snap.running)
@@ -626,8 +627,7 @@ def run_live_estimate(predictor: Predictor, run: RunInfo) -> predictor_schemas.R
         eval_epoch_s=est.eval_s, train_samples_per_s=est.process_rate,
         compute_samples_per_s=est.train_ips_per_gpu, vram_gb=est.vram_gb,
         energy_epoch_wh=est.energy_wh, throughput=describe_throughput(est.throughput_model),
-        bottleneck=est.bottleneck,
-        kind=kind_of(inputs.strategy, inputs.precision, run.model, gpu), **common)
+        bottleneck=est.bottleneck, **common)
 
 
 def run_check(predictor: Predictor, run: RunInfo) -> predictor_schemas.RunCheckView:
@@ -647,7 +647,7 @@ def run_check(predictor: Predictor, run: RunInfo) -> predictor_schemas.RunCheckV
         inp.precision, f"{inp.img_size} px")))
     view = predictor_schemas.RunCheckView(
         available=bool(c.rows), setup=setup, no_prediction=c.estimate.skipped,
-        prediction_notes=list(c.estimate.notes), kind=_kind_label(c.kind),
+        prediction_notes=list(c.estimate.notes),
         benchmark_id=c.benchmark.report if c.benchmark else None, no_benchmark=c.no_benchmark,
         benchmark_notes=list(c.benchmark.notes) if c.benchmark else [], gpu=gpu,
         run_notes=[tr("This run recorded the energy of only one of its GPUs, so it is not compared.",
