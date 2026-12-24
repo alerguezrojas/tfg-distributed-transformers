@@ -13,8 +13,8 @@
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.18.0** (24/12/2026): explicar una respuesta y el rango probable del tiempo. No
-queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
+**Dónde estamos:** publicada la **1.19.0** (24/12/2026): explicar las muestras del monitor y predecir bien en fp32.
+No queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
 
 **Para retomar (23/12/2026), en este orden:**
@@ -52,15 +52,15 @@ cambió el código).
    guardados; en cinco de los seis colapsos provocados, desde el batch 51; en Swin no se detecta ([`inspeccion.md`](inspeccion.md)).
    **Explicar una respuesta (24/12, en la 1.18.0):** `paravit explain` y un botón en *Probar una imagen*
    enseñan qué partes sostienen la respuesta y comprueban si el mapa señala algo ([`explicar.md`](explicar.md)).
-   **Explicar las muestras del monitor (24/12, sin publicar):** el mismo mapa en *Errores* → *Muestras*, y un aviso donde
+   **Explicar las muestras del monitor (24/12, en la 1.19.0):** el mismo mapa en *Errores* → *Muestras*, y un aviso donde
    se enseña Grad-CAM.
    **Rango probable del tiempo (24/12, en la 1.18.0):** el predictor dice entre qué valores quedará el
    tiempo (×0,92 a ×1,39 en precisión mixta y con las GPU ya medidas), comprobado con redes y datasets dejados fuera
    ([`performance_model.md`](performance_model.md), §11).
-   **Predicción en fp32 (24/12, sin publicar):** los tres términos también en precisión completa, con 28 entrenamientos
+   **Predicción en fp32 (24/12, en la 1.19.0):** los tres términos también en precisión completa, con 28 entrenamientos
    nuevos para comprobarlo (11 % de error; antes, hasta 6 veces) y su propio rango. ConvNeXt en fp32 tarda más de lo
    predicho: se avisa ([`performance_model.md`](performance_model.md), §8).
-   **Siguiente:** capturas y guía de uso con la versión actual; con acceso a VERODE o Kaggle, el diagnóstico multi-GPU.
+   **Siguiente:** con acceso a VERODE o Kaggle, el diagnóstico multi-GPU.
    **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los

@@ -105,10 +105,15 @@ fórmulas de tiempo `max(cómputo, I/O) + sincronización`, memoria, energía, c
 escalado de 1 a 8 GPU y coste en proveedores de nube. La derivación completa del modelo está en
 [`docs/performance_model.md`](performance_model.md).
 
-`--model` acepta cualquier modelo de timm. Los seis de la tabla del predictor están calibrados;
-el resto se perfila automáticamente (parámetros y FLOPs medidos sin GPU) y su memoria de
-activaciones se estima por regla, sin calibrar, lo que se indica en la salida. Para esos modelos
-se pueden ajustar `--in-chans`, `--num-classes` e `--img-size`.
+`--model` acepta cualquier modelo de timm. Los seis de la tabla del predictor ya traen sus datos;
+el resto se perfila automáticamente (parámetros, FLOPs y bytes que guarda para el paso hacia atrás,
+medidos sin GPU), lo que se indica en la salida. Para esos modelos se pueden ajustar `--in-chans`,
+`--num-classes` e `--img-size`.
+
+Si la configuración se parece a las ya entrenadas, añade un **rango probable** del tiempo
+([de dónde sale](performance_model.md#11-rango-probable-del-tiempo-24122026)). En `amp` y `fp32` la velocidad
+sale de medidas en una RTX 3060 Ti, una T4 y una V100; en otras GPU se traslada con su ficha técnica, y
+en `bf16` y `tf32` es solo orientativa. ConvNeXt en `fp32` tarda más de lo predicho, y la salida lo avisa.
 
 ```text
 vit_base_patch16_224 · Tesla T4 · ddp ×2 · amp · 5,000 imgs/epoch
@@ -788,9 +793,10 @@ que hace la aplicación y, debajo, la lista de runs.
 | **En curso** | Entrenamientos y benchmark en marcha, cola, trabajos lanzados desde la web, clústeres remotos y avisos del navegador |
 | **Comparar** | Hasta 12 runs de un mismo dataset, elegidos en tarjetas: si la diferencia es significativa, qué ajustes cambian y cuánto cuesta cada uno |
 | **Lanzar** | Pestaña de entrenamiento (formulario, estimación y comprobaciones) y pestaña de benchmark de esta máquina |
-| **Predictor** | Tiempo, memoria y energía de una configuración, los ajustes recomendados para una red, unas GPU y unas horas (*Elegir ajustes*), su error frente a runs reales y los informes de benchmark |
+| **Predictor** | Tiempo, memoria y energía de una configuración, con su rango probable; los ajustes recomendados para una red, unas GPU y unas horas (*Elegir ajustes*); su error frente a runs reales y los informes de benchmark |
 | **Dataset** | Clases, particiones y resultados de cada dataset; en *Explorar*, los de MedMNIST que se pueden descargar |
 | **Modelos** | Catálogo de redes a la misma escala y ficha de cada una; en *Explorar*, redes de timm para probar |
+| **Espacio** | Qué ocupa cada run en `logs/` y `checkpoints/`, y borrar los pesos que ya no hagan falta |
 
 **Explorar.** Cada recomendación dice su motivo. Una descarga sigue aunque se cierre la web, y
 después se puede abrir *Lanzar* ya relleno con ese dataset o esa red. Desde el terminal es
@@ -809,6 +815,12 @@ de imagen, opciones de memoria, lote y precisión. Si falta algo, la página dic
 ![Comparación de dos runs](img/web/comparar.png)
 
 ![Un paso de entrenamiento, módulo a módulo](img/web/radiografia.png)
+
+![Predicción de una configuración, con su rango probable](img/web/predictor.png)
+
+**En qué se apoya una respuesta.** En *Errores* → *Muestras* (runs con `--monitor`) y en *Probar una imagen*,
+un botón tapa la imagen por partes y colorea las que sostienen la respuesta del modelo. Necesita los pesos
+guardados del run. Dice qué usa el modelo, no si hace bien en usarlo ([cómo leerlo](explicar.md)).
 
 Las pestañas *Errores* y *Dentro del modelo* necesitan datos que se capturan al entrenar: `--monitor`
 para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la radiografía y la red en
