@@ -605,6 +605,32 @@ def import_cmd(
             console.print(f"[yellow]not copied:[/] {escape(path)} ({title})", soft_wrap=True)
 
 
+@app.command("copies")
+def copies_cmd(
+    dataset: str = typer.Argument(..., help="Registry name: panda or medmnist_*."),
+    save: bool = typer.Option(False, "--save", help="Update src/explore/copies.json, what the web shows."),
+) -> None:
+    """Search a dataset for repeated or nearly repeated images, above all test samples that are also in
+    train (their metric is partly memory). Reads the images of this machine; no GPU."""
+    from src.explore import copies
+    from src.explore.data_paths import dataset_root
+
+    root = dataset_root(dataset)
+    try:
+        if root is None:
+            raise copies.NotSupported(f"{dataset}: its images are not on this machine (paravit doctor)")
+        found = copies.scan(dataset, root)
+    except (copies.NotSupported, OSError) as exc:
+        console.print(f"[red]{exc}[/]", soft_wrap=True)
+        raise typer.Exit(1) from None
+    console.print(f"{found['groups']} groups of copies, {found['different_label']} with different labels")
+    for split, c in found["splits"].items():
+        leaked = "" if split == "train" else f", {len(c['in_train'])} with a copy in train"
+        console.print(f"  {split}: {c['copies']} of {c['n']} samples have a copy{leaked}")
+    if save:
+        copies.save(dataset, found)
+
+
 @app.command()
 def compact(
     logs: Path = typer.Option(ROOT / "logs", "--logs", help="Folder of the runs."),

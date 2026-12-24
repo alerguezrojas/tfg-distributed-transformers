@@ -360,3 +360,33 @@ def test_the_real_worker_reports_every_registered_dataset(tmp_path):
     assert found["panda"]["ordinal"] is True and found["medmnist_chest"]["task"] == "multilabel"
     assert len(found["bigearthnet"]["classes"]) == 19
     assert json.loads((tmp_path / "real.json").read_text())      # kept for the next time
+
+
+# ── Copies between splits ──────────────────────────────────────────────────────
+
+def test_the_copies_are_the_ones_of_the_report(tmp_path, monkeypatch):
+    from src.explore import copies
+
+    file = tmp_path / "copies.json"
+    found = {"groups": 3, "different_label": 1, "splits": {
+        "train": {"n": 100, "copies": 4, "in_train": []}, "test": {"n": 40, "copies": 3, "in_train": ["a", "b"]}}}
+    copies.save("panda", found, file)
+    copies.save("medmnist_derma", {**found, "splits": {"test": {"n": 40, "copies": 2, "in_train": []}}}, file)
+    saved = copies.report
+    monkeypatch.setattr(copies, "report", lambda name: saved(name, file))
+    client = _client(tmp_path)
+    view = client.get("/api/datasets/panda").json()["copies"]
+    assert view["reading"].startswith("At least 5.0% of test has a copy in train")
+    assert view["splits"] == [{"split": "train", "n": 100, "copies": 4, "in_train": None},
+                              {"split": "test", "n": 40, "copies": 3, "in_train": 2}]
+    derma = client.get("/api/datasets/medmnist_derma").json()["copies"]["reading"]
+    assert derma.startswith("No copy of a test or validation sample was found in train. By lesion there are many more")
+    assert client.get("/api/datasets/sicapv2").json()["copies"] is None
+    copies.save("medmnist_chest", {**found, "splits": {"test": {"n": 400, "copies": 7, "in_train": [3]}}}, file)
+    assert client.get("/api/datasets/medmnist_chest").json()["copies"]["reading"].startswith(
+        "Copies found in train: 1, less than 1%")
+    copies.save("medmnist_chest", {**found, "splits": {"val": {"n": 78, "copies": 34, "in_train": list(range(30))},
+                                                       "test": {"n": 156, "copies": 64, "in_train": list(range(58))}}}, file)
+    es = client.get("/api/datasets/medmnist_chest", headers={"X-Paravit-Lang": "es"}).json()["copies"]["reading"]
+    assert es.startswith("Al menos el 37 % de test y el 38 % de validación tiene una copia en train")
+

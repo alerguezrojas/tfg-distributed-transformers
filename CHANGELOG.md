@@ -17,6 +17,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Copias entre particiones** (`paravit copies`, y en la página de cada dataset): cuántas muestras de test
+  tienen en train la misma imagen o casi. En PANDA son 89 de 1590 y el QWK apenas cambia al quitarlas; en
+  BreastMNIST, 58 de 156 ([`docs/datasets/copias.md`](docs/datasets/copias.md)).
 - **Espacio en disco en la web** (página *Espacio*, `/disk`): qué ocupa cada run en logs y checkpoints,
   cuánto no tiene run identificado y cuánto queda libre. Desde ella se borran los checkpoints de un run terminado,
   con confirmación: ya no se podrá reanudar, evaluar ni predecir con él, y no hay papelera
