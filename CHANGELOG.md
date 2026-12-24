@@ -4,6 +4,14 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Cambiado
+
+- **Tema e idioma** se eligen con dos interruptores deslizantes en el menú: claro, el del sistema u oscuro, e inglés o
+  español. En el móvil caben en una línea con el buscador.
+- En oscuro, los botones principales son azules y no amarillos.
+- La CI deja de estar en rojo por CVE-2026-137940 de Pillow: está en `ImageMath`, que el proyecto no usa, y no tiene
+  versión corregida. Cualquier otro aviso la sigue bloqueando.
+
 ## [1.19.0] - 2026-12-24
 
 ### Añadido

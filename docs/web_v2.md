@@ -642,7 +642,7 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   página, separados por reglas. Una tarjeta dentro de otra pierde el marco.
 - **Claro:** página blanca, tarjetas gris claro de 24 px de radio sin borde, botones redondos y azul para la
   métrica de validación. **Oscuro:** casi negro, tarjetas de 12 px con un filete, botones de 6 px,
-  violeta para los datos y lima solo en la acción principal.
+  violeta para los datos y azul solo en la acción principal. Tema e idioma se eligen con `SlideSwitch`.
 - **Letra:** títulos con remates (`.display`: Georgia o la equivalente del sistema) en los dos temas; el
   resto y todas las cifras, en Inter si está instalada y, si no, en Archivo variable, auto-alojada (CSP
   `font-src 'self'`). Cifras

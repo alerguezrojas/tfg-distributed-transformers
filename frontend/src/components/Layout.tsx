@@ -1,3 +1,4 @@
+import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { LANGS, useLang, useT, type Lang } from "../i18n";
@@ -10,11 +11,12 @@ import { useTheme, type ThemeMode } from "../lib/theme";
 import { cn } from "../lib/utils";
 import { CommandPalette } from "./CommandPalette";
 import { Cover } from "./landing/Cover";
+import { SlideSwitch } from "./ui/SlideSwitch";
 
 const MODES = [
-  { value: "system", label: "theme.system" },
-  { value: "light", label: "theme.light" },
-  { value: "dark", label: "theme.dark" },
+  { value: "light", label: "theme.light", icon: Sun },
+  { value: "system", label: "theme.system", icon: Monitor },
+  { value: "dark", label: "theme.dark", icon: Moon },
 ] as const;
 
 /** The pages of the dashboard: what is trained, and what helps to decide what to train. */
@@ -121,35 +123,21 @@ export function Layout() {
   );
 }
 
-/** Language and theme, in words. */
+/** Theme and language: two sliding switches. "System" is the middle position of the theme. */
 function Preferences() {
   const { mode, setMode } = useTheme();
   const { lang, setLang } = useLang();
   const t = useT();
   return (
     <>
-      <Choice<Lang> label={t("lang.label")} options={LANGS.map((l) => ({ value: l, label: t(`lang.${l}`) }))} value={lang} onChange={setLang} />
-      <Choice<ThemeMode> label={t("theme.label")} options={MODES.map((m) => ({ value: m.value, label: t(m.label) }))} value={mode} onChange={setMode} />
+      <SlideSwitch<ThemeMode>
+        label={t("theme.label")}
+        options={MODES.map(({ value, label, icon: Icon }) => ({ value, label: t(label), face: <Icon size={14} aria-hidden /> }))}
+        value={mode}
+        onChange={setMode}
+      />
+      <SlideSwitch<Lang> label={t("lang.label")} options={LANGS.map((l) => ({ value: l, label: t(`lang.${l}`), face: l.toUpperCase() }))} value={lang} onChange={setLang} />
     </>
-  );
-}
-
-/** A few words to choose from, the chosen one in ink. */
-function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
-  return (
-    <div role="group" aria-label={label} className="flex basis-full gap-3 max-lg:basis-auto">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={o.value === value}
-          onClick={() => onChange(o.value)}
-          className={cn("min-h-6 cursor-pointer text-xs", o.value === value ? "font-medium text-ink underline underline-offset-4" : "text-ink-2 hover:text-ink")}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
   );
 }
 
