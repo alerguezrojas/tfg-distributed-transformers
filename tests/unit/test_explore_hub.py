@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from src.api.app import create_app  # noqa: E402
 from src.explore import hub  # noqa: E402
 
+REAL_DOWNLOAD = hub.download
 PICTURE = "https://datasets-server.huggingface.co/assets/{k}.png"
 
 
@@ -160,6 +161,60 @@ def test_text_columns_with_few_values_are_offered_but_not_taken_as_the_class(cli
     assert got["labels"][0]["declared"] is False
 
 
+@pytest.mark.parametrize("column,figures,expected", [
+    ("dr_grade", {"min": 0, "max": 4, "histogram": {"hist": [5, 4, 3, 2, 1]}}, (("0", "1", "2", "3", "4"), (5, 4, 3, 2, 1))),
+    ("dr_grade", {"min": 0, "max": 4, "histogram": {"hist": [5, 4, 3, 3]}}, (("0", "1", "2", "3", "4"), None)),   # its last bar is two numbers
+    ("age", {"min": 0, "max": 90, "histogram": {"hist": [1] * 10}}, None),
+    ("label", {"min": 0, "max": 99, "histogram": {"hist": [1] * 10}}, (tuple(map(str, range(100))), None)),
+    ("shift", {"min": -3, "max": 3}, None), ("always", {"min": 1, "max": 1}, None), ("empty", {}, None),
+])
+def test_whole_numbers_can_be_classes(column, figures, expected):
+    assert hub._numbers(column, {"column_type": "int", "column_statistics": figures}) == expected
+    assert hub._numbers(column, {"column_type": "float", "column_statistics": figures}) is None
+
+
+def test_a_dataset_of_more_than_a_thousand_classes_has_classes(client, net):
+    names = [f"c{k}" for k in range(1001)]
+    net.answers["/info"] = {"dataset_info": {"d": {"features": {"image": {"_type": "Image"}, "label": {"_type": "ClassLabel", "names": names}},
+                                                   "splits": {"train": {"num_examples": 9}}}}}
+    got = client.get("/api/explore/hub/dataset", params={"dataset": "ana/flowers"}).json()
+    assert (got["fit"], got["labels"][0]["n_classes"], len(got["labels"][0]["classes"])) == ("labelled", 1001, 1000)
+
+
+def test_an_old_name_leads_to_the_one_it_has_now(client, net):
+    net.answers["/api/datasets/flowers"] = FLOWERS
+    assert client.get("/api/explore/hub/dataset", params={"dataset": "flowers"}).json()["fit"] == "labelled"
+    assert any("/info?dataset=ana%2Fflowers" in url for url in net.asked)
+
+
+def test_pictures_for_adults_only_are_not_served(client, net):
+    net.answers["/api/datasets/ana/flowers"] = {**FLOWERS, "tags": ["not-for-all-audiences"]}
+    for route in ("samples", "picture", "dataset"):
+        assert client.get(f"/api/explore/hub/{route}", params={"dataset": "ana/flowers"}).status_code == 404
+    assert not any("/rows" in url or "/first-rows" in url for url in net.asked)
+
+
+def test_another_page_of_the_browser_cannot_ask(client, net):
+    for site, status in (("cross-site", 403), ("same-site", 403), ("same-origin", 200), ("none", 200)):
+        assert client.get("/api/explore/hub/search", params={"q": "blood"}, headers={"Sec-Fetch-Site": site}).status_code == status
+
+
+def test_a_search_without_connection_says_it_in_the_language_of_the_request(client, monkeypatch):
+    def down(*_, **__):
+        raise urllib.error.URLError("down")
+    hub.forget()
+    monkeypatch.setattr(hub, "download", REAL_DOWNLOAD)
+    monkeypatch.setattr(hub._opener, "open", down)
+    r = client.get("/api/explore/hub/search", params={"q": "blood"}, headers={"X-Paravit-Lang": "es"})
+    assert r.status_code == 503 and "No se puede conectar" in r.json()["detail"]
+
+
+def test_opening_one_that_was_found_does_not_ask_what_is_known(client, net):
+    client.get("/api/explore/hub/search", params={"q": "flowers"})
+    client.get("/api/explore/hub/dataset", params={"dataset": "ana/flowers"})
+    assert not any(urlsplit(url).path == "/api/datasets/ana/flowers" for url in net.asked)
+
+
 def test_several_labels_per_image_are_recognised(net):
     names = {"_type": "ClassLabel", "names": ["a", "b", "c"]}
     assert hub._names({"_type": "Sequence", "feature": names}) == (True, ["a", "b", "c"])
@@ -176,6 +231,8 @@ def test_several_labels_per_image_are_recognised(net):
     ({}, {"/info": {"dataset_info": {}}}, "no_viewer"),
     ({}, {"/info": {"dataset_info": {"d": {"features": {"text": {"_type": "Value"}}, "splits": {}}}}}, "no_images"),
     ({}, {"/info": {"dataset_info": {"d": {"features": {"image": {"_type": "Image"}}, "splits": {"train": {}}}}}, "/statistics": 404}, "unlabelled"),
+    ({}, {"/info": {"dataset_info": {"d": {"features": {"images": [{"_type": "Image"}]}, "splits": {"train": {}}}}}}, "several"),
+    ({}, {"/info": {"dataset_info": {"d": {"features": {"images": {"_type": "List", "feature": {"_type": "Image"}}}, "splits": {}}}}}, "several"),
 ])
 def test_what_cannot_be_learnt_from_says_why(client, net, over, answers, fit):
     net.answers.update({"/api/datasets/ana/flowers": {**FLOWERS, **over}, **answers})
@@ -212,7 +269,22 @@ def test_samples_come_from_all_along_the_split(client, net):
 
 def test_samples_fall_back_to_the_first_rows(net):
     net.answers["/rows"] = 502
-    assert len(hub.spread_samples("ana/flowers")) == 10
+    samples, spread = hub.spread_samples("ana/flowers")
+    assert (len(samples), spread) == (10, False)
+
+
+def test_a_busy_viewer_is_not_taken_for_one_that_cannot_jump(client, net):
+    net.answers["/rows"] = 503
+    assert client.get("/api/explore/hub/samples", params={"dataset": "ana/flowers"}).status_code == 503
+    net.answers["/rows"] = _rows(1)
+    assert client.get("/api/explore/hub/samples", params={"dataset": "ana/flowers"}).json()["spread"] is True
+
+
+def test_only_formats_of_pictures_are_opened():
+    out = io.BytesIO()
+    Image.new("RGB", (9, 9)).save(out, "EPS")
+    with pytest.raises(hub.HubError):
+        hub._thumbnail(out.getvalue())
 
 
 def test_a_picture_is_encoded_again_and_small(client, net):

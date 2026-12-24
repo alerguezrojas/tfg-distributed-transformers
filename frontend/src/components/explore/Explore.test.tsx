@@ -159,7 +159,7 @@ describe("Datasets of Hugging Face", () => {
       "/api/explore/datasets": exploreDatasets(),
       "/api/explore/hub/search": { text: "", datasets: [hubDataset()] },
       "/api/explore/hub/dataset": hubDetail(),
-      "/api/explore/hub/samples": { samples: [{ k: 0, labels: { label: "rose" } }, { k: 1, labels: { label: "tulip" } }] },
+      "/api/explore/hub/samples": { spread: true, samples: [{ k: 0, labels: { label: "rose" } }, { k: 1, labels: { label: "tulip" } }] },
     });
     renderAt("/datasets?view=explore");
     await userEvent.click(await screen.findByRole("button", { name: "Flowers" }));
@@ -175,8 +175,8 @@ describe("Datasets of Hugging Face", () => {
   it("lets the column with the class be chosen", async () => {
     const classes = [{ name: "f", count: 2 }, { name: "m", count: 1 }];
     mockApi({
-      "/api/explore/hub/dataset": hubDetail({ fit: "choose", labels: [{ column: "dx", multi: false, declared: false, classes: [{ name: "nevus", count: 3 }] }, { column: "sex", multi: false, declared: false, classes }] }),
-      "/api/explore/hub/samples": { samples: [{ k: 0, labels: { dx: "nevus", sex: "f" } }] },
+      "/api/explore/hub/dataset": hubDetail({ fit: "choose", labels: [{ column: "dx", multi: false, declared: false, n_classes: 1, classes: [{ name: "nevus", count: 3 }] }, { column: "sex", multi: false, declared: false, n_classes: 2, classes }] }),
+      "/api/explore/hub/samples": { spread: true, samples: [{ k: 0, labels: { dx: "nevus", sex: "f" } }] },
     });
     renderAt("/datasets?view=explore&ds=ana/flowers");
     expect(await screen.findByRole("img", { name: "nevus" })).toBeInTheDocument();

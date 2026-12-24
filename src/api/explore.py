@@ -70,7 +70,7 @@ def _pct(value: float) -> str:
 
 
 def _outline(m: catalog.TimmModel) -> list[es.OutlineRun]:
-    shape = catalog.shapes().get(m.architecture)
+    shape = catalog.shape_of(m)
     return [es.OutlineRun(blocks=n, grid=g, channels=c, attention=a) for n, g, c, a in shape.runs] if shape else []
 
 

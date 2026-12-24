@@ -21,7 +21,8 @@ import { fmtMetric } from "../lib/utils";
 export function DatasetsPage() {
   const t = useT();
   const { explore, text, search, set, patch } = useCatalogView();
-  const hub = explore ? (search.get("hub") ?? "") : "";
+  const asked = (search.get("hub") ?? "").trim().slice(0, 80);
+  const hub = explore && asked.length > 1 ? asked : "";
   const open = explore ? (search.get("ds") ?? "") : "";
   return (
     <Page className="flex flex-col gap-5">

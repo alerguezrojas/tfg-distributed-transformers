@@ -5,14 +5,23 @@ La búsqueda sale del equipo: solo se hace cuando se pide (nunca al escribir) y 
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from starlette.responses import Response
 
 from src.api import explore_schemas as es
 from src.explore import hub
 from src.i18n import tr
 
-router = APIRouter(prefix="/api/explore/hub", tags=["explore"])
+MAX_CLASSES = 1000                   # listed; how many there are is always said
+
+
+def _from_here(sec_fetch_site: str | None = Header(None, include_in_schema=False)) -> None:
+    """These routes go out to the internet: another page open in the browser cannot make them do it."""
+    if sec_fetch_site in ("cross-site", "same-site"):
+        raise HTTPException(status_code=403, detail=tr("Only this web can ask for that.", "Solo lo puede pedir esta web."))
+
+
+router = APIRouter(prefix="/api/explore/hub", tags=["explore"], dependencies=[Depends(_from_here)])
 
 _ID = Query(max_length=200, description="``owner/name``")
 
@@ -25,6 +34,8 @@ _NOTES = {
                    "Tiene imágenes, pero ninguna columna de clases que se reconozca."),
     "no_images": ("The viewer of Hugging Face finds no images in it.",
                   "El visor de Hugging Face no encuentra imágenes en él."),
+    "several": ("Each of its rows has several images: it is made for something else than classifying one.",
+                "Cada fila tiene varias imágenes: está hecho para otra cosa que clasificar una."),
     "gated": ("Its author asks for an account and for accepting some terms: it can only be seen on its own page.",
               "Su autor pide una cuenta y aceptar unas condiciones: solo se puede ver en su página."),
     "no_viewer": ("The viewer of Hugging Face cannot open it, so its images and classes are not shown here.",
@@ -47,12 +58,13 @@ def _dataset(d: hub.Found) -> es.HubDataset:
 def _label(x: hub.Label) -> es.HubLabel:
     counts = x.counts or (None,) * len(x.classes)
     return es.HubLabel(column=x.column, multi=x.multi, declared=x.declared,
-                       classes=[es.HubClass(name=n, count=c) for n, c in zip(x.classes, counts, strict=True)])
+                       n_classes=len(x.classes),
+                       classes=[es.HubClass(name=n, count=c) for n, c in zip(x.classes, counts, strict=True)][:MAX_CLASSES])
 
 
 def _fit(data: hub.Inside) -> str:
     if not data.image:
-        return "no_images"
+        return "several" if data.several else "no_images"
     if not data.labels:
         return "unlabelled"
     return "labelled" if sum(x.declared for x in data.labels) == 1 else "choose"
@@ -63,7 +75,7 @@ def detail(dataset: str) -> es.HubDetail:
     data = None
     if not found.gated:
         try:
-            data = hub.inside(dataset)
+            data = hub.inside(found.id)      # an old name leads to the one it has now
         except hub.HubError as err:
             if err.status == 503:            # the connection, not the dataset
                 raise
@@ -98,7 +110,8 @@ def get_dataset(dataset: str = _ID) -> es.HubDetail:
 @router.get("/samples", response_model=es.HubSamples, summary="Pictures from all along a dataset")
 def get_samples(dataset: str = _ID) -> es.HubSamples:
     try:
-        return es.HubSamples(samples=[es.HubSample(k=k, labels=s.labels) for k, s in enumerate(hub.spread_samples(dataset))])
+        samples, spread = hub.spread_samples(dataset)
+        return es.HubSamples(spread=spread, samples=[es.HubSample(k=k, labels=s.labels) for k, s in enumerate(samples)])
     except hub.HubError as err:
         raise _failure(err) from err
 

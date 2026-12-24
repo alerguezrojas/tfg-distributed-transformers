@@ -867,12 +867,12 @@ entra directamente con ese enlace y desde el menú. La marca del menú vuelve a 
   ([cómo se lee](modelos/README.md#explorar-y-descargar-redes-de-timm)).
 - **Datasets de Hugging Face** (`src/explore/hub.py`, `src/api/explore_hub.py`):
   `GET /api/explore/hub/{search,dataset,samples,picture}`. Usa el buscador y el visor públicos, sin cuenta.
-  - Privacidad: solo sale de la máquina el texto buscado, al pulsar *Buscar* o un tema, o el nombre del dataset que
-    se abre. Ni token ni cabeceras propias.
+  - Privacidad: solo sale de la máquina el texto buscado, al pulsar *Buscar* o un tema, y el nombre de los
+    datasets que se enseñan (tarjetas y el que se abre). Ni token ni cabeceras propias.
   - Las fotos las pide la API y las sirve reducidas y vueltas a codificar; solo sigue enlaces de Hugging Face. El
     navegador no habla con otro origen (la CSP no cambia).
-  - Las respuestas se guardan 15 minutos en memoria: el visor admite 500 peticiones cada 5 minutos.
-  - `fit` dice si sirve para clasificar: tiene clases, hay que elegir la columna, no las tiene, no hay imágenes, pide
+  - Las respuestas se guardan 15 minutos en memoria: la API del buscador admite 500 peticiones cada 5 minutos.
+  - `fit` dice si sirve para clasificar: tiene clases, hay que elegir la columna, no se reconocen, no hay imágenes o vienen varias por fila, pide
     cuenta o el visor no lo tiene preparado. Los marcados como no aptos para todos los públicos no se enseñan.
 - **Descargar** (`src/jobs/downloads.py`): `POST /api/downloads` y `/downloads/{id}/stop`, como proceso
   aparte y con la misma protección que Lanzar. En la terminal, `paravit download`.

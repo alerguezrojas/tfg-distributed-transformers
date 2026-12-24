@@ -322,8 +322,8 @@ def test_the_outlines_agree_with_the_sheets_of_the_project():
     sheets = json.loads((REPO / "src/models/sheets.json").read_text())
     compared = 0
     for name, sheet in sheets.items():
-        shape = catalog.shapes().get(name)
-        if shape is None or shape.img_size != sheet["img_size"]:
+        shape = catalog.shapes().get((name, sheet["img_size"]))
+        if shape is None:
             continue
         compared += 1
         assert _joined(shape.runs) == _joined([(s["blocks"], s["grid"], s["channels"], 0) for s in sheet["stages"] if s["blocks"]]), name
@@ -334,9 +334,27 @@ def test_the_outlines_agree_with_the_sheets_of_the_project():
     ("swin_tiny_patch4_window7_224", [2, 2, 6, 2], 12), ("convnext_tiny", [3, 3, 9, 3], 0), ("coatnet_0_rw_224", [2, 3, 7, 2], 9),
     ("vit_base_patch16_224", [12], 12), ("mixer_b16_224", [12], 0), ("resnet50", [3, 4, 6, 3], 0), ("pit_b_224", [3, 6, 4], 13)])
 def test_the_blocks_are_those_of_the_papers(name, blocks, attending):
-    shape = catalog.shapes()[name]
+    shape = catalog.shapes()[name, 224]
     assert [n for n, _, _ in _joined(shape.runs)] == blocks
     assert shape.attending == attending
+
+
+@pytest.mark.parametrize("name,size,depth,attending", [
+    ("convmixer_1536_20", 224, 20, 0), ("vgg16", 224, 13, 0), ("resnetrs101", 192, 33, 0), ("mobilenetv3_large_100", 224, 15, 0),
+    ("efficientnet_b0", 224, 16, 0), ("volo_d1_224", 224, 20, 20), ("visformer_small", 224, 15, 8), ("densenet121", 224, 58, 0),
+    ("xception41", 299, 13, 0), ("dpn107", 224, 35, 0), ("edgenext_small", 256, 18, 0), ("emo2_1m", 224, 11, 9)])
+def test_pieces_between_blocks_are_not_blocks(name, size, depth, attending):
+    """Convolutions of the entrance, reductions and heads do not count; nor attention between channels."""
+    shape = catalog.shapes()[name, size]
+    assert (shape.depth, shape.attending) == (depth, attending)
+
+
+def test_a_network_is_drawn_at_the_size_of_its_own_images():
+    for m in catalog.models().values():
+        shape = catalog.shape_of(m)
+        assert shape is None or shape.img_size == m.input
+    a, b = (catalog.shapes()["caformer_s36", s].runs[-1] for s in (224, 384))
+    assert (a[1], b[1]) == (7, 12)
 
 
 def test_every_network_belongs_to_one_family_with_its_idea():
@@ -344,8 +362,8 @@ def test_every_network_belongs_to_one_family_with_its_idea():
     assert sum(len(f.models) for f in found) == len(catalog.models())
     assert [f.downloads for f in found] == sorted((f.downloads for f in found), reverse=True)
     assert [f.key for f in found if not all(families.idea(f.key))] == []
-    without = {f.key for f in found if f.face.architecture not in catalog.shapes()}
-    assert without == {"crossvit"}
+    without = {f.key for f in found if catalog.shape_of(f.face) is None}
+    assert without == {"crossvit", "hrnet"}
 
 
 def test_the_families_route_and_the_search_inside_one(tmp_path):
