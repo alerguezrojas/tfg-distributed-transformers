@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { crowded, stagger, type Tag } from "./layout";
+import { crowded, over, stagger, type Tag } from "./layout";
 
 export type Vec3 = [number, number, number];
 export interface View {
@@ -26,8 +26,8 @@ interface Label {
   width: number;
   shown: () => boolean;
   /** ``moves``: before touching another it loses its note, goes further down or is not shown.
-   * ``stays``: the others keep away from it. */
-  room?: "moves" | "stays";
+   * ``yields``: it is not shown if one of those still touches it. */
+  room?: "moves" | "yields";
   /** Its size in pixels with the note and without it, once measured. */
   sizes?: [number, number][];
 }
@@ -77,6 +77,7 @@ export class Stage {
     canvas.addEventListener("wheel", () => (this.flight = null), { passive: true });
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
+    void document.fonts?.ready.then(this.forgetSizes);
     this.resize();
     this.frame = requestAnimationFrame(this.tick);
   }
@@ -85,6 +86,12 @@ export class Stage {
     this.dirty = true;
   }
 
+  /** The text may wrap another way: after a change of size or when the font of the page arrives. */
+  private forgetSizes = (): void => {
+    this.labels.forEach((l) => delete l.sizes);
+    this.draw();
+  };
+
   private resize(): void {
     const { clientWidth: w, clientHeight: h } = this.host;
     if (!w || !h) return;
@@ -92,12 +99,12 @@ export class Stage {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.pixels.value = (h * this.renderer.getPixelRatio()) / (2 * Math.tan((FOV * Math.PI) / 360));
-    this.labels.forEach((l) => delete l.sizes);               // the text may have wrapped another way
+    this.forgetSizes();
     this.onResize();
     this.draw();
   }
 
-  label(text: string, at: Vec3, opts: { side?: Side; width?: number; button?: () => void; title?: string; className?: string; shown?: () => boolean; room?: "moves" | "stays" } = {}): HTMLElement {
+  label(text: string, at: Vec3, opts: { side?: Side; width?: number; button?: () => void; title?: string; className?: string; shown?: () => boolean; room?: "moves" | "yields" } = {}): HTMLElement {
     const el = document.createElement(opts.button ? "button" : "span");
     el.className = `net3d-label ${opts.className ?? ""}`;
     el.textContent = text;
@@ -217,7 +224,7 @@ export class Stage {
     const { clientWidth: w, clientHeight: h } = this.host;
     const p = new THREE.Vector3();
     const moving: { l: Label; x: number; y: number; tight: boolean }[] = [];
-    const fixed: Tag[] = [];
+    const yielding: { l: Label; tag: Tag }[] = [];
     for (const l of this.labels) {
       p.copy(l.at).project(this.camera);
       const on = p.z < 1 && Math.abs(p.x) < 1.02 && p.y > -1.02 && p.y < (l.side === "over" ? 0.92 : 1.02) && l.shown();
@@ -229,27 +236,33 @@ export class Stage {
         moving.push({ l, x, y, tight });
         continue;
       }
-      this.put(l, x, y, tight);
-      if (l.room === "stays") {
+      this.put(l, x, y, tight, w);
+      if (l.room === "yields") {
         const [width, height] = this.sizes(l)[0]!;
-        fixed.push({ x: x + width / 2, y: y - height - 6, w: width, h: height });    // "corner": over the point
+        yielding.push({ l, tag: { x: x + width / 2, y: y - height - 6, w: width, h: height } });    // "corner": over the point
       }
     }
     const tag = (q: (typeof moving)[number]): Tag => {
       const [width, height] = this.sizes(q.l)[q.tight ? 1 : 0]!;
       return { x: q.x, y: q.y + 4, w: width, h: height };       // "under": 4 px below the point
     };
-    crowded(moving.map(tag), fixed).forEach((hit, i) => (moving[i]!.tight ||= hit));
-    stagger(moving.map(tag), fixed).forEach((down, i) => {
+    crowded(moving.map(tag), yielding.map((q) => q.tag)).forEach((hit, i) => (moving[i]!.tight ||= hit));
+    stagger(moving.map(tag)).forEach((down, i) => {
       const q = moving[i]!;
-      if (down === null) q.l.el.style.visibility = "hidden";
-      else this.put(q.l, q.x, q.y + down, q.tight);
+      if (down === null) {
+        q.l.el.style.visibility = "hidden";
+        return;
+      }
+      this.put(q.l, q.x, q.y + down, q.tight, w);
+      const at = tag(q);
+      for (const y of yielding) if (over({ ...at, y: at.y + down }, y.tag)) y.l.el.style.visibility = "hidden";
     });
   }
 
-  private put(l: Label, x: number, y: number, tight: boolean): void {
+  /** ``w``: width of the canvas, already read: asking the page again here would lay it out per label. */
+  private put(l: Label, x: number, y: number, tight: boolean, w: number): void {
     if (l.width) l.el.classList.toggle(TIGHT, tight);
-    if (l.side === "right") l.el.style.maxWidth = `min(${RIGHT}px, ${Math.max(0, this.host.clientWidth - x - 20)}px)`;
+    if (l.side === "right") l.el.style.maxWidth = `${Math.min(RIGHT, Math.max(0, Math.round(w - x - 20)))}px`;
     l.el.style.transform = `translate(${x}px, ${y}px) ${SHIFT[l.side]}`;
   }
 

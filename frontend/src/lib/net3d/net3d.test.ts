@@ -160,6 +160,11 @@ describe("the labels under the pieces", () => {
     expect(stagger([tag(0), tag(80)])).toEqual([0, 0]);
   });
 
+  it("need some free pixels between them, and room for the title too", () => {
+    expect(crowded([tag(0), tag(65)])).toEqual([true, true]);
+    expect(crowded([tag(0), tag(200)], [tag(0, 110, 80, 16)])).toEqual([true, false]);
+  });
+
   it("go under the one on their left when they would touch it", () => {
     expect(crowded([tag(0), tag(50), tag(200)])).toEqual([true, true, false]);
     expect(stagger([tag(50), tag(0), tag(100)])).toEqual([15, 0, 0]);
@@ -167,6 +172,5 @@ describe("the labels under the pieces", () => {
 
   it("are left out rather than drawn far from their piece", () => {
     expect(stagger([tag(0), tag(20), tag(40), tag(50)])).toEqual([0, 15, 30, null]);
-    expect(stagger([tag(0, 100)], [tag(0, 110, 80, 16)])).toEqual([null]);
   });
 });

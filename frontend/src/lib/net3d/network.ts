@@ -206,7 +206,7 @@ export class NetworkScene {
     }
     for (const k of ["sum1", "sum2"] as const) this.plus(f.boxes[k]);
     this.outline(f.frame, 0x3b4550, -0.6);
-    this.title = stage.label("", [f.frame.x - f.frame.w / 2, f.frame.y + f.frame.h / 2, 0], { side: "corner", className: "net3d-title", room: "stays" });
+    this.title = stage.label("", [f.frame.x - f.frame.w / 2, f.frame.y + f.frame.h / 2, 0], { side: "corner", className: "net3d-title", room: "yields" });
     this.wires();
 
     // The answer: one bar per class.
