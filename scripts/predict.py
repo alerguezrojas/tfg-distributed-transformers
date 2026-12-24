@@ -8,7 +8,7 @@ read: softmax datasets give the top class (ordinal ones also the expected grade,
 sigmoid datasets the classes above the threshold stored in the checkpoint.
 
 Datasets whose samples are not a single image file (BigEarthNet: a multiband patch) have no image
-reader and fail with a clear error.
+reader and fail with a clear error; their validation samples (``--sample``) work as any other.
 
 Usage:
     # One image, with the model recorded in the checkpoint
@@ -22,6 +22,10 @@ Usage:
     # Which parts of the image hold up the answer (src/explain.py): explain.json and one picture each
     uv run python scripts/predict.py --config configs/train_panda.yaml \\
         --checkpoint runA/best.pt mosaic.jpg --explain maps/
+
+    # Samples that the monitor of a run follows, read again from the validation split
+    uv run python scripts/predict.py --config configs/train_panda.yaml --checkpoint runA/best.pt \\
+        --monitor-set logs/.../inspect_RUN --sample 12 --explain maps/
 
 Security: checkpoints are loaded with ``weights_only=True``. Input paths are local and read as
 given; when a folder is walked, symbolic links to directories are not followed and links to files
@@ -46,24 +50,28 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from src.training.config_overrides import add_machine_options, prepare_config  # noqa: E402
+from src.analysis.io import load_monitor_set  # noqa: E402
 from src.data.cards import card_of  # noqa: E402
 from src.data.image_io import convert_8bit  # noqa: E402
 from src.data.registry import dataset_spec_from_config  # noqa: E402
 from src.explain import full_colour, grid_that_fits, grids_for, occlusion  # noqa: E402
 from src.training.checkpoints import resolve_checkpoint  # noqa: E402
+from src.training.monitor import thumbnails  # noqa: E402
 from eval import (load_member, resolve_model_name,  # noqa: E402
                   stored_threshold_metrics)
 
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")
 DEFAULT_THRESHOLD = 0.5
 EXIF_ORIENTATION = 0x0112
+SAME_THUMBNAIL = 2.0                               # mean difference, of 255 levels
+_OTHER_SPLIT = "la validación de esta máquina no es la del entrenamiento"
 MAP_SIDE = 1024                                    # largest side of the pictures of --explain
 _HOLDS, _AGAINST = (214, 84, 26), (38, 98, 168)    # orange: held it up; blue: spoke against it
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Classify images with a trained checkpoint")
-    parser.add_argument("inputs", nargs="+", metavar="INPUT",
+    parser.add_argument("inputs", nargs="*", metavar="INPUT",
                         help="Image files or folders (searched recursively, sorted)")
     parser.add_argument("--checkpoint", type=str, action="append", required=True,
                         help="Checkpoint .pt file or run folder (resolves to its best.pt). "
@@ -84,8 +92,16 @@ def parse_args(argv=None):
                         help="Parts per side of the map (default: 7, or the tiles of a mosaic)")
     parser.add_argument("--explain-seconds", type=float, default=None, metavar="S",
                         help="Take a coarser map, or none, if it would take longer per image")
+    parser.add_argument("--monitor-set", type=str, default=None, metavar="DIR",
+                        help="inspect_* folder of a run: classify its monitored samples instead of image files")
+    parser.add_argument("--sample", type=int, action="append", default=None, metavar="N",
+                        help="Position of a sample in --monitor-set (repeat it for several)")
     add_machine_options(parser)
     args = parser.parse_args(argv)
+    if bool(args.monitor_set) != bool(args.sample):
+        parser.error("--monitor-set y --sample van juntos")
+    if bool(args.inputs) == bool(args.sample):
+        parser.error("hacen falta imágenes o muestras del monitor (--sample), y no las dos cosas")
     if args.explain and len(args.checkpoint) > 1:
         parser.error("--explain necesita un solo checkpoint, no un conjunto")
     if args.explain_grid is not None and not 2 <= args.explain_grid <= 32:
@@ -165,6 +181,42 @@ class ImageFiles(Dataset):
             return self.transform(read_upright(path, self.reader))
         except (OSError, ValueError, SyntaxError) as err:     # PIL: not an image / truncated file
             raise ValueError(f"{path}: no se puede leer como imagen ({err})") from err
+
+
+class MonitoredSamples(Dataset):
+    """Samples that the monitor of a run follows, read again from the validation split. The split may
+    have changed since: a sample whose label or thumbnail is not the stored one raises ``ValueError``,
+    because the answer would be about another image."""
+
+    def __init__(self, folder: Path, positions, val, task):
+        self.stored, self.positions, self.val, self.task = load_monitor_set(folder), list(positions), val, task
+        out = [p for p in self.positions if not 0 <= p < len(self.stored.indices)]
+        if out:
+            raise ValueError(f"{folder}: no tiene la muestra {out[0]} (de 0 a {len(self.stored.indices) - 1})")
+
+    def __len__(self) -> int:
+        return len(self.positions)
+
+    def __getitem__(self, idx: int) -> torch.Tensor:
+        pos = self.positions[idx]
+        where = int(self.stored.indices[pos])
+        if where >= len(self.val):
+            raise ValueError(f"muestra {pos}: {_OTHER_SPLIT}")
+        try:
+            image, target = self.val[where]
+        except OSError as err:
+            raise ValueError(f"muestra {pos}: no se puede leer ({err})") from err
+        label = self.task.hard_targets(target[None].float())[0].numpy()
+        thumb = None if self.stored.thumbs is None else self.stored.thumbs[pos]
+        if not np.array_equal(label, self.stored.targets[pos]) or (thumb is not None and not same_thumbnail(image, thumb)):
+            raise ValueError(f"muestra {pos}: {_OTHER_SPLIT}")
+        return image
+
+
+def same_thumbnail(image: torch.Tensor, stored: np.ndarray) -> bool:
+    """Whether ``image`` gives the stored thumbnail, but for the rounding of another version of torch."""
+    now = thumbnails(image[None], stored.shape[0])[0].astype(np.int16)
+    return float(np.abs(now - stored.astype(np.int16)).mean()) <= SAME_THUMBNAIL
 
 
 # ── Inference ───────────────────────────────────────────────────────────────────
@@ -247,9 +299,9 @@ def mosaic_tiles(spec, data_cfg: dict) -> int | None:
     return int(tiles) if by and tiles.isdigit() and side.isdigit() else None
 
 
-def explain_one(path: Path, image, probabilities, task, classes, threshold: float, side: int,
-                batch: int) -> tuple[dict, Image.Image]:
-    """The entry of ``explain.json`` and the picture of one image, told on the screen: the map is of
+def explain_one(path: Path | str, image, probabilities, task, classes, threshold: float, side: int,
+                batch: int) -> tuple[dict, np.ndarray]:
+    """The entry of ``explain.json`` and the map of one image, told on the screen: the map is of
     its most probable class (in binary tasks, of its absence if it is under the threshold). In
     multi-label tasks ``under`` says that not even that class passes it: the answer is none."""
     with torch.inference_mode():
@@ -269,12 +321,13 @@ def explain_one(path: Path, image, probabilities, task, classes, threshold: floa
              "drops": {k: np.round(d.numpy(), 6).tolist() for k, d in zip(classes, e.drops)},
              "check": {"covered": round(c.covered, 3), "before": round(c.before, 4),
                        "hot": round(c.hot, 4), "moved": round(c.moved, 4), "clear": c.clear}}
-    return entry, picture(path, (-e.drops[target] if negative else e.drops[target]).numpy(), c.clear)
+    return entry, (-e.drops[target] if negative else e.drops[target]).numpy()
 
 
 def explain_files(files, dataset, model, device, task, classes, threshold: float, folder: Path,
                   grids: tuple[int, ...], seconds: float | None, batch: int) -> list[dict]:
-    """A map per image (:func:`explain_one`), written to ``folder``."""
+    """A map per image (:func:`explain_one`), written to ``folder``; the monitored samples, which are
+    not a file, have no picture."""
     model.eval()
     # A local tool that writes where its user says; the web always gives it a temporary folder.
     folder.mkdir(parents=True, exist_ok=True)  # NOSONAR
@@ -290,9 +343,10 @@ def explain_files(files, dataset, model, device, task, classes, threshold: float
             found.append({"file": str(path), "grid": None})
             print(f"{path}: sin mapa, tardaría más de {seconds:g} s")
             continue
-        entry, tinted = explain_one(path, image, probabilities, task, classes, threshold, side, batch)
+        entry, drops = explain_one(path, image, probabilities, task, classes, threshold, side, batch)
         found.append(entry)
-        tinted.save(folder / f"{i:03d}_{path.stem}.png")
+        if isinstance(path, Path):
+            picture(path, drops, entry["check"]["clear"]).save(folder / f"{i:03d}_{path.stem}.png")
     (folder / "explain.json").write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")  # NOSONAR
     return found
 
@@ -308,19 +362,29 @@ def explain(args, cfg: dict, spec, task, files, dataset, checkpoint, model_name:
     print(f"\nMapas guardados en: {args.explain}")
 
 
+def open_images(args, cfg: dict, spec, task) -> tuple[list, Dataset]:
+    """What the images are called and the dataset that gives them: the files, or the samples of
+    ``--monitor-set``. Raises ``ValueError`` or ``OSError``."""
+    if args.sample:
+        val = spec.dataset(cfg["data"], "val")
+        return [f"muestra {p}" for p in args.sample], MonitoredSamples(Path(args.monitor_set), args.sample, val, task)
+    files = collect_inputs(args.inputs)
+    return files, ImageFiles(files, spec.image_reader(cfg["data"]), spec.transforms("test"))
+
+
 def main(argv=None):
     args = parse_args(argv)
     out = Path(args.out) if args.out else None
     if out is not None and out.suffix.lower() != ".csv":
         sys.exit(f"ERROR: --out debe ser un fichero .csv, no '{out}'")
     try:
-        files = collect_inputs(args.inputs)
+        collect_inputs(args.inputs)                 # a wrong path is told before anything is loaded
     except ValueError as err:
         sys.exit(f"ERROR: {err}")
 
     cfg = prepare_config(args, common=False)
     spec = dataset_spec_from_config(cfg)
-    if spec.image_reader is None:
+    if spec.image_reader is None and not args.sample:
         sys.exit(f"ERROR: el dataset '{spec.name}' no se puede leer desde imágenes sueltas "
                  f"(sus muestras no son un único fichero de imagen); `predict` no está "
                  f"disponible para él.")
@@ -329,6 +393,14 @@ def main(argv=None):
         sys.exit("ERROR: --device cuda pedido, pero CUDA no está disponible")
     device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
 
+    try:
+        files, dataset = open_images(args, cfg, spec, task)
+    except FileNotFoundError as err:
+        sys.exit(f"ERROR: en esta máquina no está {err.filename or err}, que hace falta para leer las muestras")
+    except KeyError as err:
+        sys.exit(f"ERROR: falta data.{err.args[0]}: la da un perfil de la máquina (configs/machines/) o --set")
+    except (ValueError, OSError) as err:
+        sys.exit(f"ERROR: {err}")
     paths = [resolve_checkpoint(c) for c in args.checkpoint]
     model_name = resolve_model_name(args.model, cfg, paths)
     print(f"Checkpoint : {', '.join(str(p) for p in paths)}"
@@ -337,11 +409,10 @@ def main(argv=None):
     print(f"Modelo     : {model_name}")
     print(f"Imágenes   : {len(files)}   Dispositivo: {device}\n")
 
-    dataset = ImageFiles(files, spec.image_reader(cfg["data"]), spec.transforms("test"))
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False, num_workers=0)
     try:
         probs, infos = predict_members(paths, cfg, model_name, spec, loader, device, task)
-    except ValueError as err:                       # unreadable image
+    except ValueError as err:                       # unreadable image, or another sample
         sys.exit(f"ERROR: {err}")
     except RuntimeError as err:                     # weights that do not fit the model/config
         sys.exit(f"ERROR: el checkpoint no encaja con el modelo '{model_name}' y la config "

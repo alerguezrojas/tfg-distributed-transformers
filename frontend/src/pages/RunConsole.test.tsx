@@ -52,7 +52,6 @@ const ESTIMATE = {
   energy_epoch_wh: 37.3,
   throughput: "three terms",
   bottleneck: "io",
-  kind: "validation",
   notes: ["Model profiled automatically"],
 };
 

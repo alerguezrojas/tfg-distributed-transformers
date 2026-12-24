@@ -368,7 +368,7 @@ def precision_factor(gpu: GpuSpec, precision: str) -> float:
     return 1.0 if precision == "fp32" else gpu.tensor_speedup
 
 
-# ── Three-term throughput model (mixed precision) ────────────────────────────────
+# ── Three-term throughput model (amp and fp32) ───────────────────────────────────
 # Seconds per training image on ONE GPU (docs/performance_model.md, section 8):
 #
 #     t = a·F + b·A + d/B
@@ -399,8 +399,8 @@ def precision_factor(gpu: GpuSpec, precision: str) -> float:
 #     of the form, not of the data. Before any V100 fit, the datasheet transfer of the 3060 Ti fit
 #     predicted the first measurements with 19 % mean error at 512 px (median ×1.09 too optimistic
 #     at batch 16; ×1.46 on the T4) and 36 % at 224 px with batch 8-64.
-# Only measured with AMP (fp16 autocast), so it is applied to amp only; fp32 keeps MFU and bf16
-# (not measured; the T4 and V100 have no native bf16) keeps MFU × π.
+# These are the AMP (fp16 autocast) coefficients; fp32 has its own (THROUGHPUT_FITS_FP32). bf16 and
+# tf32 were not measured (the T4 and V100 have no native bf16) and keep MFU × π.
 MIXED_PRECISIONS: tuple[str, ...] = ("amp",)
 
 
@@ -417,6 +417,26 @@ THROUGHPUT_FITS: dict[str, ThroughputFit] = {
     _V100:        ThroughputFit(1.1596e-4, 8.9510e-3, 31.67e-3),
 }
 THROUGHPUT_FITS["V100-PCIE"] = THROUGHPUT_FITS[_V100]      # the same card, by its other table name
+# Full precision, same form, fitted on the relative error (scripts/fp32_throughput_study.py report):
+#   * RTX 3060 Ti — 8 architectures at 224/384/512 px with batch 4-64 (61 points, 24/12/2026;
+#     docs/research/datos/throughput_fp32_determinista_3060ti.csv) with cuDNN in deterministic mode, as
+#     a run with a seed trains: 10 % mean error, 12 % leaving each architecture out. That mode slows
+#     ResNet-50, which comes out 28 % too fast on average and 74 % at 512 px with batch 4;
+#   * Tesla T4    — the fp32 sweep of 24/11/2026 (26 points; logs/kaggle/benchmark/
+#     throughput_t4_24112026.csv), not deterministic: 5 % and 7 %. Noisy: ViT-S does not speed up
+#     with the batch, so d is not reliable on its own;
+#   * Tesla V100  — the fp32 sweep of 26/11/2026 (27 points; logs/verode/benchmark/
+#     throughput_v100_26112026.csv), not deterministic: 10 % and 14 %.
+# ConvNeXt is in none of them: it is slower than the three fits, on the 3060 Ti mostly because of the
+# deterministic kernels of its large depthwise convolutions, on the T4 and the V100 even without them
+# (slow_in_fp32: a note in the prediction, and no range).
+THROUGHPUT_FITS_FP32: dict[str, ThroughputFit] = {
+    _RTX_3060_TI: ThroughputFit(7.4554e-4, 2.7075e-2, 12.58e-3),
+    _T4:          ThroughputFit(1.8988e-3, 4.6031e-2, 6.83e-3),
+    _V100:        ThroughputFit(4.8286e-4, 1.3264e-2, 18.65e-3),
+}
+THROUGHPUT_FITS_FP32["V100-PCIE"] = THROUGHPUT_FITS_FP32[_V100]
+FITS_BY_PRECISION: dict[str, dict[str, ThroughputFit]] = {"amp": THROUGHPUT_FITS, "fp32": THROUGHPUT_FITS_FP32}
 # GPUs without a fit get the reference fit scaled by the datasheets: a by TFLOPS·π, b by DRAM
 # bandwidth (d is host-side and kept). On the T4 this transfer was ×1.5 too optimistic (median
 # ratio of the 13 models, 1.46), mostly in the memory term, while the relative cost of the
@@ -424,29 +444,47 @@ THROUGHPUT_FITS["V100-PCIE"] = THROUGHPUT_FITS[_V100]      # the same card, by i
 THROUGHPUT_REFERENCE_GPU: str = _RTX_3060_TI
 
 
-def throughput_fit(gpu: GpuSpec) -> tuple[ThroughputFit, bool] | None:
-    """``(fit, calibrated)`` for a GPU: its own measured fit, or the reference one
-    transferred by the datasheets (``calibrated=False``); ``None`` if it lacks a bandwidth."""
-    own = THROUGHPUT_FITS.get(gpu.name)
+def slow_in_fp32(model_name: str, precision: str) -> bool:
+    """Whether a run in full precision will take clearly longer than predicted (see above)."""
+    return precision == "fp32" and model_name.startswith("convnext")
+
+
+def slow_in_fp32_note() -> str:
+    return tr("ConvNeXt in fp32 is slower than this estimate: 1.5 to 2.9 times in trainings on an "
+              "RTX 3060 Ti, and 1.1 to 2.9 times in benchmarks on a T4 and a V100. With AMP the "
+              "estimate holds.",
+              "ConvNeXt en fp32 va más lento que esta estimación: entre 1,5 y 2,9 veces en "
+              "entrenamientos en una RTX 3060 Ti, y entre 1,1 y 2,9 en benchmarks en una T4 y una "
+              "V100. Con AMP la estimación se cumple.")
+
+
+def throughput_fit(gpu: GpuSpec, precision: str = "amp") -> tuple[ThroughputFit, bool] | None:
+    """``(fit, calibrated)`` for a GPU: its own measured fit, or the reference one transferred by the
+    datasheets (``calibrated=False``); ``None`` if it lacks a bandwidth or the precision has no fit."""
+    fits = FITS_BY_PRECISION.get(precision)
+    if fits is None:
+        return None
+    own = fits.get(gpu.name)
     if own is not None:
         return own, True
     ref_gpu = GPU_TABLE[THROUGHPUT_REFERENCE_GPU]
     if gpu.mem_bw_gbs <= 0 or gpu.fp32_tflops <= 0:
         return None
-    ref = THROUGHPUT_FITS[THROUGHPUT_REFERENCE_GPU]
-    k_c = (ref_gpu.fp32_tflops * ref_gpu.tensor_speedup) / (gpu.fp32_tflops * gpu.tensor_speedup)
+    ref = fits[THROUGHPUT_REFERENCE_GPU]
+    k_c = (ref_gpu.fp32_tflops * precision_factor(ref_gpu, precision)) / (
+        gpu.fp32_tflops * precision_factor(gpu, precision))
     k_m = ref_gpu.mem_bw_gbs / gpu.mem_bw_gbs
     return ThroughputFit(ref.a_s_per_gflop * k_c, ref.b_s_per_gb * k_m, ref.d_s_per_step), False
 
 
-def three_term_ips(model: ModelSpec, gpu: GpuSpec, batch_per_gpu: int
+def three_term_ips(model: ModelSpec, gpu: GpuSpec, batch_per_gpu: int, precision: str = "amp"
                    ) -> tuple[float, bool] | None:
     """``(train img/s on one GPU, calibrated GPU)`` from the three-term model, or ``None``
-    when it does not apply (no saved-activation figure for the model, or no fit/bandwidth
-    for the GPU). Mixed precision only: the caller checks the precision."""
+    when it does not apply (no saved-activation figure for the model, no fit/bandwidth for the GPU,
+    or a precision without a fit: bf16, tf32)."""
     if model.saved_gb_per_img is None or model.saved_gb_per_img <= 0:
         return None
-    found = throughput_fit(gpu)
+    found = throughput_fit(gpu, precision)
     if found is None:
         return None
     fit, calibrated = found
@@ -464,15 +502,14 @@ def train_throughput(model: ModelSpec, gpu: GpuSpec, precision: str, batch_per_g
                      rc_measured: float | None = None) -> tuple[float, str, bool]:
     """Training throughput of ONE GPU at ``precision`` (img/s), with how it was obtained
     (``"measured"`` | ``"three-term"`` | ``"mfu"``) and whether that source is calibrated
-    for this GPU. A measured r_c (fp32) wins; mixed precision uses the three-term model
-    when it applies; everything else is the FLOPs-only MFU estimate × π."""
+    for this GPU. A measured r_c (fp32) wins; amp and fp32 use the three-term model when it
+    applies; everything else is the FLOPs-only MFU estimate × π."""
     pi = precision_factor(gpu, precision)
     if rc_measured and rc_measured > 0:
         return pi * rc_measured, THROUGHPUT_MEASURED, True
-    if precision in MIXED_PRECISIONS:
-        tt = three_term_ips(model, gpu, batch_per_gpu)
-        if tt is not None:
-            return tt[0], THROUGHPUT_THREE_TERM, tt[1]
+    tt = three_term_ips(model, gpu, batch_per_gpu, precision)
+    if tt is not None:
+        return tt[0], THROUGHPUT_THREE_TERM, tt[1]
     return pi * estimate_rc(model, gpu, precision="fp32"), THROUGHPUT_MFU, model.calibrated
 
 
@@ -892,7 +929,7 @@ class Prediction:
     energy_total_wh: float = 0.0       # × epochs (train + eval)
     power_calibrated: bool = False     # power from a real measurement vs TDP fallback
     # Training throughput of one GPU at this precision and where it comes from:
-    # "measured" (rc_measured), "three-term" (mixed precision, section 8) or "mfu".
+    # "measured" (rc_measured), "three-term" (amp and fp32, section 8) or "mfu".
     train_ips_per_gpu: float = 0.0
     throughput_model: str = THROUGHPUT_MFU
     optimizer_shards: int = 1          # N > 1: ZeRO-1 splits Adam's state among N GPUs (memory only)
@@ -1033,7 +1070,7 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
                         "{m}.",
                         "Modelo perfilado automáticamente ({p:.1f} M de parámetros, {f:.2f} "
                         "GFLOPs medidos); {m}.", p=model.params_m, f=model.gflops_fwd, m=mem_src))
-    if tp_model == THROUGHPUT_MFU and (not model.calibrated or precision in MIXED_PRECISIONS):
+    if tp_model == THROUGHPUT_MFU and (not model.calibrated or precision in FITS_BY_PRECISION):
         notes.append(tr("Compute throughput from FLOPs only (MFU {mfu}, calibrated on vit_base): "
                         "architectures that move much memory per FLOP (Swin, CNNs, EfficientNet) "
                         "run slower than this, so time and energy are rough.",
@@ -1041,15 +1078,24 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
                         "calibrado con vit_base): las arquitecturas que mueven mucha memoria por "
                         "FLOP (Swin, CNN, EfficientNet) van más lentas que esto, así que el "
                         "tiempo y la energía son aproximados.", mfu=MFU))
+    if tp_model == THROUGHPUT_THREE_TERM and slow_in_fp32(model.name, precision):
+        notes.append(slow_in_fp32_note())
     if tp_model == THROUGHPUT_THREE_TERM and not tp_calibrated:
-        notes.append(tr("Throughput from the three-term model transferred to {g} by its "
-                        "datasheet (TFLOPS, bandwidth), not measured on it: the relative cost of "
-                        "architectures holds (~11 % on a T4), the absolute speed may be "
-                        "optimistic (×1.5 on a T4).",
-                        "Throughput del modelo de tres términos trasladado a {g} a partir de su "
-                        "ficha técnica (TFLOPS, ancho de banda), sin medirlo en esa GPU: el coste "
-                        "relativo de las arquitecturas se mantiene (~11 % en una T4), pero la "
-                        "velocidad absoluta puede ser optimista (×1.5 en una T4).", g=gpu.name))
+        checked = (tr("the relative cost of architectures holds (~11 % on a T4), the absolute speed may "
+                      "be optimistic (×1.5 on a T4)",
+                      "el coste relativo de las arquitecturas se mantiene (~11 % en una T4), pero la "
+                      "velocidad absoluta puede ser optimista (×1.5 en una T4)")
+                   if precision == "amp" else
+                   tr("the relative cost of architectures holds (6 % on a T4, 17 % on a V100), the "
+                      "absolute speed may be off either way (×1.2 on a T4, ×0.76 on a V100)",
+                      "el coste relativo de las arquitecturas se mantiene (6 % en una T4, 17 % en una "
+                      "V100), pero la velocidad absoluta puede fallar en los dos sentidos (×1.2 en una "
+                      "T4, ×0.76 en una V100)"))
+        notes.append(tr("Throughput from the three-term model transferred to {g} by its datasheet "
+                        "(TFLOPS, bandwidth), not measured on it: {c}.",
+                        "Throughput del modelo de tres términos trasladado a {g} a partir de su ficha "
+                        "técnica (TFLOPS, ancho de banda), sin medirlo en esa GPU: {c}.",
+                        g=gpu.name, c=checked))
     if strategy == "ddp" and n_gpus > 1:
         _, bw_measured = allreduce_bandwidth(gpu)
         if not bw_measured:

@@ -38,8 +38,9 @@ export function Answer({ view, runs }: { view: PredictionView; runs: RunRow[] })
       {!a.fits && (
         <NoteList items={[{ level: "warn", text: t("pred.answer.oom", { vram: fmtGb(a.vram_gb), gb: a.gpu_vram_gb?.toFixed(0), batch: a.recommended_batch }) }]} />
       )}
+      {a.warning && <NoteList items={[{ level: "warn", text: a.warning }]} />}
       <div className="flex flex-col gap-1 text-ui text-ink-2">
-        <RangeLine range={a.range} />
+        {!a.warning && <RangeLine range={a.range} />}
         <p className="m-0">{trustLine(view.trust)} {t("pred.answer.epochDef")}</p>
         {runs.length > 0 && <RealRuns runs={runs} />}
       </div>

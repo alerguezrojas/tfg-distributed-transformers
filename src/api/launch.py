@@ -316,7 +316,8 @@ def _skipped(reason: str) -> ls.EstimateView:
 
 
 _ERR_ES = {"calibrated with a measurement": "calibrado con una medida",
-           "20 to 45 %": "del 20 al 45 %", "50 % or more": "50 % o más"}
+           "20 to 45 %": "del 20 al 45 %", "50 % or more": "50 % o más",
+           "up to 3 times slower": "hasta 3 veces más lento"}
 
 
 def _error_text(text: str) -> str:

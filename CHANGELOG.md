@@ -4,6 +4,37 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-24
+
+### Añadido
+
+- **En qué se apoya la respuesta, en las muestras del monitor** (*Errores* → *Muestras*): un botón en cada muestra tapa
+  la imagen por partes y colorea las que sostienen la respuesta, para ver por qué el modelo se equivoca. Vale también
+  para datasets que no se leen de un fichero suelto. En el terminal, `scripts/predict.py --monitor-set --sample`
+  ([`docs/explicar.md`](docs/explicar.md)).
+- **Rango probable del tiempo también en fp32** (*Predictor*, *Lanzar*, `paravit estimate`): entre 0,84 y 1,19 veces lo
+  predicho, con 28 configuraciones ya entrenadas.
+
+### Cambiado
+
+- **El tiempo en precisión completa (fp32) se predice mucho mejor.** Antes solo contaba los FLOPs: EfficientNet-B0
+  tardaba 6 veces lo predicho y ConvNeXt casi 4. Ahora usa los tres términos, como AMP, y el error medio frente a
+  entrenamientos reales es del 11 %. ConvNeXt es la excepción: en fp32 tarda hasta 3 veces lo predicho, y la web lo
+  avisa ([`docs/performance_model.md`](docs/performance_model.md), §8 y §11).
+- *Lanzar* enseña el error típico del predictor medido con los runs reales de cada GPU y
+  precisión (en la V100 en fp32, donde no los hay, con sus benchmarks).
+- *Predictor → ¿Acierta?* ya no separa calibración y validación: ningún run fija las velocidades del predictor.
+- Donde la web enseña un mapa de Grad-CAM dice que es orientativo: según la red, puede no señalar lo que el modelo usa.
+- Capturas del README y de la guía de uso con esta versión, y la guía al día con el rango, las muestras y *Espacio*.
+
+### Corregido
+
+- *Probar una imagen* fallaba en los runs lanzados con `--model` cuya configuración guardada nombra otra red (13 de
+  PANDA): se usa la red que se entrenó.
+- **Red en 3D:** los rótulos de las piezas ya no se pisan en ventanas estrechas ni en el móvil. El que no cabe pierde
+  la segunda línea o baja, y si falta sitio cede el título del bloque. El nombre de la clase se corta con puntos
+  suspensivos en vez de salirse.
+
 ## [1.18.0] - 2026-12-24
 
 ### Añadido
@@ -2108,7 +2139,9 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.17.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.18.0...v1.19.0
+[1.18.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.1...v1.17.0
 [1.16.1]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.0...v1.16.1
 [1.16.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.15.0...v1.16.0

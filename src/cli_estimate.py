@@ -77,8 +77,8 @@ def show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: int
         console.print(f"Likely range: {fmt_secs(p.time_per_epoch_total_s * around.low)} to "
                       f"{fmt_secs(p.time_per_epoch_total_s * around.high)} per epoch, "
                       f"{fmt_secs(p.time_total_s * around.low)} to {fmt_secs(p.time_total_s * around.high)} in total "
-                      f"[dim](8 in 10 of {around.setups} similar setups already trained; 2 in 3 with a new "
-                      "dataset; without grad-monitor, color_jitter or grad_checkpointing)[/]")
+                      f"[dim](8 in 10 of {around.setups} similar setups already trained; "
+                      f"{around.new_dataset:.0%} with a new dataset; without grad-monitor, color_jitter or grad_checkpointing)[/]")
     else:
         console.print("[dim]No likely range: no runs already trained are close enough to this setup "
                       "(GPUs, precision, disk or dataset size).[/]")

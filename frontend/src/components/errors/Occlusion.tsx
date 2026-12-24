@@ -1,5 +1,6 @@
 import { useT } from "../../i18n";
 import type { ClassMap, Explanation } from "../../lib/api";
+import { Select } from "../ui/primitives";
 
 /** As full_colour in src/explain.py: a map that points at something uses its own peak; in the rest,
  * a change this large (or a larger peak) takes the full colour, so a map of nothing stays pale. */
@@ -44,8 +45,29 @@ export function OcclusionVerdict({ explanation: e }: { explanation: Explanation 
   );
 }
 
+/** The map of a class: the one chosen or, with none, the one explained. */
+export const mapOf = (e: Explanation | null | undefined, chosen: string) => e?.maps.find((m) => m.name === (chosen || e.target));
+
+/** The class whose map is on the image, to change it, and how to read it. */
+export function OcclusionDetails({ explanation, map, onChoose }: { explanation: Explanation; map: ClassMap; onChoose: (name: string) => void }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <label className="flex flex-wrap items-center gap-2">
+        <span className="text-ink-2">{t("occ.class")}</span>
+        <Select value={map.name} onChange={(e) => onChoose(e.target.value)}>
+          {explanation.maps.map((m) => (
+            <option key={m.name}>{m.name}</option>
+          ))}
+        </Select>
+      </label>
+      <OcclusionText explanation={explanation} map={map} />
+    </div>
+  );
+}
+
 /** How to read the map and, for the explained class, the numbers of its check. */
-export function OcclusionText({ explanation: e, map }: { explanation: Explanation; map: ClassMap }) {
+function OcclusionText({ explanation: e, map }: { explanation: Explanation; map: ClassMap }) {
   const t = useT();
   const target = map.name === e.target;
   return (

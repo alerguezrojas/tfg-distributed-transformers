@@ -13,8 +13,8 @@
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.18.0** (24/12/2026): explicar una respuesta y el rango probable del tiempo. No
-queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
+**Dónde estamos:** publicada la **1.19.0** (24/12/2026): explicar las muestras del monitor y predecir bien en fp32.
+No queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
 
 **Para retomar (23/12/2026), en este orden:**
@@ -52,11 +52,15 @@ cambió el código).
    guardados; en cinco de los seis colapsos provocados, desde el batch 51; en Swin no se detecta ([`inspeccion.md`](inspeccion.md)).
    **Explicar una respuesta (24/12, en la 1.18.0):** `paravit explain` y un botón en *Probar una imagen*
    enseñan qué partes sostienen la respuesta y comprueban si el mapa señala algo ([`explicar.md`](explicar.md)).
+   **Explicar las muestras del monitor (24/12, en la 1.19.0):** el mismo mapa en *Errores* → *Muestras*, y un aviso donde
+   se enseña Grad-CAM.
    **Rango probable del tiempo (24/12, en la 1.18.0):** el predictor dice entre qué valores quedará el
    tiempo (×0,92 a ×1,39 en precisión mixta y con las GPU ya medidas), comprobado con redes y datasets dejados fuera
    ([`performance_model.md`](performance_model.md), §11).
-   **Siguiente:** más datos en fp32 y con otros datasets, para dar un rango también ahí; los
-   rótulos de la red en 3D, que se pisan en ventanas de unos 1200 px de ancho; y, con acceso a VERODE o Kaggle, el diagnóstico multi-GPU.
+   **Predicción en fp32 (24/12, en la 1.19.0):** los tres términos también en precisión completa, con 28 entrenamientos
+   nuevos para comprobarlo (11 % de error; antes, hasta 6 veces) y su propio rango. ConvNeXt en fp32 tarda más de lo
+   predicho: se avisa ([`performance_model.md`](performance_model.md), §8).
+   **Siguiente:** con acceso a VERODE o Kaggle, el diagnóstico multi-GPU.
    **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
@@ -827,7 +831,7 @@ formato, decodificación), y el I/O es justo donde el predictor falla más (+130
 1. **Una sola MFU (0,17)**, calibrada con vit_base en T4 y aplicada a toda GPU y modelo (de ahí el
    −24 % en ResNet50 y el +18 % en vit_large). *(Resuelto en precisión mixta el 23/11/2026: modelo de tres
    términos, cómputo + tráfico de memoria + coste fijo por paso, con coeficientes medidos en la
-   3060 Ti y la T4 y transferidos por hoja técnica al resto; fp32 sigue con la MFU.)*
+   3060 Ti y la T4 y transferidos por hoja técnica al resto; fp32, desde el 24/12/2026.)*
 2. **Tabla cerrada de 6 modelos:** con cualquier otro, `predict()` devuelve `None`. *(Resuelto en la
    fase 5: perfilado automático; las activaciones siguen sin calibrar fuera de la tabla.)*
 3. **`r_io` en img/s de BigEarthNet:** mezcla disco, decodificación y transforms, y no modela
@@ -1069,7 +1073,7 @@ Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/1
 - [ ] Modelo de I/O separado: almacenamiento (bytes/s), decodificación en CPU × workers y caché.
 - [ ] Comunicación: ring all-reduce, latencia, solapamiento y multinodo.
 - [ ] Calibración por microbenchmarks en la máquina destino.
-- [x] Intervalos de incertidumbre del tiempo en precisión mixta (24/12/2026; `performance_model.md`, §11). Faltan fp32,
+- [x] Intervalos de incertidumbre del tiempo en AMP y fp32 (24/12/2026; `performance_model.md`, §11). Faltan la
       energía y las estrategias que reparten la red.
 - [ ] Validación con calibración y validación separadas (dejando fuera GPU, modelo o dataset) y baselines (lineal, Amdahl, roofline).
   - [x] Estudio de arquitecturas: FLOPs frente a FLOPs + memoria de activaciones, validado en otra
@@ -1081,8 +1085,9 @@ Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/1
     (`performance_model.md` §3.1). Pendiente: gradient checkpointing (sin datos para validarlo).
   - [ ] Pasar las capacidades de `GPU_TABLE` (32/16/8 GB nominales) a las medidas (V100 34,08 GB,
     T4 15,64, 3060 Ti 8,2): la frontera «cabe / no cabe» depende de ello (otro PR).
-  - [ ] Tercera GPU para validar sin ajustarla (V100 de VERODE), el factor común de la T4 (reloj
-    sostenido) y el término de tres partes en fp32.
+  - [x] El modelo de tres términos en fp32 (24/12/2026; `performance_model.md`, §8).
+  - [ ] Tercera GPU para validar sin ajustarla (V100 de VERODE) y el factor común de la T4 (reloj
+    sostenido).
   - [x] ¿Contención de CPU en Kaggle? Descartada (24/11/2026): con `num_workers=2` la época es más
     lenta; con 2 × T4 manda la decodificación en CPU (4 vCPU al 100 %). Falta el término de CPU
     en el modelo de I/O (casilla de arriba).

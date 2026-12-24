@@ -9,7 +9,7 @@ class PredictorGpu(BaseModel):
     vram_gb: float
     fp32_tflops: float
     power_calibrated: bool = Field(description="The power per GPU was measured here; otherwise a TDP fallback.")
-    throughput_fit: str = Field(description="measured | transferred | none: whether the AMP throughput "
+    throughput_fit: str = Field(description="measured | transferred | none: whether the throughput "
                                 "fit was measured on this GPU or moved from another by the datasheets.")
 
 
@@ -111,6 +111,7 @@ class PredictorAnswer(BaseModel):
     total_s: float = Field(description="`epochs` epochs, training plus validation.")
     train_total_s: float
     range: TimeRange | None = Field(None, description="None where the runs do not back one.")
+    warning: str = Field("", description="Why the run will take clearly longer than this, or empty.")
     epochs: int
     batch_per_gpu: int
     vram_gb: float
@@ -161,7 +162,6 @@ class QualityPoint(BaseModel):
 
 class ErrorGroupRow(BaseModel):
     gpu: str
-    kind: str = Field(description="calibration (in-sample) | validation (out-of-sample)")
     n: int
     median_abs_pct: float
     mean_signed_pct: float
@@ -341,7 +341,6 @@ class RunPredictionRow(BaseModel):
     error_pct: float | None = None
     predicted_wh: float | None = None
     measured_wh: float | None = None
-    kind: str = Field(description="calibration (in-sample) | validation (out-of-sample)")
     throughput: str
     skipped: str = ""
     notes: list[str] = []
@@ -372,7 +371,6 @@ class RunCheckView(BaseModel):
     setup: str = Field(default="", description="The setup both were asked about, in one line.")
     no_prediction: str = Field(default="", description="Why there is no prediction.")
     prediction_notes: list[str] = []
-    kind: str = Field(default="", description="calibration (in-sample) | validation (out-of-sample)")
     benchmark_id: str | None = None
     no_benchmark: str = Field(default="", description="Why no benchmark report can be compared.")
     benchmark_notes: list[str] = []
@@ -427,5 +425,4 @@ class RunLiveEstimate(BaseModel):
                                   "(compare with `epoch_end.train.gpu_peak_alloc_mb`, MiB).")
     energy_epoch_wh: float | None = None
     throughput: str = Field(default="", description="Where the predicted throughput comes from, in words.")
-    kind: str = Field(default="", description="calibration (in-sample) | validation (out-of-sample)")
     notes: list[str] = []

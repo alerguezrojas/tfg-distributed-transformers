@@ -1335,6 +1335,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/errors/samples/{pos}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What the answer to a monitored sample rests on
+         * @description The image is read again from the validation split and checked against the label and the
+         *     thumbnail that the monitor stored. The answer is that of the checkpoint of the run, which may
+         *     not be of the epoch on the page.
+         */
+        post: operations["explain_monitored_api_runs__run_id__errors_samples__pos__explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/errors/samples/{pos}/image": {
         parameters: {
             query?: never;
@@ -2836,6 +2858,12 @@ export interface components {
              */
             reason: string;
             /**
+             * Samples
+             * @description Why the monitored samples cannot be explained; empty if they can.
+             * @default
+             */
+            samples: string;
+            /**
              * Weights
              * @description Checkpoint file that will be read.
              * @default
@@ -4184,11 +4212,6 @@ export interface components {
         ErrorGroupRow: {
             /** Gpu */
             gpu: string;
-            /**
-             * Kind
-             * @description calibration (in-sample) | validation (out-of-sample)
-             */
-            kind: string;
             /** Mean Signed Pct */
             mean_signed_pct: number;
             /** Median Abs Pct */
@@ -6237,6 +6260,12 @@ export interface components {
             train_total_s: number;
             /** Vram Gb */
             vram_gb: number;
+            /**
+             * Warning
+             * @description Why the run will take clearly longer than this, or empty.
+             * @default
+             */
+            warning: string;
         };
         /** PredictorGpu */
         PredictorGpu: {
@@ -6251,7 +6280,7 @@ export interface components {
             power_calibrated: boolean;
             /**
              * Throughput Fit
-             * @description measured | transferred | none: whether the AMP throughput fit was measured on this GPU or moved from another by the datasheets.
+             * @description measured | transferred | none: whether the throughput fit was measured on this GPU or moved from another by the datasheets.
              */
             throughput_fit: string;
             /** Vram Gb */
@@ -6966,12 +6995,6 @@ export interface components {
              */
             gpu?: string | null;
             /**
-             * Kind
-             * @description calibration (in-sample) | validation (out-of-sample)
-             * @default
-             */
-            kind: string;
-            /**
              * No Benchmark
              * @description Why no benchmark report can be compared.
              * @default
@@ -7129,12 +7152,6 @@ export interface components {
             gpu?: string | null;
             /** Img Size */
             img_size?: number | null;
-            /**
-             * Kind
-             * @description calibration (in-sample) | validation (out-of-sample)
-             * @default
-             */
-            kind: string;
             /** N Gpus */
             n_gpus?: number | null;
             /**
@@ -7256,11 +7273,6 @@ export interface components {
             gpu_known: boolean;
             /** Img Size */
             img_size: number;
-            /**
-             * Kind
-             * @description calibration (in-sample) | validation (out-of-sample)
-             */
-            kind: string;
             /** Measured S */
             measured_s?: number | null;
             /** Measured Wh */
@@ -10761,6 +10773,45 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SampleDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_monitored_api_runs__run_id__errors_samples__pos__explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                pos: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Classification"];
+                };
+            };
+            /** @description No such run, or no such sample in its monitor set */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

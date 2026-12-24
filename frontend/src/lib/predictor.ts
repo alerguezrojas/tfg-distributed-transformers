@@ -211,11 +211,6 @@ export function runLabel(r: RunRow): string {
   return `${runHeading(r.model, r.dataset)}, ${how ? `${how}, ` : ""}${fmtDate(r.started_at)}`;
 }
 
-export const KIND_SHORT: Record<string, MessageKey> = {
-  "calibration (in-sample)": "pred.kind.calibration",
-  "validation (out-of-sample)": "pred.kind.validation",
-};
-
 // -- Sentences ---------------------------------------------------------------------------------
 
 /** The answer in one sentence, from the numbers the API returned (nothing is recomputed). */

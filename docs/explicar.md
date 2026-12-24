@@ -8,6 +8,19 @@ uv run paravit.py explain imagen.png --checkpoint checkpoints/local/.../best.pt 
     --config configs/medmnist_derma_local.yaml --out mapas/
 ```
 
+En la web también se puede pedir para cada **muestra del monitor** (*Errores* → *Muestras* → abrir una), que es donde
+están los fallos del modelo. En el terminal:
+
+```bash
+uv run python scripts/predict.py --config configs/train_panda.yaml --checkpoint checkpoints/.../best.pt \
+    --monitor-set logs/.../inspect_RUN --sample 12 --explain mapas/
+```
+
+La imagen se lee otra vez de la validación, así que el dataset tiene que estar en esta máquina, y se comprueba con la
+etiqueta y la miniatura guardadas que es la misma: si la partición ha cambiado, da un error en vez de explicar otra. De
+una muestra no se guarda la imagen coloreada, solo `explain.json`. Responden los pesos guardados (`best.pt`), que
+pueden ser de otra época que la que enseña la página; por eso su respuesta se dice aparte.
+
 En `mapas/` quedan una imagen coloreada por cada entrada y `explain.json`, con lo que cambia cada clase
 al tapar cada parte.
 
@@ -79,7 +92,7 @@ puntos (20 en PANDA). Datos en
 `scripts/explanation_fidelity_study.py`.
 
 **En la práctica:** los mapas Grad-CAM de la vista de muestras sirven para ver cómo cambia la atención del modelo
-entre épocas; para saber en qué se apoya una respuesta, se usa la oclusión.
+entre épocas; para saber en qué se apoya una respuesta, se usa la oclusión. La web lo dice donde enseña un Grad-CAM.
 
 ## Límites
 

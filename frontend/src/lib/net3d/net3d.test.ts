@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { brightness, decode, finalValues, headAttention, mixValues, patchAttention, tokenPlace, topIndices, transpose, type Matrix } from "./data";
 import { boundsAt, figure, looksAt, STOPS, type Box, type PieceKey } from "./figure";
-import { blockLayout, neuronPlate } from "./layout";
+import { blockLayout, crowded, neuronPlate, stagger } from "./layout";
 import { inkPixels } from "./ramps";
 
 const b64 = (bytes: ArrayLike<number>) => btoa(String.fromCharCode(...Array.from(bytes)));
@@ -149,5 +149,28 @@ describe("the figure of the whole network", () => {
     const r = looksAt([0.1, 0.4, 0.05, 0.3], 2);
     expect(r.best).toBe(1);
     expect(r.share).toBeCloseTo(0.7);
+  });
+});
+
+describe("the labels under the pieces", () => {
+  const tag = (x: number, y = 100, w = 60, h = 15) => ({ x, y, w, h });
+
+  it("stay where they are when there is room", () => {
+    expect(crowded([tag(0), tag(80)])).toEqual([false, false]);
+    expect(stagger([tag(0), tag(80)])).toEqual([0, 0]);
+  });
+
+  it("need some free pixels between them, and room for the title too", () => {
+    expect(crowded([tag(0), tag(65)])).toEqual([true, true]);
+    expect(crowded([tag(0), tag(200)], [tag(0, 110, 80, 16)])).toEqual([true, false]);
+  });
+
+  it("go under the one on their left when they would touch it", () => {
+    expect(crowded([tag(0), tag(50), tag(200)])).toEqual([true, true, false]);
+    expect(stagger([tag(50), tag(0), tag(100)])).toEqual([15, 0, 0]);
+  });
+
+  it("are left out rather than drawn far from their piece", () => {
+    expect(stagger([tag(0), tag(20), tag(40), tag(50)])).toEqual([0, 15, 30, null]);
   });
 });

@@ -1,5 +1,5 @@
 """Three-term throughput model in the predictor (src/performance_model.py, section 8 of
-docs/performance_model.md): t = a·F + b·A + d/B, mixed precision only.
+docs/performance_model.md): t = a·F + b·A + d/B, with coefficients for amp and for fp32.
 
 The F/A features are the ones the architecture study measured at 512 px (CPU, no GPU), so
 these tests run without torch; the throughputs are the versioned measurements."""
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from src.performance_model import (  # noqa: E402
-    GPU_TABLE, MIXED_PRECISIONS, THROUGHPUT_FITS, THROUGHPUT_MEASURED, THROUGHPUT_MFU,
+    FITS_BY_PRECISION, GPU_TABLE, THROUGHPUT_FITS, THROUGHPUT_FITS_FP32, THROUGHPUT_MEASURED, THROUGHPUT_MFU,
     THROUGHPUT_REFERENCE_GPU, THROUGHPUT_THREE_TERM, ModelSpec, estimate_rc, gpu_spec,
     model_spec, predict, three_term_ips, throughput_fit, train_throughput,
 )
@@ -205,9 +205,9 @@ def test_model_without_saved_figure_falls_back_to_mfu():
     assert ips == pytest.approx(estimate_rc(m, g, "amp"))
 
 
-@pytest.mark.parametrize("precision,expected", [("fp32", THROUGHPUT_MFU),
-                                                 *[(p, THROUGHPUT_THREE_TERM) for p in MIXED_PRECISIONS]])
-def test_three_term_only_in_mixed_precision(precision, expected):
+@pytest.mark.parametrize("precision,expected", [("bf16", THROUGHPUT_MFU), ("tf32", THROUGHPUT_MFU),
+                                                 *[(p, THROUGHPUT_THREE_TERM) for p in FITS_BY_PRECISION]])
+def test_three_term_only_in_the_precisions_that_were_measured(precision, expected):
     _, how, _ = train_throughput(model_spec("vit_base_patch16_224"), gpu_spec("Tesla T4"),
                                  precision, 32)
     assert how == expected
@@ -252,3 +252,52 @@ def test_fixed_cost_per_step_matches_the_batch_sweep():
             for m, by_batch in measured.items() for b, ips in by_batch.items()]
     assert sum(errs) / len(errs) < 0.12
     assert 0.013 <= THROUGHPUT_FITS["RTX 3060 Ti"].d_s_per_step <= 0.020
+
+
+# ── Full precision (scripts/fp32_throughput_study.py) ────────────────────────────────
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import fp32_throughput_study as fp32  # noqa: E402
+
+
+def _fp32_points(gpu: str) -> list[dict]:
+    if gpu in fp32.SWEEPS:
+        return fp32.sweep(gpu)
+    return [r for r in fp32._rows(fp32.DATA) if r["deterministic"] == "1"]
+
+
+@pytest.mark.parametrize("gpu,points,limit", [("RTX 3060 Ti", 61, 0.105), ("Tesla T4", 26, 0.05), ("Tesla V100", 27, 0.105)])
+def test_fp32_coefficients_are_those_of_the_measurements(gpu, points, limit):
+    """Calibration (in-sample): the constants come from the versioned data, ConvNeXt apart."""
+    rows = [r for r in _fp32_points(gpu) if not r["model"].startswith(fp32.CONVNEXT)]
+    assert len(rows) == points
+    a, b, d = fp32.fit(rows)
+    fit = THROUGHPUT_FITS_FP32[gpu]
+    assert (fit.a_s_per_gflop, fit.b_s_per_gb, fit.d_s_per_step) == pytest.approx((a, b, d), rel=1e-3)
+    f, s, ips, batch = fp32.columns(rows)
+    assert abs(fp32.relative_errors(fp32.predict_ips(a, b, f, s, d, batch), ips)).mean() < limit
+
+
+def test_the_deterministic_mode_only_slows_down_the_convolutions():
+    rows = fp32._rows(fp32.DATA)
+    key = lambda r: (r["model"], r["img_size"], r["batch"])  # noqa: E731
+    free = {key(r): float(r["train_ips"]) for r in rows if r["deterministic"] == "0"}
+    cost = {key(r): free[key(r)] / float(r["train_ips"]) for r in rows if r["deterministic"] == "1" and key(r) in free}
+    assert max(v for k, v in cost.items() if k[0].startswith(("vit", "deit", "swin", "eva"))) < 1.06
+    assert max(v for k, v in cost.items() if k[0] == "convnext_tiny") > 2.5
+
+
+def test_an_unknown_gpu_gets_the_fp32_speed_of_the_reference_without_the_tensor_cores():
+    """Transfer by the datasheet in fp32: checked on the T4 as if it had never been measured."""
+    own = THROUGHPUT_FITS_FP32.pop("Tesla T4")
+    try:
+        fit, calibrated = throughput_fit(gpu_spec("Tesla T4"), "fp32")
+    finally:
+        THROUGHPUT_FITS_FP32["Tesla T4"] = own
+    assert not calibrated
+    ratio = GPU_TABLE[THROUGHPUT_REFERENCE_GPU].fp32_tflops / GPU_TABLE["Tesla T4"].fp32_tflops
+    assert fit.a_s_per_gflop == pytest.approx(THROUGHPUT_FITS_FP32[THROUGHPUT_REFERENCE_GPU].a_s_per_gflop * ratio)
+    rows = [r for r in fp32.sweep("Tesla T4") if not r["model"].startswith(fp32.CONVNEXT)]
+    f, s, ips, batch = fp32.columns(rows)
+    pred = fp32.predict_ips(fit.a_s_per_gflop, fit.b_s_per_gb, f, s, fit.d_s_per_step, batch)
+    assert abs(fp32.relative_errors(pred, ips)).mean() < 0.25

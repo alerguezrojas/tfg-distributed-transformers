@@ -5,8 +5,8 @@ import { api, type Classification } from "../../lib/api";
 import { fmtBytes } from "../../lib/explore";
 import { useCanWrite } from "../explore/DownloadAction";
 import { queryStatus } from "../inside/common";
-import { Button, Section, Select } from "../ui/primitives";
-import { OcclusionLayer, OcclusionText, OcclusionVerdict } from "./Occlusion";
+import { Button, Section } from "../ui/primitives";
+import { mapOf, OcclusionDetails, OcclusionLayer, OcclusionVerdict } from "./Occlusion";
 
 /** By extension: a browser may give no type to a TIFF. */
 const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", tif: "image/tiff", tiff: "image/tiff", bmp: "image/bmp" };
@@ -25,7 +25,7 @@ export function TryImage({ runId }: { runId: string }) {
   const [shown, setShown] = useState("");
   const outcome = useRef<HTMLDivElement>(null);
   const explanation = explain.data?.explanation;
-  const map = explanation?.maps.find((m) => m.name === (shown || explanation.target));
+  const map = mapOf(explanation, shown);
   const data = info.data;
   const blocked = data?.reason || (write.why && t(write.why === "readOnly" ? "try.readOnly" : "try.locked"));
 
@@ -68,7 +68,7 @@ export function TryImage({ runId }: { runId: string }) {
               className="max-w-full file:mr-3 file:h-8 file:cursor-pointer file:rounded-button file:border file:border-rule file:bg-page file:px-3.5 file:text-ui file:text-ink disabled:opacity-50"
             />
           </label>
-          {data.weights && <p className="m-0 text-ink-2">{t("try.weights", { file: data.weights })}</p>}
+          {!data.reason && data.weights && <p className="m-0 text-ink-2">{t("try.weights", { file: data.weights })}</p>}
           {blocked && <p className="m-0 text-ink-2">{blocked}</p>}
           {refused && <p role="alert" className="m-0 text-critical">{refused}</p>}
           {!data.reason && (
@@ -102,19 +102,7 @@ export function TryImage({ runId }: { runId: string }) {
                     {explanation && !explanation.reason && <OcclusionVerdict explanation={explanation} />}
                   </div>
                 )}
-                {explanation && map && (
-                  <div className="flex flex-col items-start gap-2">
-                    <label className="flex flex-wrap items-center gap-2">
-                      <span className="text-ink-2">{t("occ.class")}</span>
-                      <Select value={map.name} onChange={(e) => setShown(e.target.value)}>
-                        {explanation.maps.map((m) => (
-                          <option key={m.name}>{m.name}</option>
-                        ))}
-                      </Select>
-                    </label>
-                    <OcclusionText explanation={explanation} map={map} />
-                  </div>
-                )}
+                {explanation && map && <OcclusionDetails explanation={explanation} map={map} onChoose={setShown} />}
               </div>
             </div>
           )}

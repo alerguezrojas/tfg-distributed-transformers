@@ -521,8 +521,9 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /api/runs/{run_id}/classify` | `ClassifyInfo`: `reason` (vacío si se puede), `weights` (`best.pt`, `last.pt` o, con `checkpoint.keep: all`, el `checkpoint_epoch_NNN.pt` más reciente), `expects` (qué imagen espera el modelo), `medical` y `max_bytes` |
+| `GET /api/runs/{run_id}/classify` | `ClassifyInfo`: `reason` (vacío si se puede), `weights` (`best.pt`, `last.pt` o, con `checkpoint.keep: all`, el `checkpoint_epoch_NNN.pt` más reciente), `expects` (qué imagen espera el modelo), `medical`, `max_bytes` y `samples` (por qué no se pueden explicar las muestras del monitor; vacío si se puede) |
 | `POST /api/runs/{run_id}/classify` | El cuerpo es la imagen (`Content-Type: image/png`, `image/jpeg`, `image/tiff` o `image/bmp`). Devuelve `Classification`: clase o clases predichas, probabilidad de cada una, grado esperado y umbral si proceden |
+| `POST /api/runs/{run_id}/errors/samples/{pos}/explain` | La muestra `pos` del monitor, clasificada y explicada (`Classification` con `explanation`). Sin cuerpo útil (`{}`) y con la misma guardia, `X-Paravit-Action: classify` |
 
 - Junto al selector se dice qué imagen espera el modelo, sacada de la ficha del dataset y de `data.*` del
   run (número y tamaño de las teselas del mosaico en PANDA, lado de la imagen en MedMNIST): con otra entrada
@@ -550,6 +551,12 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
   con lo que cambia la clase elegida. Es un botón aparte porque en la CPU tarda de unos segundos a minuto y medio; si
   el mapa no cabe en 90 s, `reason` lo dice y la clasificación se ve igual. El texto dice si el mapa pasa su
   comprobación ([`explicar.md`](explicar.md)).
+- **Las muestras del monitor** (*Samples*) se explican con el mismo proceso, candado y tiempos. `predict.py` vuelve a leer la
+  imagen de la validación y comprueba con la etiqueta y la miniatura de `monitor_set.npz` que es la misma. El manifiesto
+  no guarda las carpetas de los datos (`<data_root:panda>`): las pone el perfil de la máquina
+  (`for_this_machine`, `src/run_manifest.py`), y una partición propia (`data.splits`) se busca por su nombre en la
+  carpeta del dataset: si no está ahí, el botón no sale y se dice qué fichero hay que poner. El mapa va sobre la miniatura, como una capa más junto a Grad-CAM, y la página recuerda el de
+  cada muestra mientras está abierta.
 - La vista previa es una URL de objeto local (`img-src` admite `blob:` por ello). Con muchas clases se ven
   las 10 más probables. La página dice que es una predicción sobre una imagen suelta, no una evaluación, y
   en los datasets médicos, que no sirve para diagnosticar.
@@ -576,13 +583,13 @@ La pestaña activa viaja en la URL (`?tab=architecture`) y `?theme=dark|light` f
 |---|---|
 | `GET /api/predictor/options` | `PredictorOptions`: modelos de la tabla y los ya perfilados, GPU de `GPU_TABLE` (con su ajuste de throughput), estrategias, precisiones, discos, resoluciones, presets de dataset, valores por omisión y límites |
 | `GET /api/predictor/estimate?model=&gpu=&strategy=&n_gpus=&precision=&batch=&img_size=&train=&val=&epochs=...` | `PredictionView`: frase, tiempo por época (entrenamiento + validación) y total, memoria por GPU y si cabe, energía, cuello de botella, tablas de fórmulas (tiempo, memoria, energía), supuestos y el error del predictor en esa GPU (`trust`) |
-| `GET /api/predictor/quality?...` | `QualityView`: F1 esperado (prior empírico), curva y error del predictor por GPU separando calibración (*in-sample*) y validación (*out-of-sample*) |
+| `GET /api/predictor/quality?...` | `QualityView`: F1 esperado (prior empírico), curva y error del predictor por GPU |
 | `GET /api/predictor/recommend?model=&gpu=&n_gpus=&train=...&hours=` | `RecommendView`: batch, estrategia y precisión para una red, unas GPU y un tiempo, con las épocas que caben (y las que cabrían si cada época tardase más, según el error mediano en esa GPU) y los batches comparados. La regla está en `src/recommend.py` |
 | `GET /api/predictor/scaling?...` | `PredictorScalingView`: 1, 2, 4 y 8 GPUs (aceleración, eficiencia, cuello de botella, memoria y energía) y coste en la nube |
 | `GET /api/predictor/benchmarks` y `/benchmarks/{id}?epochs=` | Informes de `paravit benchmark` de `logs/` y su lectura (rendimiento por lote, memoria, precisión, DDP, coste) |
 | `GET /api/predictor/runs` | `RunPredictions`: cada run de `logs/` predicho con la configuración que registró (manifiesto primero, luego el log), con su error |
 | `GET /api/runs/{id}/prediction` | `PredictionSetup`: el formulario de un run (o por qué no se puede), para el enlace "Predict this configuration" |
-| `GET /api/runs/{id}/estimate` | `RunLiveEstimate`: la respuesta del predictor para la configuración que registró el run, sin sus medidas (tiempo por época, imágenes por segundo de un proceso sin el límite de disco, con la sincronización y la burbuja, y la capacidad de cómputo de una GPU, pico de memoria en GB decimales como `max_memory_allocated`, energía, cuello de botella y si es calibración o validación), o por qué no la hay. Es lo que compara la consola con lo que mide el run; un run que aún entrena también la tiene |
+| `GET /api/runs/{id}/estimate` | `RunLiveEstimate`: la respuesta del predictor para la configuración que registró el run, sin sus medidas (tiempo por época, imágenes por segundo de un proceso sin el límite de disco, con la sincronización y la burbuja, y la capacidad de cómputo de una GPU, pico de memoria en GB decimales como `max_memory_allocated`, energía y cuello de botella), o por qué no la hay. Es lo que compara la consola con lo que mide el run; un run que aún entrena también la tiene |
 
 Todos los parámetros se validan con listas blancas o rangos (422 si no). El nombre de una GPU tal
 como lo registra un run (`Tesla V100-PCIE-32GB`) se resuelve a su entrada de la tabla. La API sigue
@@ -1163,11 +1170,11 @@ etiqueta de los pesos se ignora). API en `src/api/model_catalog.py` (lógica), `
 - `tests/unit/test_model_cards.py` construye cada red (en `meta`) y comprueba que las cifras
   versionadas son las suyas; si falla tras subir timm, se regenera el JSON y se revisa el cambio.
 
-### Predictor: calibración y validación
+### Predictor: cómo se comprueba con los runs
 
-El predictor solo se calibró con una configuración: un run `single`, fp32, ViT-B en la T4 (fijó
-MFU = 0,17). Solo esos runs se marcan "calibration (in-sample)"; todos los demás son "validation
-(out-of-sample)" y los errores de ambos grupos no se mezclan. El tiempo de época que se predice y se
+Las velocidades del predictor salen de benchmarks (`docs/performance_model.md`, §8), no de los runs con los
+que se compara; hasta la 1.18.0 había una excepción, el ViT-B en fp32 en la T4, que fijaba el MFU.
+El tiempo de época que se predice y se
 compara incluye la validación; el medido es la mediana de las épocas sin la primera. Los runs de
 máquinas distintas no se promedian: el error se lee por GPU, y "All GPUs, mixed" lo dice.
 

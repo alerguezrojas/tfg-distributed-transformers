@@ -10,7 +10,7 @@ import pytest
 
 from src.performance_model import GPU_TABLE, MODEL_TABLE
 from src.recommend import (
-    BLIND, FASTEST, FEW_STEPS, GIVEN, LARGEST, MAX_BATCH, MIN_BATCH, SATURATED, TOLERANCE, epochs_in, recommend,
+    BLIND, FASTEST, FEW_STEPS, GIVEN, LARGEST, MIN_BATCH, SATURATED, TOLERANCE, epochs_in, recommend,
 )
 
 TI, T4, P100 = GPU_TABLE["RTX 3060 Ti"], GPU_TABLE["Tesla T4"], GPU_TABLE["P100"]
@@ -50,10 +50,16 @@ def test_two_gpus_share_the_data_when_that_is_faster():
     assert all(o.prediction.batch_per_gpu == o.batch_per_gpu for o in r.options)
 
 
-def test_a_gpu_without_tensor_cores_trains_in_fp32_with_the_largest_batch_that_fits():
+def test_a_gpu_without_tensor_cores_trains_in_fp32():
     r = recommend(SMALL, P100, 1, train=7433, disk="ram")
-    assert (r.precision, r.reason) == ("fp32", BLIND)
-    assert r.chosen.batch_per_gpu == MAX_BATCH == r.options[-1].batch_per_gpu
+    assert (r.precision, r.reason) == ("fp32", SATURATED)
+
+
+def test_without_a_speed_that_depends_on_the_batch_the_largest_that_fits():
+    unknown = dataclasses.replace(SMALL, saved_gb_per_img=None)              # so only the FLOPs are known
+    r = recommend(unknown, P100, 1, train=7433, disk="ram")
+    assert r.reason == BLIND
+    assert r.chosen is r.options[-1]
 
 
 def test_a_small_batch_only_when_the_usual_ones_do_not_fit():

@@ -23,8 +23,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from src.performance_model import THROUGHPUT_MFU, THROUGHPUT_THREE_TERM  # noqa: E402
-from src.prediction_range import COVERAGE, JOINT_MODELS, backed, quantile_range  # noqa: E402
+from src.performance_model import THROUGHPUT_THREE_TERM  # noqa: E402
+from src.prediction_range import COVERAGE, JOINT_MODELS, RANGES, backed, quantile_range  # noqa: E402
 
 OUT = ROOT / "docs/research/datos/error_predictor_runs.csv"
 SETUP = ("gpu", "n_gpus", "strategy", "dataset", "model", "precision", "batch_per_gpu", "img_size")
@@ -81,12 +81,13 @@ def ratio(row: dict) -> float:
     return float(row["measured_s"]) / float(row["predicted_s"])
 
 
-def setups(rows: list[dict], throughput: str) -> list[dict]:
+def setups(rows: list[dict], precision: str) -> list[dict]:
     """One row per different setup that the range is for, with the median ``ratio`` of its runs."""
     found = defaultdict(list)
     for r in rows:
-        if r["throughput"] == throughput and not r["uncounted"] and backed(
-                r["gpu"], r["strategy"], int(r["n_gpus"]), r["bottleneck"], int(r["n_train"])):
+        if r["precision"] == precision and r["throughput"] == THROUGHPUT_THREE_TERM and not r["uncounted"] and backed(
+                r["gpu"], r["strategy"], int(r["n_gpus"]), r["bottleneck"], int(r["n_train"]), r["model"], precision,
+                int(r["batch_per_gpu"])):
             found[tuple(str(r[k]) for k in SETUP)].append(ratio(r))
     return [{**dict(zip(SETUP, key)), "ratio": statistics.median(v), "runs": len(v)} for key, v in found.items()]
 
@@ -112,22 +113,29 @@ def left_out(found: list[dict], field: str) -> tuple[float, dict[str, tuple[int,
     return sum(h for h, _ in hits.values()) / max(1, sum(n for _, n in hits.values())), hits
 
 
+def mean_error(found: list[dict], gpu: str) -> float:
+    """Mean of ``|predicted / measured - 1|`` over the setups of a GPU (what *Lanzar* shows)."""
+    return statistics.fmean(abs(1 / s["ratio"] - 1) for s in found if s["gpu"] == gpu)
+
+
 def report(rows: list[dict]) -> None:
     print(f"{len(rows)} runs")
     for why in (DEEP, COLOR, CHECKPOINTING, JOINT):
         own = [ratio(r) for r in rows if r["uncounted"] == why]
         print(f"  con {why}: {len(own)}, de x{min(own):.2f} a x{max(own):.2f}")
-    for throughput in (THROUGHPUT_THREE_TERM, THROUGHPUT_MFU):
-        found = setups(rows, throughput)
+    for precision in RANGES:
+        found = setups(rows, precision)
         ratios = [s["ratio"] for s in found]
         if len(ratios) < 2:
-            print(f"\n{throughput}: {len(ratios)} configuraciones, sin rango")
+            print(f"\n{precision}: {len(ratios)} configuraciones, sin rango")
             continue
         low, high = quantile_range(ratios)
         inside = sum(low <= r <= high for r in ratios)
-        print(f"\n{throughput}: {len(found)} configuraciones ({sum(s['runs'] for s in found)} runs)")
+        print(f"\n{precision}: {len(found)} configuraciones ({sum(s['runs'] for s in found)} runs)")
         print(f"  rango del {COVERAGE:.0%}: x{low:.3f} a x{high:.3f}; mediana x{statistics.median(ratios):.2f}; "
               f"extremos x{min(ratios):.2f} y x{max(ratios):.2f}; dentro {inside}/{len(ratios)}")
+        for gpu in sorted({s["gpu"] for s in found}):
+            print(f"  error medio en {gpu}: {mean_error(found, gpu):.1%}")
         for field, name in (("model", "otra red"), ("gpu", "sin los runs de su GPU"), ("dataset", "otro dataset")):
             share, hits = left_out(found, field)
             print(f"  {name}: {share:.0%}   " + ", ".join(f"{v} {h}/{n}" for v, (h, n) in hits.items() if h < n))

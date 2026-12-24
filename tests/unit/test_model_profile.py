@@ -108,10 +108,12 @@ def test_table_models_resolve_to_table_entry(name):
 # (resnet50 fp32 b96 on a T4: 8.64 GB measured, 10.61 before, 8.61 now).
 # The AMP VRAM changed on 19/12/2026 (saved bytes counted under autocast, "Bajo autocast" in §3.1):
 # vit_base on the T4 was 4.4947 GB.
+# fp32 took the three-term throughput on 24/12/2026 (section 8): vit_large was 673.0313 s and
+# 23.6915 Wh with the MFU. The others are limited by the disk or the CPU, so they did not move.
 _PINNED = [
     (("vit_base_patch16_224", "Tesla T4", "ddp", 2, "amp"), (42.9528, 4.6237, 2.1549)),
     (("resnet50", "Tesla V100", "single", 1, "fp32"), (38.4615, 8.6116, 2.5748)),
-    (("vit_large_patch16_224", "Tesla T4", "model_parallel", 2, "fp32"), (673.0313, 17.2692, 23.6915)),
+    (("vit_large_patch16_224", "Tesla T4", "model_parallel", 2, "fp32"), (659.0939, 17.2692, 23.2007)),
     (("vit_tiny_patch16_224", "RTX 3060 Ti", "single", 1, "fp32"), (38.4615, 2.9424, 2.8058)),
     (("efficientnet_b0", "Tesla V100", "heterogeneous", 2, "fp32"), (112.8783, 4.2903, 6.3163)),
 ]
@@ -163,9 +165,11 @@ def test_num_classes_alone_keeps_the_table_entry():
 
 # ── Honesty: notes and quality confidence for uncalibrated specs ──────────────────
 
-def test_uncalibrated_note_mentions_mfu():
-    p = predict("single", _UNKNOWN_MODEL, "Tesla T4", model=resolve_model_spec(_UNKNOWN_MODEL))
-    assert any("MFU" in n and "calibrated on vit_base" in n for n in p.notes)
+@pytest.mark.parametrize("precision,flops_only", [("bf16", True), ("fp32", False), ("amp", False)])
+def test_uncalibrated_note_mentions_mfu_only_where_it_is_used(precision, flops_only):
+    p = predict("single", _UNKNOWN_MODEL, "Tesla T4", precision=precision,
+                model=resolve_model_spec(_UNKNOWN_MODEL))
+    assert any("MFU" in n and "calibrated on vit_base" in n for n in p.notes) is flops_only
 
 
 def test_quality_confidence_forced_low_for_uncalibrated():

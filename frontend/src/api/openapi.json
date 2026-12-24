@@ -2369,6 +2369,12 @@
             "title": "Reason",
             "type": "string"
           },
+          "samples": {
+            "default": "",
+            "description": "Why the monitored samples cannot be explained; empty if they can.",
+            "title": "Samples",
+            "type": "string"
+          },
           "weights": {
             "default": "",
             "description": "Checkpoint file that will be read.",
@@ -5454,11 +5460,6 @@
             "title": "Gpu",
             "type": "string"
           },
-          "kind": {
-            "description": "calibration (in-sample) | validation (out-of-sample)",
-            "title": "Kind",
-            "type": "string"
-          },
           "mean_signed_pct": {
             "title": "Mean Signed Pct",
             "type": "number"
@@ -5479,7 +5480,6 @@
         },
         "required": [
           "gpu",
-          "kind",
           "n",
           "median_abs_pct",
           "mean_signed_pct",
@@ -10469,6 +10469,12 @@
           "vram_gb": {
             "title": "Vram Gb",
             "type": "number"
+          },
+          "warning": {
+            "default": "",
+            "description": "Why the run will take clearly longer than this, or empty.",
+            "title": "Warning",
+            "type": "string"
           }
         },
         "required": [
@@ -10510,7 +10516,7 @@
             "type": "boolean"
           },
           "throughput_fit": {
-            "description": "measured | transferred | none: whether the AMP throughput fit was measured on this GPU or moved from another by the datasheets.",
+            "description": "measured | transferred | none: whether the throughput fit was measured on this GPU or moved from another by the datasheets.",
             "title": "Throughput Fit",
             "type": "string"
           },
@@ -12171,12 +12177,6 @@
             "description": "GPU a benchmark has to run on to be comparable.",
             "title": "Gpu"
           },
-          "kind": {
-            "default": "",
-            "description": "calibration (in-sample) | validation (out-of-sample)",
-            "title": "Kind",
-            "type": "string"
-          },
           "no_benchmark": {
             "default": "",
             "description": "Why no benchmark report can be compared.",
@@ -12518,12 +12518,6 @@
             ],
             "title": "Img Size"
           },
-          "kind": {
-            "default": "",
-            "description": "calibration (in-sample) | validation (out-of-sample)",
-            "title": "Kind",
-            "type": "string"
-          },
           "n_gpus": {
             "anyOf": [
               {
@@ -12766,11 +12760,6 @@
             "title": "Img Size",
             "type": "integer"
           },
-          "kind": {
-            "description": "calibration (in-sample) | validation (out-of-sample)",
-            "title": "Kind",
-            "type": "string"
-          },
           "measured_s": {
             "anyOf": [
               {
@@ -12863,7 +12852,6 @@
           "run_id",
           "gpu_known",
           "img_size",
-          "kind",
           "throughput"
         ],
         "title": "RunPredictionRow",
@@ -20633,6 +20621,62 @@
         "summary": "One monitored sample: its prediction and probability by epoch",
         "tags": [
           "errors"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/errors/samples/{pos}/explain": {
+      "post": {
+        "description": "The image is read again from the validation split and checked against the label and the\nthumbnail that the monitor stored. The answer is that of the checkpoint of the run, which may\nnot be of the epoch on the page.",
+        "operationId": "explain_monitored_api_runs__run_id__errors_samples__pos__explain_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pos",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Pos",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Classification"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such run, or no such sample in its monitor set"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What the answer to a monitored sample rests on",
+        "tags": [
+          "classify"
         ]
       }
     },

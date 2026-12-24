@@ -34,7 +34,7 @@ r_c(prec) = π(gpu, prec) · r_c(fp32)
 FLOPs_train = 3 · FLOPs_forward      (forward + backward ≈ 3× forward)
 ```
 
-`MFU` (model-FLOPs utilization) is the single calibration constant. It is fitted
+`MFU` (model-FLOPs utilization) is the calibration constant of this form. It is fitted
 so the model reproduces the real measurements: vit_base on a T4 (fp32) measured
 **≈ 26 img/s**, and with `FLOPs_train = 3 × 17.6 GFLOP` and the T4's `8.1` fp32
 TFLOPS that pins **MFU ≈ 0.17**.
@@ -42,16 +42,16 @@ TFLOPS that pins **MFU ≈ 0.17**.
 `π` is the *measured* Tensor-core speedup per GPU (T4 = 3.8, RTX 3060 Ti = 2.54),
 not the raw fp16/fp32 TFLOPS ratio (which is ~8× and never reached in practice).
 
-**Mixed precision (since 23/11/2026).** In `amp`, `r_c` comes from the three-term model of
-section 8 instead, when the model has a saved-activation figure (`bf16`, not measured, keeps
-MFU × π):
+**Three terms (`amp` since 23/11/2026, `fp32` since 24/12/2026).** In these two precisions `r_c` comes
+from the three-term model of section 8 instead, with coefficients for each, when the model has a
+saved-activation figure (`bf16` and `tf32`, not measured, keep MFU × π):
 
 ```
-1 / r_c(amp) = a·F + b·A + d/B      (F: GFLOPs fwd, A: GB saved by autograd, B: images per step)
+1 / r_c(prec) = a·F + b·A + d/B     (F: GFLOPs fwd, A: GB saved by autograd, B: images per step)
 ```
 
-That adds the memory traffic the FLOPs-only form misses (Swin, CNNs, EfficientNet). fp32 keeps the
-MFU form above, and a measured `r_c` always wins.
+That adds the memory traffic the FLOPs-only form misses (Swin, CNNs, EfficientNet). A measured `r_c`
+always wins.
 
 ---
 
@@ -519,38 +519,38 @@ FSDP sigue sin modelarse.
 
 ## 4. Calibration vs. validation (be honest about which is which)
 
-The fp32 model has **two** fitted constants, each pinned by **one** measurement:
+The first model had **two** fitted constants, each pinned by **one** measurement:
 
-* `MFU = 0.17` — from the single-GPU fp32 throughput of vit_base on a T4.
+* `MFU = 0.17` — from the single-GPU fp32 throughput of vit_base on a T4. Since 24/12/2026 it is only
+  used where the three terms do not apply (§1), so that run is no longer a calibration target.
 * `k = 0.86e-9` — from the measured vit_large OOM point (13.78 GB @ batch 32, T4).
 
-Mixed precision (AMP) adds the three coefficients per GPU of `THROUGHPUT_FITS` (section 8),
-fitted on synthetic benchmarks of 10-13 architectures; the rows below that use AMP are marked ¹.
+AMP and fp32 have three coefficients per GPU each (`THROUGHPUT_FITS`, `THROUGHPUT_FITS_FP32`, section
+8), fitted on synthetic benchmarks of 8-13 architectures; the rows below that use AMP are marked ¹.
 
-Reproducing those two points is therefore **interpolation, not prediction** — they
-are *calibration targets*, marked **(in-sample)** below.
+Reproducing a calibration point is **interpolation, not prediction**: those rows are marked
+**(in-sample)** below.
 
 The genuinely predictive results are the **speedups and regimes**, and they are
 **out-of-sample because they do not depend on the fitted constants**. A speedup is
 a ratio `S(n)=T(N,1)/T(N,n)`: in the compute-bound regime `MFU` cancels, so `S→n`
-regardless of its value; the FP32→AMP factor comes from the three-term AMP model, not from
-`MFU` (see ¹); the I/O-bound and heterogeneous regimes are set by
+regardless of its value; the FP32→AMP factor comes from the two three-term fits (see ¹); the I/O-bound and heterogeneous regimes are set by
 `r_io`/β, again independent of the calibration. These are the rows that actually
 test the model.
 
 | Quantity | Predicted | Real | Error | Kind |
 |----------|-----------|------|-------|------|
-| Single fp32, train/epoch | 192 s | 194 s | +1% | calibration (in-sample) |
+| **Single fp32, train/epoch** | **195 s** | **194 s** | **+0%** | **validation (out-of-sample)** |
 | vit_large @ batch 32, T4 | 13.8 GB, fits | 13.78 GB, fits | <1% | calibration (in-sample) |
 | **DDP 2×T4 speedup** | **1.91×** | **1.96×** | **−3%** | **validation (out-of-sample)** ² |
-| **FP32 → AMP speedup** | **3.91×** | **3.80×** | **+3%** | **validation (out-of-sample)** ¹ |
+| **FP32 → AMP speedup** | **3.96×** | **3.80×** | **+4%** | **validation (out-of-sample)** ¹ |
 | **Model-parallel speedup** | **1.00×** | **1.02×** | **−2%** | **validation (out-of-sample)** |
 | **vit_tiny DDP regime** | I/O-bound, <1.4× | 1.27× | matches | **validation (out-of-sample)** |
 | **vit_large @ batch 48, T4** | OOM | OOM | matches | **validation (out-of-sample)** |
 | **Heterogeneous V100+CPU** | < 1× | 0.12× | matches (penalizes) | **validation (out-of-sample)** |
-| Energy single fp32, train/epoch | 3.4 Wh | 3.2 Wh | +6% | calibration (power in-sample) |
+| Energy single fp32, train/epoch | 3.5 Wh | 3.2 Wh | +8% | calibration (power in-sample) |
 | **Energy single AMP, train/epoch** | **0.87 Wh** | **0.84 Wh** | **+4%** | **validation (time-driven)** ¹ |
-| **Energy model-parallel/epoch** | **5.7 Wh** | **5.4 Wh** | **+5%** | validation (MP factor in-sample) |
+| **Energy model-parallel/epoch** | **6.0 Wh** | **5.4 Wh** | **+10%** | validation (MP factor in-sample) |
 
 All rows are reproduced by the unit tests in `tests/unit/test_performance_model.py`.
 
@@ -767,19 +767,17 @@ los híbridos (p. ej. LeViT, con un tronco convolucional): su memoria de activac
 multiplicada por 2,23, lo que es una estimación conservadora (del lado de predecir más
 VRAM de la necesaria).
 
-**Qué no está calibrado en estos modelos.** Además de las activaciones, el **tiempo y la
-energía** descansan en la MFU = 0,17, calibrada con vit_base; en otras arquitecturas se
-sabe que se desvía (resnet50 −24 %, vit_large +18 % en la sesión de Kaggle del 24/06/2026). La **calidad** esperada
+**Qué no está calibrado en estos modelos.** El **tiempo y la energía** salen de los tres términos en AMP y
+en fp32 (§8); en bf16 y tf32 descansan en la MFU = 0,17, calibrada con vit_base, que en otras
+arquitecturas se desvía (resnet50 −24 %, vit_large +18 % en la sesión de Kaggle del 24/06/2026). La **calidad** esperada
 (`predict_quality`) usa el prior de la familia más cercana (vit_base si ninguna casa), que
 no es una ejecución de esa arquitectura: con `calibrated=False` la confianza se **fuerza a
 "low"** (banda ±0,050) y se añade una nota. Es la opción menos sorprendente: se sigue
 mostrando un orden de magnitud, pero sin aparentar la confianza de un modelo medido.
 
 Estos modelos se marcan `calibrated=False`; `predict()` añade la nota *"Model profiled
-automatically …; activation memory estimated, not calibrated … Compute throughput (MFU)
-is calibrated on vit_base and not on this architecture"*, que muestran el CLI y la web.
-Para los seis modelos de la tabla se sigue usando su entrada (tiempo y energía sin cambios,
-comprobado con valores fijados de la versión anterior del predictor); su VRAM cambió el 29/11/2026
+automatically …"*, con el origen de su memoria, que muestran el CLI y la web.
+Para los seis modelos de la tabla se sigue usando su entrada; su VRAM cambió el 29/11/2026
 al pasar a la memoria con los bytes guardados ([§3.1](#31-memoria-con-los-bytes-guardados-29112026)),
 que también usan estos modelos perfilados: la memoria deja de ser una regla sin calibrar.
 
@@ -941,7 +939,7 @@ medido y sigue con la MFU × π):
   pero el absoluto puede ser optimista (×1,5 en la T4, mediana de los 13 modelos).
 - **Rasgos del modelo**: `ModelSpec.saved_gb_per_img`, medido con `saved_activation_gb` (en
   `MODEL_TABLE`, a 224 px; para los modelos perfilados, a la resolución pedida, o a 512 px y escalado por los píxeles si es mayor, para no retener gigas
-  de activaciones al perfilar). Sin ese dato, o en fp32 o bf16, el predictor sigue con la MFU, igual que antes.
+  de activaciones al perfilar). Sin ese dato, o en bf16 o tf32, el predictor sigue con la MFU (en fp32, hasta el 24/12/2026).
 - `Prediction` informa de `train_ips_per_gpu` y del origen del throughput (`throughput_model`:
   `three-term`, `mfu` o `measured`); la CLI y la web lo muestran en la línea de supuestos.
 
@@ -963,9 +961,9 @@ la familia Swin, por el mismo motivo que en el estudio (operaciones pequeñas qu
 ni bytes), y ViT-S y EfficientNet-B3 en Kaggle (−26 % y −19 %): son los dos runs en los que se
 sospecha que manda la CPU de Kaggle (sección 4, "Revisión"), algo que el predictor no modela.
 
-**Lo que gana AMP depende de la arquitectura (24/11/2026).** El predictor en fp32 multiplica por un
-π fijo por GPU (2,54 en la RTX 3060 Ti) para pasar a AMP; con AMP ya no lo usa (tres términos), pero
-fp32 y bf16 sí. Medido en la 3060 Ti (`docs/research/datos/throughput_fp32_3060ti.csv`, frente a
+**Lo que gana AMP depende de la arquitectura (24/11/2026).** El predictor pasaba
+de fp32 a AMP con un π fijo por GPU (2,54 en la RTX 3060 Ti); con los tres términos ya no lo usa, salvo en
+bf16 y tf32. Medido en la 3060 Ti (`docs/research/datos/throughput_fp32_3060ti.csv`, frente a
 las filas AMP del estudio), el cociente AMP/fp32 va de **×1,0 a ×3,4**:
 
 | Modelo | 224 px, lote 8 | 224 px, lote 16 | 224 px, lote 64 | 512 px, lote 16 |
@@ -978,11 +976,46 @@ las filas AMP del estudio), el cociente AMP/fp32 va de **×1,0 a ×3,4**:
 
 Con lotes pequeños manda el coste fijo por paso, que AMP no acelera. EfficientNet, con mucho
 tráfico de memoria, gana poco; los ViT a 512 px, con mucho cálculo en matrices grandes, ganan más
-que el π de la tabla. Un modelo de tres términos propio de fp32 necesita medidas a 512 px, que en
-8 GB no caben (8 de 10 modelos se quedan sin memoria con lote 16); queda para una GPU mayor. En la T4
-de Kaggle (16 GB) caben 12 de 13 (`logs/kaggle/benchmark/throughput_t4_24112026.csv`, campaña
-`fp32_512`), pero las medidas en fp32 de la T4 son ruidosas (no crecen con el lote y dan
-ordenadas por paso negativas), probablemente por el límite de 70 W: no se usan para ajustar.
+que el π de la tabla.
+
+### Los tres términos en fp32 (24/12/2026)
+
+Hasta ese día fp32 usaba solo los FLOPs (MFU): acertaba en ViT, pero en los runs reales
+EfficientNet-B0 tardaba ×6 lo predicho y ConvNeXt casi ×4. Ahora tiene sus propios coeficientes (`THROUGHPUT_FITS_FP32`), con la misma fórmula.
+`scripts/fp32_throughput_study.py` mide (`measure`) y ajusta (`report`):
+
+| GPU | Medidas | a (s/GFLOP) | b (s/GB) | d (ms/paso) | Error medio | Dejando fuera cada red |
+|---|---|---|---|---|---|---|
+| RTX 3060 Ti | 61, de 8 redes, 224-512 px, lotes 4-64 | 7,455·10⁻⁴ | 2,708·10⁻² | 12,6 | 10 % | 12 % |
+| Tesla T4 | 26 (barrido del 24/11) | 1,899·10⁻³ | 4,603·10⁻² | 6,8 | 5 % | 7 % |
+| Tesla V100 | 27 (barrido del 26/11) | 4,829·10⁻⁴ | 1,326·10⁻² | 18,7 | 10 % | 14 % |
+
+- **Se mide como se entrena.** Un run con semilla pone cuDNN en modo determinista
+  (`src/training/reproducibility.py`), y en fp32 eso cuesta: ConvNeXt-T, de ×1,4 a ×2,9; ConvNeXt-S, de ×1,2 a
+  ×1,9; ResNet-50, de ×1,2 a ×1,9; EfficientNet, de ×1,04 a ×1,18; ViT, DeiT, EVA-02 y Swin, nada (hasta un
+  5 %). Las medidas de la 3060 Ti son en ese modo
+  ([datos](research/datos/throughput_fp32_determinista_3060ti.csv), con y sin él); las de la T4 y la V100 no,
+  así que ahí las CNN pueden salir optimistas.
+- **ResNet-50 en la 3060 Ti sale optimista** por ese modo: un 28 % de media en sus medidas, y un 74 % en la peor
+  (512 px, lote 4). Sus runs, con lotes de 8 y 64, tardaron ×1,20 y ×1,11 lo predicho. Con menos de 8 imágenes por
+  GPU, el lote más pequeño de los runs, no se da rango.
+- **ConvNeXt queda fuera del ajuste:** es más lento que los tres y un factor único no lo recoge. En la 3060 Ti los
+  runs tardaron entre ×1,5 y ×2,9 lo predicho, casi todo por el modo determinista (sin él, las medidas quedan entre
+  ×1,07 y ×1,27). En la T4 y la V100 ya era más lento sin ese modo (de ×1,27 a ×2,94 y de ×1,11 a ×2,25), por una causa
+  que no se ha estudiado, y un run con semilla podría tardar aún más. La predicción lo avisa y no da rango. Con AMP,
+  sus runs limitados por el cómputo quedan entre ×0,94 y ×1,06.
+- **Las medidas de la T4 son ruidosas**, probablemente por el límite de 70 W: ViT-S no acelera al crecer el lote (94,7,
+  88,9 y 86,8 img/s con 16, 32 y 64), así que su `d` no es fiable por separado. Por eso no se usaban para ajustar. Ahora
+  sí, porque el ajuste conjunto aguanta dejando fuera cada red (7 %) y acierta los runs reales (11 %).
+- **Se ajusta el error relativo**, no los segundos, para que no decidan solas las redes más lentas. Dejando fuera
+  cada red baja del 16 al 12 % en la 3060 Ti, queda igual en la T4 (7 %) y sube del 13 al 14 % en la V100.
+- **Contra entrenamientos reales**, que no entran en el ajuste: 28 configuraciones entre ×0,82 y ×1,20 de lo
+  predicho, con un error medio del 11 % en la 3060 Ti (23) y en la T4 (5, todas de BigEarthNet
+  y casi todas de ViT-B) (§11). *Reserva:* el criterio del error relativo se
+  eligió conociendo ya los runs de la 3060 Ti, aunque lo respalda la comprobación por redes de arriba.
+- **GPU sin medidas:** el ajuste de la 3060 Ti pasado por TFLOPS (sin π) y ancho de banda. Como si no se
+  hubieran medido, la T4 sale con un 22 % de error (mediana ×1,20, optimista) y la V100 con un 25 % (×0,76,
+  pesimista); quitado el factor común, 6 y 17 %.
 
 ### Tercera GPU: la V100 de VERODE (26/11/2026)
 
@@ -999,7 +1032,7 @@ Medidas en la V100-PCIE-32GB de `verode21` (límite de 250 W), en dos pasos y en
 19 % de error medio a 512 px (mediana ×1,09 optimista con lote 16, ×1,12 con lotes 8 y 16; en la
 T4 fue ×1,46) y un 36 % a 224 px con
 lotes de 8 a 64, donde se queda corto: el coste fijo por paso de la V100 es casi el doble que el de
-la 3060 Ti. En fp32, donde el predictor aún usa solo FLOPs (MFU), el error es de 114 % a 224 px y
+la 3060 Ti. En fp32, donde el predictor usaba entonces solo FLOPs (MFU), el error era de 114 % a 224 px y
 54 % a 512 px, en las dos direcciones (−40 % en ViT y ResNet, +200 % o más en EfficientNet).
 
 **Calibración (dentro de muestra, 26/11/2026; ampliada el 18/12, abajo).** El mismo diseño de 33
@@ -1343,8 +1376,7 @@ un poco (Swin-T a 512 px y lote 16, −2 %), así que estos errores, ya optimist
   fracción por modelo queda pendiente. El tiempo de evaluación lo predice `max(cómputo, suelo de
   I/O)`: con los mosaicos de PANDA en Swin-T sale el suelo de I/O (12 s).
 
-**Pendiente.** Un modelo de tres términos propio de fp32 (la V100 tiene ya las medidas a 512 px que
-en 8 GB no cabían), un término de I/O que distinga disco, caché y decodificación en CPU, y entender
+**Pendiente.** Un término de I/O que distinga disco, caché y decodificación en CPU, y entender
 por qué el coste por paso del barrido sintético no se ve entero en los entrenamientos.
 
 ### Comparación con modelos de referencia (29/11/2026)
@@ -1854,32 +1886,33 @@ de los ViT con FFN estrecho, que se quedaba un 18-19 % corta, baja a −3/−5 %
 
 La predicción es una cifra; los runs ya entrenados dicen cuánto fiarse de ella. `src/prediction_range.py` la
 acompaña de un margen: el cociente *tiempo medido / predicho* que recoge el 80 % central de las configuraciones
-conocidas (cuantiles de la predicción conforme). Los datos son 234 runs reales
-([`error_predictor_runs.csv`](research/datos/error_predictor_runs.csv)); el rango sale de los 163 que se parecen a lo
+conocidas (cuantiles de la predicción conforme). Los datos son 262 runs reales
+([`error_predictor_runs.csv`](research/datos/error_predictor_runs.csv)); los rangos salen de los 209 que se parecen a lo
 que se quiere predecir, y las repeticiones de una misma configuración cuentan una vez, con su mediana.
 
 | Precisión | Configuraciones | Rango | Dentro | Con otra red | Sin los runs de su GPU | Con otro dataset |
 |---|---|---|---|---|---|---|
 | Mixta (tres términos) | 70 | de ×0,92 a ×1,39 | 58 de 70 | 77 % | 86 % | 64 % |
-| fp32 (MFU) | 8 | no se enseña | - | 12 % | 0 % | 0 % |
+| fp32 (tres términos, sin ConvNeXt) | 28 | de ×0,84 a ×1,19 | 26 de 28 | 71 % | 71 % | 79 % |
 
 Las tres últimas columnas son la comprobación: cuántas configuraciones caen dentro cuando el rango se calcula sin
 ninguna de esa red, esa GPU o ese dataset (los de MedMNIST cuentan como uno). El objetivo es el 80 %. La de la GPU
 **no** dice qué pasa con una GPU nueva: el predictor sigue calibrado en las tres.
 
-**Cuándo se enseña** (*Predictor*, *Lanzar* y `paravit estimate`): solo en precisión mixta y con configuraciones como
-las medidas, y siempre diciendo que con un dataset nuevo acierta el 64 % de las veces. En el resto se dice que no hay
+**Cuándo se enseña** (*Predictor*, *Lanzar* y `paravit estimate`): en AMP y en fp32, con configuraciones como
+las medidas, y siempre diciendo cuánto acierta con un dataset nuevo (64 y 79 %). En el resto se dice que no hay
 rango:
 
 - **Otra GPU u otro reparto:** los runs son de una RTX 3060 Ti, una T4, una V100 y dos T4 con `ddp`. Las demás GPU usan
   la velocidad de la 3060 Ti trasladada con su ficha técnica, que en la T4 se pasaba 1,5 veces.
-- **Limitado por el disco**, con menos de 3500 imágenes, con ZeRO-1 o con una velocidad medida por el usuario.
-- **fp32:** con ocho configuraciones no se sostiene fuera de lo conocido.
+- **Limitado por el disco**, con menos de 3500 imágenes o de 8 por GPU y paso, con ZeRO-1 o con una velocidad medida por el usuario.
+- **ConvNeXt en fp32**, más lento de lo predicho (§8), **la V100 en fp32**, sin runs que no limite el
+  disco, y **bf16 y tf32**, sin medir.
 - **Trabajo que el predictor no cuenta**, medido en estos mismos runs:
 
 | Opción | Runs | Medido / predicho |
 |---|---|---|
-| Inspección profunda (`--trace deep` o `--inspect` con `grad-monitor`, `batch-table` o `anomalies`) | 8 | de ×1,47 a ×9,30 |
+| Inspección profunda (`--trace deep` o `--inspect` con `grad-monitor`, `batch-table` o `anomalies`) | 8 | de ×1,45 a ×9,30 |
 | `data.color_jitter` | 4 | de ×2,11 a ×2,15 |
 | `training.grad_checkpointing` | 1 | ×1,74 |
 | MatViT, que entrena un ancho distinto en cada paso (§10) | 6 | de ×0,73 a ×0,79 |
@@ -1887,8 +1920,8 @@ rango:
 Tampoco hay runs con el *backbone* congelado (`model.freeze_backbone`) ni con compresión del gradiente
 (`distributed.comm_hook`). *Lanzar* conoce todas esas opciones y calla el rango; *Predictor* y `paravit estimate` no las preguntan, y lo avisan.
 
-El rango es asimétrico porque el predictor se queda corto más a menudo de lo que se pasa: en la configuración mediana,
-un 8 %.
+En AMP el rango es asimétrico porque el predictor se queda corto más a menudo de lo que se pasa: en la configuración
+mediana, un 8 %. En fp32 pasa lo contrario, por un 6 %.
 
 Se repite con `scripts/prediction_range_study.py collect` y `report`; una prueba comprueba que las constantes
 coinciden con los datos.

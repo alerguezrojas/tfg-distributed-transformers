@@ -35,7 +35,6 @@ const CHECK: RunCheckView = {
   ],
   no_prediction: "",
   prediction_notes: [],
-  kind: "",
   benchmark_id: "benchmark_24062026_175820",
   no_benchmark: "",
   benchmark_notes: [],

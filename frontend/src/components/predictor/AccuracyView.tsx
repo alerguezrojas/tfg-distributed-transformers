@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type PredictorParams, type QualityView as Quality, type RunPredictionRow, type RunRow } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
-import { KIND_SHORT, defaultOn, fmtError, fmtPct, fmtShare, fmtSpan, gpusWithRuns, runLabel, runsOfGpu } from "../../lib/predictor";
+import { defaultOn, fmtError, fmtPct, fmtShare, fmtSpan, gpusWithRuns, runLabel, runsOfGpu } from "../../lib/predictor";
 import { runsTable, scatterOption } from "../../lib/predictorCharts";
 import { isFolded, visibleRows } from "../../lib/rows";
 import { useTheme } from "../../lib/theme";
@@ -18,8 +18,7 @@ import { Block, Field } from "./common";
 /** Runs listed before the button that shows the rest. */
 const FOLD_AT = 12;
 
-/** How far the predictor has been from the runs that measured an epoch: the error by GPU, with the
- * runs that set a constant (calibration) apart from the ones it never saw (validation), and under it
+/** How far the predictor has been from the runs that measured an epoch: the error by GPU, and under it
  * the runs of one machine, each with the setup it recorded. */
 export function AccuracyView({ params, rows, on, onOn }: { params: PredictorParams; rows: RunRow[]; on: string | null; onOn: (on: string) => void }) {
   const t = useT();
@@ -58,8 +57,8 @@ function ErrorByGpu({ q }: { q: Quality }) {
             <caption className="sr-only">{t("pred.q.errCaption")}</caption>
             <thead>
               <tr>
-                {[t("pred.q.hGpu"), t("pred.q.hKind"), t("pred.q.hRuns"), t("pred.q.hMedian"), t("pred.q.hBias"), t("pred.q.hWithin")].map((h, i) => (
-                  <th key={h} scope="col" className={cn(TH, i === 0 && "pl-0", i > 1 && "text-right", i === 5 && "pr-0")}>
+                {[t("pred.q.hGpu"), t("pred.q.hRuns"), t("pred.q.hMedian"), t("pred.q.hBias"), t("pred.q.hWithin")].map((h, i) => (
+                  <th key={h} scope="col" className={cn(TH, i === 0 && "pl-0", i > 0 && "text-right", i === 4 && "pr-0")}>
                     {h}
                   </th>
                 ))}
@@ -67,9 +66,8 @@ function ErrorByGpu({ q }: { q: Quality }) {
             </thead>
             <tbody>
               {q.groups.map((g) => (
-                <tr key={`${g.gpu}|${g.kind}`} className="group hover:bg-surface-2">
+                <tr key={g.gpu} className="group hover:bg-surface-2">
                   <td className={cn(TD, "pl-0 whitespace-nowrap")}>{g.gpu}</td>
-                  <td className={cn(TD, "whitespace-nowrap")}>{t(g.kind.startsWith("calibration") ? "pred.kind.calibration" : "pred.kind.validation")}</td>
                   <td className={cn(TD, "text-right tabular-nums")}>{g.n}</td>
                   <td className={cn(TD, "text-right font-semibold tabular-nums")}>{fmtPct(g.median_abs_pct)}</td>
                   <td className={cn(TD, "text-right tabular-nums")}>{fmtError(g.mean_signed_pct)}</td>
@@ -92,10 +90,6 @@ interface Progress {
 
 function Runs({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[]; progress: Progress; rows: RunRow[]; gpu: string; on: string | null; onOn: (on: string) => void }) {
   const t = useT();
-  const kindText = (kind: string) => {
-    const key = KIND_SHORT[kind];
-    return key ? t(key) : kind;
-  };
   const { dark } = useTheme();
   const theme = themeFor(dark);
   const names = useMemo(() => new Map(rows.map((r) => [r.id, runLabel(r)])), [rows]);
@@ -135,19 +129,7 @@ function Runs({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
           label={t("pred.r.chartLabel")}
           table={table}
           height={340}
-        >
-          <ul className="m-0 flex list-none gap-5 p-0 pt-2 text-ui" aria-label={t("cmp.legend")}>
-            {[
-              [t("pred.kind.validation"), theme.accent],
-              [t("pred.kind.calibration"), theme.series[1] ?? theme.valLoss],
-            ].map(([name, color]) => (
-              <li key={name} className="flex items-center gap-2">
-                <span aria-hidden className="inline-block size-2.5 rounded-full" style={{ background: color }} />
-                {name}
-              </li>
-            ))}
-          </ul>
-        </ChartCard>
+        />
       )}
 
       <div className="flex flex-col gap-3">
@@ -156,8 +138,8 @@ function Runs({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
             <caption className="sr-only">{t("pred.r.caption")}</caption>
             <thead>
               <tr>
-                {[t("pred.r.hRun"), t("pred.r.hGpus"), t("pred.r.hPredicted"), t("pred.r.hError"), t("pred.r.hBenchmark"), t("pred.r.hMeasured"), t("pred.r.hKind"), t("pred.r.hNotes")].map((h, i) => (
-                  <th key={h} scope="col" className={cn(TH, i === 0 && "pl-0", i >= 2 && i <= 5 && "text-right", i === 7 && "pr-0")}>
+                {[t("pred.r.hRun"), t("pred.r.hGpus"), t("pred.r.hPredicted"), t("pred.r.hError"), t("pred.r.hBenchmark"), t("pred.r.hMeasured"), t("pred.r.hNotes")].map((h, i) => (
+                  <th key={h} scope="col" className={cn(TH, i === 0 && "pl-0", i >= 2 && i <= 5 && "text-right", i === 6 && "pr-0")}>
                     {h}
                   </th>
                 ))}
@@ -179,7 +161,6 @@ function Runs({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
                     {r.benchmark_error_pct != null && <span className="pl-3 font-semibold">{fmtError(r.benchmark_error_pct)}</span>}
                   </td>
                   <td className={cn(TD, "text-right whitespace-nowrap tabular-nums")}>{r.measured_s != null ? fmtSpan(r.measured_s) : "-"}</td>
-                  <td className={cn(TD, "whitespace-nowrap")}>{kindText(r.kind)}</td>
                   <td className={cn(TD, "max-w-[320px] pr-0 text-ink-2")}>
                     <Notes text={[r.skipped, ...r.notes].filter(Boolean).join("; ") || r.throughput} />
                   </td>
