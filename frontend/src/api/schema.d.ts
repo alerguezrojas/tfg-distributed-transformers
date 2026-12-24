@@ -10822,6 +10822,13 @@ export interface operations {
                     "application/json": components["schemas"]["Classification"];
                 };
             };
+            /** @description No such run, or no such sample in its monitor set */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {

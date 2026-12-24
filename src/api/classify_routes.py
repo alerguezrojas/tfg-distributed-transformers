@@ -107,8 +107,8 @@ async def classify_image(run_id: str, request: Request, explain: bool = False,
     return cs.Classification(**answer)
 
 
-@router.post("/runs/{run_id}/errors/samples/{pos}/explain", response_model=cs.Classification,
-             summary="What the answer to a monitored sample rests on",
+@router.post("/runs/{run_id}/errors/samples/{pos}/explain", summary="What the answer to a monitored sample rests on",
+             responses={404: {"description": "No such run, or no such sample in its monitor set"}},
              dependencies=[Depends(write_guard("classify"))])
 def explain_monitored(run_id: str, request: Request, pos: int = Path(ge=0),
                       store: RunStore = Depends(get_store)) -> cs.Classification:

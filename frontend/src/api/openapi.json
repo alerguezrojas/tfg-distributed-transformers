@@ -20678,6 +20678,9 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "description": "No such run, or no such sample in its monitor set"
+          },
           "422": {
             "content": {
               "application/json": {

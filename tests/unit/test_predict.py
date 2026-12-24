@@ -263,9 +263,9 @@ def test_a_sample_whose_file_is_missing_fails_clearly(tmp_path):
         def __getitem__(self, i):
             raise FileNotFoundError(2, "No such file", "patch.tif")
 
-    folder = _monitor(tmp_path / "m", _Val())
+    samples = predict.MonitoredSamples(_monitor(tmp_path / "m", _Val()), [1], Broken(), MultiLabelTask())
     with pytest.raises(ValueError, match="muestra 1: no se puede leer .*patch.tif"):
-        predict.MonitoredSamples(folder, [1], Broken(), MultiLabelTask())[0]
+        samples[0]
 
 
 def test_without_a_folder_of_the_data_the_error_names_the_profile(tmp_path):
