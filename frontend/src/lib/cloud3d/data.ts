@@ -13,7 +13,7 @@ export interface CloudFrame {
   kept: number;
   pred: number[];
   correct: boolean[];
-  mixed: { group: number; other: number; share: number }[];
+  mixed: { group: number; other: number; share: number; chance: number }[];
 }
 
 export interface Cloud {
@@ -24,6 +24,8 @@ export interface Cloud {
   labels: number[][];
   /** One true class per image: what the colour and the neighbours go by. */
   single: boolean;
+  /** One class that an image has or not. */
+  binary: boolean;
   ordered: boolean;
 }
 
@@ -33,6 +35,7 @@ export function readCloud(v: CloudView): Cloud {
     groups: v.groups!,
     labels: v.labels!,
     single: v.task !== "multilabel",
+    binary: v.task === "binary",
     ordered: !!v.ordered,
     frames: v.epochs!.map((e) => ({ ...e, xyz: decode(e.xyz).data, share: decode(e.share).data })),
   };
@@ -44,9 +47,9 @@ export const groupOf = (c: Pick<Cloud, "labels" | "groups">, i: number): number 
   return mine.length === 1 ? mine[0]! : c.groups.length - (mine.length ? 2 : 1);
 };
 
-/** The canvas is dark in both themes. Ten classes have their own colour: the series of the charts and four more. */
+/** The canvas is dark in both themes. Fourteen classes have their own colour: the series of the charts and eight more. */
 const DARK = themeFor(true);
-const SERIES = [...DARK.series, "#f2d24b", "#7fdcc8", "#d2a8ff", "#e8e6e1"];
+const SERIES = [...DARK.series, "#f2d24b", "#7fdcc8", "#d2a8ff", "#e8e6e1", "#b0855a", "#8fa3bf", "#ff9ecb", "#5f8f3e"];
 const RIGHT = "#5aa9e6";
 const WRONG = "#ff7a59";
 
@@ -76,10 +79,17 @@ export function legend(c: Cloud, frame: CloudFrame, by: CloudColour): LegendRow[
     else c.labels[i]!.forEach(add);
   }
   if (by === "outcome") return [1, 0].map((key) => ({ key, colour: key ? RIGHT : WRONG, count: count.get(key) ?? 0 }));
+  // A class the model predicts only at some epochs keeps its row in all of them: it may be the chosen one.
+  if (by === "pred") c.frames.forEach((f) => f.pred.forEach((k) => count.has(k) || count.set(k, 0)));
   const keys = [...count.keys()];
   // With several labels per image the frequent ones come first; a class keeps its place otherwise.
   keys.sort((a, b) => (c.single ? a - b : count.get(b)! - count.get(a)!));
   return keys.map((key) => ({ key, colour: c.single ? groupColour(c, key) : DARK.accent, count: count.get(key)! }));
+}
+
+/** The row asked for in the address, if there is such a row. */
+export function chosenRow(rows: LegendRow[], asked: string | null): number | null {
+  return rows.find((r) => String(r.key) === asked)?.key ?? null;
 }
 
 const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255) as [number, number, number];

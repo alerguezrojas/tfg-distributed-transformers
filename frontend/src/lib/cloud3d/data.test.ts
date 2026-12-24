@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cloudView } from "../../test/cloudFixtures";
-import { groupOf, legend, paint, reach, readCloud, strangers } from "./data";
+import { chosenRow, groupOf, legend, paint, reach, readCloud, strangers } from "./data";
 
 describe("the cloud of images", () => {
   it("reads the positions of every epoch and the true class of each image", () => {
@@ -16,6 +16,15 @@ describe("the cloud of images", () => {
     expect(counts("true")).toEqual([[0, 2], [1, 1], [2, 1]]);
     expect(counts("pred", 0)).toEqual([[0, 1], [1, 3]]);
     expect(counts("outcome")).toEqual([[1, 3], [0, 1]]);
+  });
+
+  it("keeps the row of a class that is predicted only at other epochs, and ignores one that does not exist", () => {
+    const v = cloudView();
+    v.epochs![1]!.pred = [0, 0, 2, 2];
+    const c = readCloud(v);
+    const rows = legend(c, c.frames[0]!, "pred");
+    expect(rows.map((r) => [r.key, r.count])).toEqual([[0, 1], [1, 3], [2, 0]]);
+    expect([chosenRow(rows, "2"), chosenRow(rows, "99"), chosenRow(rows, "abc"), chosenRow(rows, ""), chosenRow(rows, null)]).toEqual([2, null, null, null, null]);
   });
 
   it("with several labels per image counts each one, the most common first", () => {

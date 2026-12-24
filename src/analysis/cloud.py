@@ -88,17 +88,21 @@ def neighbours(embeddings: np.ndarray, like: np.ndarray, classes: np.ndarray | N
     return Neighbours(share, _mean(share, classes), [] if classes is None else _mixed(near, classes))
 
 
-def _mixed(near: np.ndarray, classes: np.ndarray, top: int = 3) -> list[tuple[int, int, float]]:
-    """The classes that have most neighbours of one other class, with which one."""
+def _mixed(near: np.ndarray, classes: np.ndarray, top: int = 3) -> list[tuple[int, int, float, float]]:
+    """The classes with more neighbours of another one than chance would give, by how many more: ``(class, other,
+    share, chance)``. Without chance, the largest class would come out as mixed with every other."""
+    sizes = np.bincount(classes)
+    random = sizes / (len(classes) - 1)
     out = []
     for a in np.unique(classes):
         mine = classes == a
         if mine.sum() < MIN_CLASS:
             continue
-        around = np.bincount(classes[near[mine]].ravel(), minlength=int(classes.max()) + 1).astype(float)
+        around = np.bincount(classes[near[mine]].ravel(), minlength=len(sizes)).astype(float)
         around /= around.sum()
-        around[a] = 0.0
-        b = int(around.argmax())
-        if around[b] > 0:
-            out.append((int(a), b, float(around[b])))
-    return sorted(out, key=lambda m: -m[2])[:top]
+        more = around - random
+        more[a] = 0.0
+        b = int(more.argmax())
+        if more[b] > 0:
+            out.append((int(a), b, float(around[b]), float(random[b])))
+    return sorted(out, key=lambda m: m[3] - m[2])[:top]

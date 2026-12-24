@@ -7,11 +7,12 @@ from src.api.xray_schemas import FlowArray
 
 
 class CloudMix(BaseModel):
-    """A class whose neighbours are often of another one."""
+    """A class with more neighbours of another one than chance would give."""
 
     group: int = Field(description="Index in `groups`.")
-    other: int = Field(description="The other class that is most often around it, index in `groups`.")
+    other: int = Field(description="The other class that is around it most above chance, index in `groups`.")
     share: float = Field(description="Fraction of its neighbours that are of the other class.")
+    chance: float = Field(description="What `share` would be with random neighbours: how big the other class is.")
 
 
 class CloudEpoch(BaseModel):

@@ -107,7 +107,8 @@ def _build(directory: Path, monitor, files: dict[int, Path], epochs: list[int]) 
             share=_blob(near.share.astype(np.float32)), score=round(near.score, 4),
             pred=index(_groups(probs, targets, task, classes, thr)[1]).tolist(),
             correct=[bool(v) for v in sample_correct(probs, targets, task, thr)],
-            mixed=[cloud_schemas.CloudMix(group=a, other=b, share=round(v, 4)) for a, b, v in near.mixed]))
+            mixed=[cloud_schemas.CloudMix(group=a, other=b, share=round(v, 4), chance=round(r, 4))
+                   for a, b, v, r in near.mixed]))
     return {"epochs": out, "skipped": [e for e in epochs if e not in read], "groups": groups,
             "k": min(K, len(pick) - 1), "chance": round(chance(like, one), 4),
             "pos": pick.tolist(), "labels": [np.flatnonzero(row > 0).tolist() for row in targets]}
