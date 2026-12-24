@@ -130,6 +130,18 @@ export const es: Record<MessageKey, string> = {
   "training.view": "Vista de entrenamiento",
 
   // Log page
+  "occ.button": "Ver en qué se apoya la respuesta",
+  "occ.what": "Tapa la imagen por partes y vuelve a preguntar al modelo. Tarda de unos segundos a minuto y medio.",
+  "occ.running": "Tapando la imagen por partes. Puede tardar hasta minuto y medio.",
+  "occ.class": "Clase",
+  "occ.alt": "Partes de la imagen que sostienen {name}",
+  "occ.part": "Al tapar esta parte: {v} puntos",
+  "occ.clear": "La respuesta se apoya en las partes naranjas.",
+  "occ.unclear": "Ninguna parte destaca: la respuesta no se apoya en un sitio concreto.",
+  "occ.check": "Al tapar el {share} % que más influye, {name} pasa de {before} a {hot}. Al tapar la misma forma en otro sitio, a {moved}.",
+  "occ.legend": "Naranja: al tapar esa parte baja la probabilidad de {name}. Azul: sube. Cuanto más color, mayor es el cambio; una sola parte la mueve {peak} puntos como mucho.",
+  "occ.unchecked": "La comprobación solo se hace con {name}, la clase predicha.",
+  "occ.caveat": "Dice qué usa el modelo, no si hace bien en usarlo.",
   "try.title": "Probar una imagen",
   "try.desc": "Se sube una imagen y el checkpoint del run la clasifica en CPU, igual que paravit predict. La imagen no se guarda.",
   "try.choose": "Imagen (PNG, JPEG, TIFF o BMP, hasta {size})",

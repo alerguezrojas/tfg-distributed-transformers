@@ -983,7 +983,9 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
       Calibration y Subgroups).
 - [x] `paravit predict`: clasificar imágenes sueltas o una carpeta con un checkpoint (o un conjunto),
       con la transformación de evaluación de la ficha del dataset (`DatasetSpec.image_reader`).
-- [ ] `paravit explain`: mapas Grad-CAM del panel fijo fuera del bucle medido; la web los muestra.
+- [x] `paravit explain`: qué partes de una imagen sostienen la respuesta, en el terminal y en *Probar una
+      imagen*. Con oclusión y no con Grad-CAM, que en varios ViT acierta poco más que al azar
+      ([`explicar.md`](explicar.md)).
 - Segunda ola, según el [inventario del sector](research/inventario_herramientas_observabilidad.md)
   (lo que ninguna herramienta general trae y la imagen médica exige):
   - [x] Intervalos de confianza *bootstrap*, calibración completa (pendiente, intercepto, ECE por
@@ -1001,7 +1003,8 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
         automática; eventos `architecture`/`activations` (Inspector → *Architecture*). Ninguna
         herramienta del [estudio](research/herramientas_comparables.md) lo hace en vivo.
   - [ ] Rango efectivo de las representaciones y alerta de colapso de la atención.
-  - [ ] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018).
+  - [x] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018): la pasa, pero no basta
+        ([`explicar.md`](explicar.md), `scripts/explanation_fidelity_study.py`).
   - [x] Informe exportable de un run (HTML) con la lista TRIPOD+AI: `paravit report`;
         falta CLAIM y los subgrupos (dependen de los metadatos del dataset del tutor).
   - [x] Agregación por semilla en la comparación de runs (media y banda): *Compare* agrupa los

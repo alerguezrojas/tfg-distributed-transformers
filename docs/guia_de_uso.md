@@ -323,6 +323,14 @@ alfabético) con un checkpoint, fuera del bucle de entrenamiento y sin tocar el 
 y si no encajan con los pesos `predict` lo dice. Las rutas relativas se toman desde donde se
 ejecuta `paravit`.
 
+```bash
+uv run paravit.py explain imagen.png --checkpoint checkpoints/local/single/swin_t/RUN --out mapas/
+```
+
+`explain` clasifica igual y además enseña **en qué partes de la imagen se apoya la respuesta**: tapa la imagen
+por partes, vuelve a preguntar al modelo y comprueba si el mapa señala algo de verdad. Deja en `--out` una
+imagen coloreada por entrada y `explain.json`. Método, límites y coste en [explicar.md](explicar.md).
+
 **Qué hace la ficha del dataset.** La config (`data.name`) decide cómo se lee el fichero
 (`DatasetSpec.image_reader`) y se le aplica **la misma transformación de evaluación** que en test
 (`spec.transforms("test")`), así que el modelo ve los mismos píxeles que en `eval`. En PANDA la

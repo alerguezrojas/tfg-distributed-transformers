@@ -19,6 +19,10 @@ Usage:
     uv run python scripts/predict.py --config configs/train_panda.yaml \\
         --checkpoint runA/best.pt --checkpoint runB/best.pt mosaics/ --out preds.csv
 
+    # Which parts of the image hold up the answer (src/explain.py): explain.json and one picture each
+    uv run python scripts/predict.py --config configs/train_panda.yaml \\
+        --checkpoint runA/best.pt mosaic.jpg --explain maps/
+
 Security: checkpoints are loaded with ``weights_only=True``. Input paths are local and read as
 given; when a folder is walked, symbolic links to directories are not followed and links to files
 are skipped if they point outside the folder. Every file must be a regular file with an image
@@ -26,7 +30,9 @@ extension; PIL (through the dataset's reader) opens it.
 """
 
 import argparse
+import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -41,7 +47,9 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from src.training.config_overrides import add_machine_options, prepare_config  # noqa: E402
+from src.data.cards import card_of  # noqa: E402
 from src.data.registry import dataset_spec_from_config  # noqa: E402
+from src.explain import full_colour, grid_that_fits, grids_for, occlusion  # noqa: E402
 from src.training.checkpoints import resolve_checkpoint  # noqa: E402
 from eval import (load_member, resolve_model_name,  # noqa: E402
                   stored_threshold_metrics)
@@ -49,6 +57,8 @@ from eval import (load_member, resolve_model_name,  # noqa: E402
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")
 DEFAULT_THRESHOLD = 0.5
 EXIF_ORIENTATION = 0x0112
+MAP_SIDE = 1024                                    # largest side of the pictures of --explain
+_HOLDS, _AGAINST = (214, 84, 26), (38, 98, 168)    # orange: held it up; blue: spoke against it
 
 
 def parse_args(argv=None):
@@ -67,8 +77,20 @@ def parse_args(argv=None):
     parser.add_argument("--batch-size", type=int, default=16, help="Images per batch")
     parser.add_argument("--device", choices=["cpu", "cuda"], default=None,
                         help="Device (default: cuda if available, else cpu)")
+    parser.add_argument("--explain", type=str, default=None, metavar="FOLDER",
+                        help="Also cover each image part by part and save there what held up the "
+                             "answer: explain.json and one picture per image")
+    parser.add_argument("--explain-grid", type=int, default=None, metavar="N",
+                        help="Parts per side of the map (default: 7, or the tiles of a mosaic)")
+    parser.add_argument("--explain-seconds", type=float, default=None, metavar="S",
+                        help="Take a coarser map, or none, if it would take longer per image")
     add_machine_options(parser)
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.explain and len(args.checkpoint) > 1:
+        parser.error("--explain necesita un solo checkpoint, no un conjunto")
+    if args.explain_grid is not None and not 2 <= args.explain_grid <= 32:
+        parser.error("--explain-grid debe estar entre 2 y 32")
+    return args
 
 
 # ── Inputs ──────────────────────────────────────────────────────────────────────
@@ -201,6 +223,68 @@ def print_table(table: pd.DataFrame) -> None:
     print(table[cols].to_string(index=False))
 
 
+# ── Explanation (src/explain.py) ────────────────────────────────────────────────
+
+def picture(path: Path, drops: np.ndarray, clear: bool) -> Image.Image:
+    """The image with each part tinted by what covering it did to the class: orange if the class
+    fell, blue if it rose; the strongest part has the most colour."""
+    with Image.open(path) as im:
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        im.thumbnail((MAP_SIDE, MAP_SIDE))
+        base = np.asarray(im, dtype=np.float32)
+    h, w = base.shape[:2]
+    g = drops.shape[0]
+    cells = drops[np.arange(h) * g // h][:, np.arange(w) * g // w]
+    alpha = 0.6 * np.abs(cells) / full_colour(float(np.abs(drops).max()), clear)
+    tint = np.where(cells[..., None] >= 0, np.float32(_HOLDS), np.float32(_AGAINST))
+    return Image.fromarray((base + (tint - base) * alpha[..., None]).round().astype(np.uint8))
+
+
+def mosaic_tiles(spec, data_cfg: dict) -> int | None:
+    """Tiles of each image if the dataset is made of mosaics (``mosaics_l1_16x256``: 16)."""
+    name = data_cfg.get("mosaics") or card_of(spec.name).default_mosaics
+    found = re.search(r"(\d+)x\d+$", Path(str(name)).name) if name else None
+    return int(found[1]) if found else None
+
+
+def explain_files(files, dataset, model, device, task, classes, threshold: float, folder: Path,
+                  grids: tuple[int, ...], seconds: float | None, batch: int) -> list[dict]:
+    """One map per image for its most probable class (in binary tasks, for its absence if it is
+    under the threshold), written to ``folder`` and told on the screen."""
+    model.eval()
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def probabilities(images):
+        return task.probabilities(model(images.to(device)))
+
+    found = []
+    for i, path in enumerate(files):
+        image = dataset[i].to(device)
+        side = grids[0] if seconds is None else grid_that_fits(probabilities, image, seconds, grids)
+        if side is None:
+            found.append({"file": str(path), "grid": None})
+            print(f"{path}: sin mapa, tardaría más de {seconds:g} s")
+            continue
+        with torch.inference_mode():
+            first = probabilities(image[None])[0]
+        target = int(first.argmax())
+        negative = len(classes) == 1 and float(first[0]) < threshold
+        e = occlusion(probabilities, image, target, negative=negative, grid=side, batch=batch)
+        name = f"no {classes[target]}" if negative else classes[target]
+        c = e.check
+        found.append({"file": str(path), "grid": side, "target": classes[target], "negative": negative,
+                      "drops": {k: np.round(d.numpy(), 6).tolist() for k, d in zip(classes, e.drops)},
+                      "check": {"covered": round(c.covered, 3), "before": round(c.before, 4),
+                                "hot": round(c.hot, 4), "moved": round(c.moved, 4), "clear": c.clear}})
+        drops = -e.drops[target] if negative else e.drops[target]
+        picture(path, drops.numpy(), c.clear).save(folder / f"{i:03d}_{path.stem}.png")
+        print(f"{path}: sin el {c.covered:.0%} que más influye, {name} pasa de {c.before:.2f} a "
+              f"{c.hot:.2f}; tapando lo mismo en otro sitio, {c.moved:.2f}."
+              + ("" if c.clear else " Ninguna zona destaca."))
+    (folder / "explain.json").write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
+    return found
+
+
 def main(argv=None):
     args = parse_args(argv)
     out = Path(args.out) if args.out else None
@@ -251,6 +335,13 @@ def main(argv=None):
         out.parent.mkdir(parents=True, exist_ok=True)
         table.to_csv(out, index=False)
         print(f"\nProbabilidades guardadas en: {out}")
+    if args.explain:
+        print()
+        model, _ = load_member(paths[0], cfg, model_name, spec, device)
+        grids = (args.explain_grid,) if args.explain_grid else grids_for(mosaic_tiles(spec, cfg["data"]))
+        explain_files(files, dataset, model, device, task, spec.classes, threshold,
+                      Path(args.explain), grids, args.explain_seconds, args.batch_size)
+        print(f"\nMapas guardados en: {args.explain}")
 
 
 if __name__ == "__main__":

@@ -545,6 +545,11 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
   pasa de 50 millones de píxeles; después se decodifica entera, y una imagen cortada da 422. Los JPEG
   con varias imágenes de los móviles (MPO) valen como JPEG. La imagen y la config van a una carpeta temporal
   0700 que se borra siempre.
+- **Ver en qué se apoya la respuesta** (`POST …/classify?explain=true`, que añade `explanation` a la
+  `Classification`): el mismo proceso con `--explain` tapa la imagen por partes, y la vista previa se colorea
+  con lo que cambia la clase elegida. Es un botón aparte porque en la CPU tarda de unos segundos a minuto y medio; si
+  el mapa no cabe en 90 s, `reason` lo dice y la clasificación se ve igual. El texto dice si el mapa pasa su
+  comprobación ([`explicar.md`](explicar.md)).
 - La vista previa es una URL de objeto local (`img-src` admite `blob:` por ello). Con muchas clases se ven
   las 10 más probables. La página dice que es una predicción sobre una imagen suelta, no una evaluación, y
   en los datasets médicos, que no sirve para diagnosticar.

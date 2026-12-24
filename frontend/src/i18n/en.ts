@@ -129,6 +129,18 @@ export const en = {
   "training.view": "Training view",
 
   // Log page
+  "occ.button": "See what the answer rests on",
+  "occ.what": "Covers the image part by part and asks the model again. It takes from a few seconds to a minute and a half.",
+  "occ.running": "Covering the image part by part. It can take up to a minute and a half.",
+  "occ.class": "Class",
+  "occ.alt": "Parts of the image that hold up {name}",
+  "occ.part": "Covering this part: {v} points",
+  "occ.clear": "The answer rests on the orange parts.",
+  "occ.unclear": "No part stands out: the answer does not rest on one place.",
+  "occ.check": "Covering the {share} % that matters most, {name} goes from {before} to {hot}. Covering the same shape elsewhere, to {moved}.",
+  "occ.legend": "Orange: covering that part lowers the probability of {name}. Blue: it raises it. The stronger the colour, the larger the change; no single part moves it by more than {peak} points.",
+  "occ.unchecked": "The check is only made for {name}, the predicted class.",
+  "occ.caveat": "It says what the model uses, not whether it is right to use it.",
   "try.title": "Try an image",
   "try.desc": "Upload one image and the checkpoint of the run classifies it on the CPU, as paravit predict does. The image is not kept.",
   "try.choose": "Image (PNG, JPEG, TIFF or BMP, up to {size})",

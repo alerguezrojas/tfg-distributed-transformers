@@ -59,6 +59,39 @@ describe("try an image", () => {
     expect(screen.getByText(/not of its kind\. It is not valid for diagnosis\./)).toBeInTheDocument();
   });
 
+  it("covers the image part by part when asked and says whether the map points at something", async () => {
+    const zeros = [[0, 0], [0, 0]];
+    const explanation = {
+      reason: "", grid: 2, target: "class 2", covered: 0.25, before: 0.5, hot: 0.1, moved: 0.48, clear: true,
+      maps: [{ name: "class 0", drops: zeros }, { name: "class 1", drops: zeros }, { name: "class 2", drops: [[0.4, 0], [-0.1, 0]] }],
+    };
+    const api = mockApi(INFO, { ...answer(3), explanation });
+    show();
+    await upload();
+    await userEvent.click(await screen.findByRole("button", { name: "See what the answer rests on" }));
+    expect(await screen.findByText("The answer rests on the orange parts.")).toBeInTheDocument();
+    expect(api.mock.calls.some(([url]) => url === "/api/runs/r1/classify?explain=true")).toBe(true);
+    expect(screen.getByText(/class 2 goes from 50\.0 % to 10\.0 %/)).toBeInTheDocument();
+    const layer = screen.getByRole("img", { name: "Parts of the image that hold up class 2" });
+    expect([...layer.children].map((c) => c.getAttribute("title"))).toEqual([
+      "Covering this part: -40.0 points", "Covering this part: 0 points", "Covering this part: +10.0 points", "Covering this part: 0 points",
+    ]);
+    await userEvent.selectOptions(screen.getByLabelText("Class"), "class 0");
+    expect(screen.queryByText("The answer rests on the orange parts.")).not.toBeInTheDocument();
+    expect(screen.getByText(/The check is only made for class 2/)).toBeInTheDocument();
+  });
+
+  it.each([[true, "65%"], [false, "3%"]])("a map that points at something (%s) uses all the colour even if each part moves little", async (clear, strongest) => {
+    const maps = [0, 1, 2].map((k) => ({ name: `class ${k}`, drops: [[0.004, 0], [0, 0]] }));
+    mockApi(INFO, { ...answer(3), explanation: { reason: "", grid: 2, target: "class 2", covered: 0.25, before: 1, hot: 0.6, moved: 1, clear, maps } });
+    show();
+    await upload();
+    await userEvent.click(await screen.findByRole("button", { name: "See what the answer rests on" }));
+    const layer = await screen.findByRole("img", { name: "Parts of the image that hold up class 2" });
+    expect(layer.children[0]!.getAttribute("style")).toContain(strongest);
+    expect(screen.getByText(/more than 0\.40 points/)).toBeInTheDocument();
+  });
+
   it("keeps the ten most probable of many classes", async () => {
     mockApi({ ...INFO, medical: false }, answer(14));
     show();

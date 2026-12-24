@@ -4,6 +4,7 @@ A tiny timm model (resnet18, random weights) is saved with the checkpoint format
 ``Trainer._checkpoint_state``; the images are synthetic PNGs. All on CPU, no dataset.
 """
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -169,6 +170,26 @@ def test_single_image_matches_the_same_image_in_a_batch(setup, tmp_path):
     assert np.allclose(one[cols].to_numpy()[0], allp[cols].to_numpy()[1], atol=1e-4)
 
 
+def test_explain_writes_a_map_per_image_and_the_check(setup, tmp_path, capsys):
+    cfg, cfg_path, ck1, ck2, images = setup
+    out = tmp_path / "maps"
+    _run(cfg_path, [ck1], images, "--explain", out)
+    found = json.loads((out / "explain.json").read_text())
+    assert [f["file"] for f in found] == [str(p) for p in images]
+    assert {f["grid"] for f in found} == {8}                    # PANDA: 16 tiles, four parts each
+    first = found[0]
+    assert len(first["drops"]) == N_CLASSES and np.shape(first["drops"][first["target"]]) == (8, 8)
+    falls = np.array(list(first["drops"].values())).sum(axis=0)
+    assert np.abs(falls).max() < 1e-3                           # softmax: what some lose, others gain
+    assert set(first["check"]) == {"covered", "before", "hot", "moved", "clear"}
+    assert Image.open(out / "000_img_0.png").size == (40, 40)
+    assert "tapando lo mismo en otro sitio" in capsys.readouterr().out
+    _run(cfg_path, [ck1], images[:1], "--explain", out, "--explain-seconds", 0)
+    assert json.loads((out / "explain.json").read_text())[0]["grid"] is None
+    with pytest.raises(SystemExit):
+        _run(cfg_path, [ck1, ck2], images, "--explain", out)    # not an ensemble
+
+
 def test_unreadable_image_fails_clearly(setup, tmp_path):
     _, cfg_path, ck1, _, _ = setup
     fake = tmp_path / "fake.png"
@@ -233,6 +254,18 @@ def test_cli_predict_dry_run_builds_the_command():
     assert f"--out {here / 'p.csv'} --batch-size 4 --device cpu" in " ".join(cmd)
     assert build_predict_cmd("x.pt", "c.yaml", ["a.png"])[-1] == str(here / "a.png")
 
+
+
+def test_cli_explain_is_predict_with_maps(monkeypatch):
+    from typer.testing import CliRunner
+    from src import cli
+    seen = []
+    monkeypatch.setattr(cli, "run_command", lambda cmd, dry_run: seen.append(cmd))
+    out = CliRunner().invoke(cli.app, ["explain", "a.png", "--checkpoint", "ck.pt", "--out", "maps", "--grid", "5"])
+    assert out.exit_code == 0, out.output
+    cmd, = seen
+    assert cmd[1] == "scripts/predict.py" and cmd[cmd.index("--explain-grid") + 1] == "5"
+    assert cmd[cmd.index("--explain") + 1] == str(Path("maps").resolve()) and cmd[-1].endswith("a.png")
 
 
 def test_config_is_read_as_given_never_substituted(tmp_path):

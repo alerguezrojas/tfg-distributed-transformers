@@ -43,14 +43,15 @@ def get_classify(run_id: str, request: Request, store: RunStore = Depends(get_st
              dependencies=[Depends(write_guard("classify", content_types=classify.CONTENT_TYPES))],
              openapi_extra={"requestBody": {"required": True, "content": {
                  kind: {"schema": {"type": "string", "format": "binary"}} for kind in classify.CONTENT_TYPES}}})
-async def classify_image(run_id: str, request: Request,
+async def classify_image(run_id: str, request: Request, explain: bool = False,
                          store: RunStore = Depends(get_store)) -> cs.Classification:
-    """The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time."""
+    """The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.
+    With ``explain`` it also covers the image part by part to see what held up the answer."""
     run = _run(store, run_id)
     data = await request.body()
     try:
         setup = await run_in_threadpool(_setup, request, run, store)
-        answer = await run_in_threadpool(classify.classify, setup, data)
+        answer = await run_in_threadpool(classify.classify, setup, data, explain)
     except classify.Unavailable as err:
         raise HTTPException(status_code=409, detail=str(err)) from err
     except classify.BadImage as err:
