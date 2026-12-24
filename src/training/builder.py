@@ -708,7 +708,7 @@ class TrainingSessionBuilder:
         """Alert rules over the event stream (``monitor.alerts``, on by default).
 
         Added after the sink so each alert follows the ``epoch_end`` it comes from. It
-        listens to the sink for ``system`` / ``layers`` events, and takes the per-batch NaN
+        listens to the sink for ``system``, ``layers``, ``activations`` and ``xray`` events, and takes the per-batch NaN
         and gradient-norm checks only if the run has batch hooks anyway (batch monitor or
         layer statistics): it never forces per-batch work, otherwise the epoch loss is
         checked."""

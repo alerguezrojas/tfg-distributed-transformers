@@ -479,6 +479,9 @@ def _check_monitor(monitor: dict, errors: list) -> None:
             if len(errors) == n_before and lo >= hi:
                 errors.append("monitor.alerts.update_ratio_min must be < update_ratio_max, "
                               f"got {lo!r} >= {hi!r}")
+            errors += [f"monitor.alerts.{k} is a fraction, must be <= 1, got {alerts[k]!r}"
+                       for k in ("attention_uniform_min", "units_off_max")
+                       if len(errors) == n_before and alerts.get(k, 0) > 1]
         else:
             errors.append(f"monitor.alerts must be a mapping, got {type(alerts).__name__}")
     _check_xray(monitor.get("xray"), errors)

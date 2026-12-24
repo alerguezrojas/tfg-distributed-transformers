@@ -41,7 +41,7 @@ ALERT_DEFAULTS: dict = {
     "throughput_drop_factor": 0.5,   # epoch samples/s < k × median of the previous ones
     "attention_uniform_min": 0.99,   # block attention entropy above this: looks everywhere alike
     "rank_collapse_max": 2.0,        # effective rank below this: all tokens say the same
-    "collapse_patience": 5,          # consecutive `activations` samples of either
+    "collapse_patience": 5,          # consecutive `activations` samples (and 40 batches)
     "units_off_max": 0.95,           # share of silent channels of an activation (x-ray)
 }
 
@@ -51,9 +51,18 @@ _MIN_GRAD_HISTORY = 5
 TOTAL_GROUP = "total"
 _MIN_THROUGHPUT_HISTORY = 2
 #: Entropy a block must have been under to say that it *lost* its focus. A network trained from
-#: scratch starts with uniform attention, and that is normal: in the nine such runs of
-#: ``logs/verode/medmnist_derma`` (18/12/2026) it dips to 0.965 by noise and comes back.
+#: scratch starts with uniform attention, and that is normal.
 _FOCUSED_BELOW = 0.90
+#: Batches a collapse must span besides ``collapse_patience`` samples, so that sampling every
+#: batch does not turn a passing dip into an alert (a run with a final AUC of 0.92 had one of 20).
+_COLLAPSE_SPAN = 40
+#: Fewer tokens or channels than this cannot tell a collapsed rank from a tiny feature map.
+_MIN_RANK_DIM = 16
+#: Token vectors an activation must be judged on: squeeze-excite and class-attention blocks give
+#: one per image, and most of their neurons are silent in healthy networks.
+_MIN_VECTORS = 64
+#: Alerts told again in each epoch while they last, so that the verdict does not forget them.
+_COLLAPSE_CODES = ("attention_uniform", "rank_collapse")
 
 
 class Finding(NamedTuple):
@@ -169,43 +178,41 @@ def check_update_ratio(name: str, ratios: list, lo: float = 1e-7, hi: float = 1e
                    f"[{lo:g}, {hi:g}] for {patience} samples in a row.", ratio, bound, name)
 
 
-def check_attention_uniform(name: str, entropies: list, focused: bool, limit: float = 0.99,
-                            patience: int = 5) -> Finding | None:
-    """Warning: a block whose attention used to choose (``focused``) spreads it evenly over
-    all the tokens (normalised entropy, mean of its heads, above ``limit``) in each of the
-    last ``patience`` samples."""
-    if not focused or patience < 1 or len(entropies) < patience:
-        return None
-    last = entropies[-patience:]
-    if not all(_finite(e) and e > limit for e in last):
+def collapse_lasts(samples: int, batches: int, patience: int) -> bool:
+    """A collapse counts after ``patience`` samples in a row that span ``_COLLAPSE_SPAN`` batches."""
+    return samples >= max(1, patience) and batches >= _COLLAPSE_SPAN
+
+
+def check_attention_uniform(name: str, entropy: float, samples: int, batches: int,
+                            limit: float = 0.99, patience: int = 5) -> Finding | None:
+    """Warning: a block that used to tell tokens apart spreads its attention evenly over all of
+    them (normalised entropy, mean of its heads, above ``limit``) for ``samples`` in a row."""
+    if not collapse_lasts(samples, batches, patience):
         return None
     return Finding("attention_uniform", "warning",
-                   f"Attention of {name} became uniform (entropy {last[-1]:.3f} of 1 for "
-                   f"{patience} samples in a row): it no longer tells tokens apart. The "
-                   "learning rate may be too high.", last[-1], limit, name)
+                   f"Attention of {name} became uniform (entropy {entropy:.3f} of 1 for "
+                   f"{samples} samples in a row): it no longer tells tokens apart. The "
+                   "learning rate may be too high.", entropy, limit, name)
 
 
-def check_rank_collapse(name: str, ranks: list, limit: float = 2.0,
-                        patience: int = 5) -> Finding | None:
-    """Warning: the effective rank of a block's output was below ``limit`` in each of the last
-    ``patience`` samples: its tokens carry nearly the same representation (1 = identical)."""
-    if patience < 1 or len(ranks) < patience:
-        return None
-    last = ranks[-patience:]
-    if not all(_finite(r) and r < limit for r in last):
+def check_rank_collapse(name: str, rank: float, samples: int, batches: int,
+                        limit: float = 2.0, patience: int = 5) -> Finding | None:
+    """Warning: the effective rank of a block's output stayed below ``limit`` for ``samples`` in
+    a row: its tokens carry nearly the same representation."""
+    if not collapse_lasts(samples, batches, patience):
         return None
     return Finding("rank_collapse", "warning",
-                   f"The tokens of {name} became nearly identical (effective rank "
-                   f"{last[-1]:.2f} for {patience} samples in a row, 1 is the minimum). The "
-                   "learning rate may be too high.", last[-1], limit, name)
+                   f"The tokens of {name} became nearly identical (effective rank {rank:.2f} "
+                   f"for {samples} samples in a row). The learning rate may be too high.",
+                   rank, limit, name)
 
 
 def check_units_off(name: str, share, limit: float = 0.95) -> Finding | None:
     """Warning: more than ``limit`` of the channels of an activation module stayed at or below
-    0 for every token of the x-rayed step. Healthy pretrained networks reach 0.83."""
+    0 for every token of the x-rayed images. Healthy pretrained networks reach 0.92."""
     if _finite(share) and share > limit:
         return Finding("units_off", "warning",
-                       f"{share:.1%} of the neurons of {name} never fired in the x-rayed step "
+                       f"{share:.1%} of the neurons of {name} never fired in the x-rayed images "
                        f"(limit {limit:.0%}): the layer barely contributes.",
                        share, limit, name)
     return None
@@ -285,8 +292,8 @@ class AlertMonitor(TrainingListener):
         self._throughput: list[float] = []
         self._grads: dict[str, deque] = {}
         self._ratios: dict[str, deque] = {}
-        self._entropies: dict[str, deque] = {}
-        self._ranks: dict[str, deque] = {}
+        self._streaks: dict[tuple[str, str], tuple[int, int]] = {}   # → (samples, first step)
+        self._clock = (None, 0, 0)          # (epoch, batches before it, last batch seen)
         self._focused: set[str] = set()     # blocks whose attention has told tokens apart
         self._last_best: int | None = None      # epoch of the latest new best (is_best)
         self._loss_finite: bool | None = None   # of the latest batch (None: no batch hook)
@@ -325,6 +332,8 @@ class AlertMonitor(TrainingListener):
 
     def on_epoch_start(self, epoch, epochs):
         self._epoch = epoch
+        with self._lock:                    # a collapse that lasts is told once per epoch
+            self._active -= {key for key in self._active if key[0] in _COLLAPSE_CODES}
 
     def on_epoch_end(self, epoch, epochs, train_m, val_m, best, is_best, epoch_time_s):
         try:
@@ -443,32 +452,48 @@ class AlertMonitor(TrainingListener):
                          scope=lambda group: group != TOTAL_GROUP)
             self._update("update_ratio_out_of_range", [f for f in ratios if f], epoch, batch)
 
-    def _recent(self, store: dict[str, deque], name: str, value) -> list:
-        """Append ``value`` to the last ``collapse_patience`` samples of a block."""
-        hist = store.setdefault(name, deque(maxlen=max(1, int(self._cfg["collapse_patience"]))))
-        hist.append(value)
-        return list(hist)
+    def _step(self, epoch, batch) -> int:
+        """Batches since the first sample, across epochs (``batch`` restarts in each one)."""
+        current, before, last = self._clock
+        if epoch != current:
+            before, last = before + last, 0
+        last = max(last, batch or 0)
+        self._clock = (epoch, before, last)
+        return before + last
 
-    def _entropy_finding(self, name: str, heads: list) -> Finding | None:
+    def _streak(self, code: str, name: str, bad: bool, step: int) -> tuple[int, int]:
+        """``(samples, batches)`` the condition has lasted in a row, this sample included."""
+        if not bad:
+            self._streaks.pop((code, name), None)
+            return 0, 0
+        samples, first = self._streaks.get((code, name), (0, step))
+        self._streaks[code, name] = samples + 1, first
+        return samples + 1, step - first
+
+    def _entropy_finding(self, name: str, heads: list, step: int) -> Finding | None:
         """Mean over the heads: a single head near 0 or 1 is routine in healthy networks."""
         finite = [h for h in heads if _finite(h)]
         value = statistics.fmean(finite) if finite else None
         limit = self._cfg["attention_uniform_min"]
-        if value is not None and value < _FOCUSED_BELOW:
+        if value is not None and value < min(_FOCUSED_BELOW, limit):
             self._focused.add(name)
-        return check_attention_uniform(name, self._recent(self._entropies, name, value),
-                                       name in self._focused, limit,
-                                       max(1, int(self._cfg["collapse_patience"])))
+        bad = value is not None and value > limit and name in self._focused
+        return check_attention_uniform(name, value, *self._streak("attention_uniform", name, bad, step),
+                                       limit, int(self._cfg["collapse_patience"]))
+
+    def _rank_finding(self, module: dict, step: int) -> Finding | None:
+        name, rank, limit = module.get("id"), module.get("eff_rank"), self._cfg["rank_collapse_max"]
+        bad = _finite(rank) and rank < limit and module.get("rank_dim", _MIN_RANK_DIM) >= _MIN_RANK_DIM
+        return check_rank_collapse(name, rank, *self._streak("rank_collapse", name, bad, step),
+                                   limit, int(self._cfg["collapse_patience"]))
 
     def _activations(self, fields: dict) -> None:
         epoch, batch = fields.get("epoch"), fields.get("batch")
         with self._lock:
-            uniform = [self._entropy_finding(a.get("id"), a.get("entropy") or [])
+            step = self._step(epoch, batch)
+            uniform = [self._entropy_finding(a.get("id"), a.get("entropy") or [], step)
                        for a in fields.get("attention") or []]
-            ranks = [check_rank_collapse(m.get("id"),
-                                         self._recent(self._ranks, m.get("id"), m["eff_rank"]),
-                                         self._cfg["rank_collapse_max"],
-                                         max(1, int(self._cfg["collapse_patience"])))
+            ranks = [self._rank_finding(m, step)
                      for m in fields.get("modules") or [] if "eff_rank" in m]
             self._update("attention_uniform", [f for f in uniform if f], epoch, batch)
             self._update("rank_collapse", [f for f in ranks if f], epoch, batch)
@@ -477,6 +502,6 @@ class AlertMonitor(TrainingListener):
         if "units" not in fields:       # the epoch's step was not captured: nothing to judge
             return
         found = [check_units_off(u.get("id"), u.get("units_off"), self._cfg["units_off_max"])
-                 for u in fields["units"]]
+                 for u in fields["units"] if u.get("vectors", _MIN_VECTORS) >= _MIN_VECTORS]
         with self._lock:
             self._update("units_off", [f for f in found if f], fields.get("epoch"))
