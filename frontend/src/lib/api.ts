@@ -111,6 +111,7 @@ export type DatasetDistribution = components["schemas"]["DatasetDistribution"];
 export type SplitDistribution = components["schemas"]["SplitDistribution"];
 export type DatasetExample = components["schemas"]["DatasetExample"];
 export type XrayIndex = components["schemas"]["XrayIndex"];
+export type CloudView = components["schemas"]["CloudView"];
 export type FlowIndex = components["schemas"]["FlowIndex"];
 export type FlowShape = components["schemas"]["FlowShape"];
 export type FlowFrame = components["schemas"]["FlowFrame"];
@@ -238,6 +239,7 @@ export const api = {
   camEvolution: (id: string, k: number) => getJson<CamEvolution>(runPath(id, `cases/${k}/evolution`)),
   embeddings: (id: string, epoch: number | null, method: "pca" | "umap") =>
     getJson<EmbeddingView>(runPath(id, "embeddings") + query({ epoch, method })),
+  cloud: (id: string) => getJson<CloudView>(runPath(id, "cloud")),
   flow: (id: string) => getJson<FlowIndex>(runPath(id, "flow")),
   flowFrame: (id: string, step: number, sample: number) => getJson<FlowFrame>(runPath(id, "flow/frame") + query({ step, sample })),
   flowNeuron: (id: string, sample: number, block: number, neuron: number) =>

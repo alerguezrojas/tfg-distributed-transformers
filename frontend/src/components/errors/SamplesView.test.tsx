@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Providers, createQueryClient } from "../../App";
 import { ErrorsCtx, type ErrorsContext } from "./context";
@@ -13,7 +14,7 @@ const ANSWER = {
 };
 const NO_MAP = { ...ANSWER, explanation: { reason: "The map would take more than 90 s", maps: [] } };
 
-function show({ samples = "", readOnly = false, reply = ANSWER as object, status = 200 } = {}) {
+function show({ search = "", samples = "", readOnly = false, reply = ANSWER as object, status = 200 } = {}) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") return new Response(JSON.stringify(reply), { status });
     if (url === "/api/launch/options") return new Response(JSON.stringify({ read_only: readOnly, write_locked: false }));
@@ -26,7 +27,7 @@ function show({ samples = "", readOnly = false, reply = ANSWER as object, status
   render(
     <Providers client={createQueryClient()}>
       <ErrorsCtx.Provider value={ctx}>
-        <SamplesView />
+        <MemoryRouter initialEntries={[`/${search}`]}><SamplesView /></MemoryRouter>
       </ErrorsCtx.Provider>
     </Providers>,
   );
@@ -37,6 +38,13 @@ const open = async (pos = 0) => userEvent.click((await screen.findAllByRole("but
 const BUTTON = { name: "See what the answer rests on" };
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("opens the sample of a link above the others", async () => {
+  show({ search: "?view=samples&pos=7" });
+  const opened = await screen.findByText(/^Sample #7/);
+  const grid = await screen.findByText(/#0/);
+  expect(opened.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
 
 describe("what the answer to a monitored sample rests on", () => {
   it("asks for the sample, lays the map over its image and tells what the saved weights answer", async () => {

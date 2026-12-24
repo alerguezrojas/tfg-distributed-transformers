@@ -1124,6 +1124,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/cloud": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The monitored images as a cloud that moves during training
+         * @description Every epoch with embeddings on the same three axes (the principal ones of the last), and how
+         *     much each image has in common with its nearest ones. Without them: 200 with ``available: false``.
+         */
+        get: operations["get_cloud_api_runs__run_id__cloud_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/dynamics": {
         parameters: {
             query?: never;
@@ -2869,6 +2890,115 @@ export interface components {
              * @default
              */
             weights: string;
+        };
+        /** CloudEpoch */
+        CloudEpoch: {
+            /** Correct */
+            correct: boolean[];
+            /** Epoch */
+            epoch: number;
+            /**
+             * Kept
+             * @description Fraction of the variance of this epoch that the three axes keep.
+             */
+            kept: number;
+            /**
+             * Mixed
+             * @description The classes most mixed with another (one label per image).
+             */
+            mixed: components["schemas"]["CloudMix"][];
+            /**
+             * Pred
+             * @description Predicted class of each image, index in `groups`.
+             */
+            pred: number[];
+            /**
+             * Score
+             * @description Mean of `share`; the mean of the classes when each image has one.
+             */
+            score: number;
+            /** @description `[sample]`: labels each image has in common with its neighbours, from 0 to 1, on the whole vector. */
+            share: components["schemas"]["FlowArray"];
+            /** @description `[sample][3]`: position on the axes common to every epoch. */
+            xyz: components["schemas"]["FlowArray"];
+        };
+        /**
+         * CloudMix
+         * @description A class whose neighbours are often of another one.
+         */
+        CloudMix: {
+            /**
+             * Group
+             * @description Index in `groups`.
+             */
+            group: number;
+            /**
+             * Other
+             * @description The other class that is most often around it, index in `groups`.
+             */
+            other: number;
+            /**
+             * Share
+             * @description Fraction of its neighbours that are of the other class.
+             */
+            share: number;
+        };
+        /**
+         * CloudView
+         * @description The monitored images as points that move during training (docs/diseno_nube.md).
+         */
+        CloudView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Chance
+             * @description What `score` would be with random neighbours.
+             */
+            chance?: number | null;
+            /**
+             * Epochs
+             * @default []
+             */
+            epochs: components["schemas"]["CloudEpoch"][];
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             * @default []
+             */
+            groups: string[];
+            /**
+             * K
+             * @description Neighbours of each image that are looked at.
+             * @default 0
+             */
+            k: number;
+            /**
+             * Labels
+             * @description True class(es) of each point, index in `groups`; empty for an image without any.
+             * @default []
+             */
+            labels: number[][];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Ordered
+             * @description The classes are the degrees of a scale.
+             * @default false
+             */
+            ordered: boolean;
+            /**
+             * Pos
+             * @description Position of each point in the monitor set.
+             * @default []
+             */
+            pos: number[];
+            /** Reason */
+            reason?: string | null;
+            /** Task */
+            task?: string | null;
         };
         /** CompareColumn */
         CompareColumn: {
@@ -7062,6 +7192,12 @@ export interface components {
              */
             gpus_used?: number | null;
             /**
+             * Has Cloud
+             * @description The run saved embeddings (see /cloud).
+             * @default false
+             */
+            has_cloud: boolean;
+            /**
              * Has Flow
              * @description The run recorded the network in motion (see /flow).
              * @default false
@@ -10400,6 +10536,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Classification"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cloud_api_runs__run_id__cloud_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudView"];
                 };
             };
             /** @description Validation Error */

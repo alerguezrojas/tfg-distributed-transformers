@@ -822,6 +822,10 @@ de imagen, opciones de memoria, lote y precisión. Si falta algo, la página dic
 un botón tapa la imagen por partes y colorea las que sostienen la respuesta del modelo. Necesita los pesos
 guardados del run. Dice qué usa el modelo, no si hace bien en usarlo ([cómo leerlo](explicar.md)).
 
+**Ver cómo aprende un modelo.** *Dentro del modelo* se abre con las imágenes de validación como puntos en 3D
+(runs con `--monitor`): al reproducir el entrenamiento, cada clase se va juntando. Sirve para ver qué clases se
+confunden y qué imágenes conviene revisar; al pulsar un punto se ve su foto ([cómo se calcula](diseno_nube.md)).
+
 Las pestañas *Errores* y *Dentro del modelo* necesitan datos que se capturan al entrenar: `--monitor`
 para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la radiografía y la red en
 3D ([inspección](inspeccion.md)). La red en 3D dibuja la arquitectura del run y recorre cada pieza con

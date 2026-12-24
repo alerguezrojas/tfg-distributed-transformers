@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useT } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { api, type Classification } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
 import { trajectoryOption } from "../../lib/errorCharts";
-import { FLIP_LABELS, OUTCOME_LABELS, SORT_LABELS, sampleAlt, topText } from "../../lib/errors";
+import { FLIP_LABELS, OUTCOME_LABELS, SORT_LABELS, intParam, sampleAlt, topText } from "../../lib/errors";
 import { errorsApi, sampleImageUrl, type SampleDetail } from "../../lib/errorsApi";
 import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
@@ -38,7 +39,9 @@ export function SamplesView() {
   const [outcome, setOutcome] = useState<Outcome>("wrong");
   const [flip, setFlip] = useState<Flip>("all");
   const [sort, setSort] = useState<Sort>("loss_desc");
-  const [pos, setPos] = useState<number | null>(null);
+  const [params] = useSearchParams();
+  const [pos, setPos] = useState<number | null>(() => intParam(params.get("pos"))); // a link can open one
+  const [linked, setLinked] = useState(pos != null); // its sample goes first, not under a page of others
   // With several labels per image, right or wrong is a question about one class.
   const perLabel = ov.task !== "multiclass";
   const [cls, setCls] = useState(0);
@@ -58,6 +61,7 @@ export function SamplesView() {
   return (
     <div className="flex flex-col gap-4">
       <ScopeNote>{t("err.smp.scope", { epoch: ov.epoch ?? "-" })}</ScopeNote>
+      {pos != null && linked && <Detail pos={pos} />}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <LabelledSelect label={t("err.smp.trueClass")} value={trueClass ?? ""} onChange={(v) => setTrue(asClass(v))}>
           {classOptions}
@@ -97,9 +101,12 @@ export function SamplesView() {
         fixed={{ trueClass, predClass, outcome, flip, sort, ...call }}
         pageSize={24}
         selected={pos}
-        onSelect={setPos}
+        onSelect={(p) => {
+          setPos(p);
+          setLinked(false);
+        }}
       />
-      {pos != null && <Detail pos={pos} />}
+      {pos != null && !linked && <Detail pos={pos} />}
       <HowToRead>{t("err.smp.how")}</HowToRead>
     </div>
   );
