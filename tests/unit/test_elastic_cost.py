@@ -498,7 +498,7 @@ class TestSmallFixes:
         assert m.backbone.width == 1.0 and m.backbone._fixed_width == 1.0
 
     def test_paravit_eval_passes_ffn_width(self):
-        from src.cli import build_eval_cmd
+        from src.commands import build_eval_cmd
         cmd = build_eval_cmd("a.pt", "c.yaml", ffn_widths=["0.25", "all"])
         assert cmd[-4:] == ["--ffn-width", "0.25", "--ffn-width", "all"]
         assert "--ffn-width" not in build_eval_cmd("a.pt", "c.yaml")

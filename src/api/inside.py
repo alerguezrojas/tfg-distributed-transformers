@@ -1,6 +1,6 @@
 """Datos de "Inside the model" (fase 2 de la web v2): estudio por capas, figura de la arquitectura,
 atención, histogramas y alertas. Solo da forma JSON a lo que ya calculan ``src/analysis/layer_study``
-y ``src/web`` (``architecture_view``, ``arch_figure``, ``inspector_data``); no calcula nada nuevo.
+y de ``src/views`` y ``src/runs`` (``architecture_view``, ``arch_figure``, ``inspector_data``); no calcula nada nuevo.
 Cada función recibe el estado plegado de los eventos del run (``None`` si no los tiene) y degrada
 con una razón legible cuando falta lo que necesita.
 """
@@ -14,16 +14,16 @@ from typing import Any
 import numpy as np
 
 from src.analysis import layer_study as ls
-from src.api import schemas
+from src.api import inside_schemas
 from src.api.service import LAYER_METRICS, LayerMetric, _num
-from src.web.arch_figure import FAMILY_LABEL, caption, render_svg
-from src.web.architecture_view import (
+from src.views.arch_figure import FAMILY_LABEL, caption, render_svg
+from src.views.architecture_view import (
     NODE_METRICS, UNIT_METRICS, block_count, diagnose, entropy_matrix, generic_rows,
     nearest_layers, node_label, samples, short, spec_of, stage_rows, values,
 )
-from src.web.events_reader import MAX_ALERTS, RunState
+from src.runs.events_reader import MAX_ALERTS, RunState
 from src.i18n import pct as pct_text, tr
-from src.web.inspector_data import alert_frame, histograms_for_epoch, thin_epochs
+from src.runs.inspector_data import alert_frame, histograms_for_epoch, thin_epochs
 
 _RIDGE_EPOCHS = 14
 
@@ -92,8 +92,8 @@ def _grid(m: np.ndarray) -> list[list[float | None]]:
 
 # ── Layer study ────────────────────────────────────────────────────────────────────────────
 
-def epoch_maps(events: list[dict[str, Any]]) -> list[schemas.EpochMap]:
-    out: list[schemas.EpochMap] = []
+def epoch_maps(events: list[dict[str, Any]]) -> list[inside_schemas.EpochMap]:
+    out: list[inside_schemas.EpochMap] = []
     for key in ls.ALL_METRICS:
         s = ls.series(events, key)
         if s.empty:
@@ -110,7 +110,7 @@ def epoch_maps(events: list[dict[str, Any]]) -> list[schemas.EpochMap]:
         names = [short(n) for n in s.names]
         omitted = [n for n, h in zip(names, has) if not h]
         mat, moved = mat[:, has], moved[:, has]
-        out.append(schemas.EpochMap(
+        out.append(inside_schemas.EpochMap(
             key=key, label=meta.label, log=log, unit_range=meta.unit_range,
             how_to_read=meta.how_to_read,
             change_label=(tr("log10 ratio vs epoch {e}", "log10 del cociente respecto a la época {e}", e=first)
@@ -135,9 +135,9 @@ def _spec_family(state: RunState) -> str | None:
     return spec["family"] if spec else None
 
 
-def llrd_study(state: RunState | None, events: list[dict[str, Any]]) -> schemas.LlrdStudy:
-    def no(reason: str, decay: float | None = None) -> schemas.LlrdStudy:
-        return schemas.LlrdStudy(applicable=False, reason=reason, decay=decay)
+def llrd_study(state: RunState | None, events: list[dict[str, Any]]) -> inside_schemas.LlrdStudy:
+    def no(reason: str, decay: float | None = None) -> inside_schemas.LlrdStudy:
+        return inside_schemas.LlrdStudy(applicable=False, reason=reason, decay=decay)
 
     if state is None or not state.layers:
         return no(tr("This run has no layer events, so the step size per block is unknown.",
@@ -167,7 +167,7 @@ def llrd_study(state: RunState | None, events: list[dict[str, Any]]) -> schemas.
     x = np.arange(len(steps), dtype=float)
     measured = np.log10(steps)
     schedule = measured.mean() + chk.expected * (x - x.mean())
-    return schemas.LlrdStudy(
+    return inside_schemas.LlrdStudy(
         applicable=True, decay=decay, blocks=[short(n) for n in names],
         measured=[float(v) for v in measured], schedule=[float(v) for v in schedule],
         slope=_num(chk.slope), expected=_num(chk.expected), fraction=_num(chk.fraction),
@@ -177,32 +177,32 @@ def llrd_study(state: RunState | None, events: list[dict[str, Any]]) -> schemas.
                     f=pct_text(f"{100 * chk.fraction:.0f}"), r2=ls.fmt_fixed(chk.r2)))
 
 
-def layer_study(run_id: str, state: RunState | None) -> schemas.LayerStudy:
+def layer_study(run_id: str, state: RunState | None) -> inside_schemas.LayerStudy:
     events = _events(state)
-    readings = [schemas.Reading(code=r.code, level=r.level, message=r.message, value=_num(r.value))
+    readings = [inside_schemas.Reading(code=r.code, level=r.level, message=r.message, value=_num(r.value))
                 for r in ls.readings(events)]
-    return schemas.LayerStudy(run_id=run_id, maps=epoch_maps(events),
+    return inside_schemas.LayerStudy(run_id=run_id, maps=epoch_maps(events),
                               llrd=llrd_study(state, events), readings=readings)
 
 
 # ── Architecture figure ────────────────────────────────────────────────────────────────────
 
-def _sample_points(pts: list[tuple[int, int]]) -> list[schemas.SamplePoint]:
-    return [schemas.SamplePoint(epoch=e, batch=b) for e, b in pts]
+def _sample_points(pts: list[tuple[int, int]]) -> list[inside_schemas.SamplePoint]:
+    return [inside_schemas.SamplePoint(epoch=e, batch=b) for e, b in pts]
 
 
-def arch_metrics(arch: dict[str, Any]) -> list[schemas.ArchMetric]:
+def arch_metrics(arch: dict[str, Any]) -> list[inside_schemas.ArchMetric]:
     keys = [k for k in NODE_METRICS if k != "entropy" or arch.get("family") in ("vit", "swin")]
-    return [schemas.ArchMetric(key=k, label=node_label(k), source=NODE_METRICS[k][1],
+    return [inside_schemas.ArchMetric(key=k, label=node_label(k), source=NODE_METRICS[k][1],
                                log=NODE_METRICS[k][2], unit_range=k in UNIT_METRICS)
             for k in keys]
 
 
 def architecture_view(state: RunState | None, metric: str | None, sample: int | None,
-                      block: int | None, dark: bool = False) -> schemas.ArchitectureView:
+                      block: int | None, dark: bool = False) -> inside_schemas.ArchitectureView:
     arch = state.architecture if state is not None else None
     if not arch:
-        return schemas.ArchitectureView(
+        return inside_schemas.ArchitectureView(
             available=False,
             reason=tr("This run has no architecture description. It needs the monitor "
                       "(monitor.enabled) with monitor.architecture on, which samples one training "
@@ -271,14 +271,14 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
                    "genérica de módulos. ") + (note or "")).strip()
     try:
         cap = caption(arch, spec)
-        findings = [schemas.Finding(level=lv, message=m) for lv, m in diagnose(arch, act, lay)]
+        findings = [inside_schemas.Finding(level=lv, message=m) for lv, m in diagnose(arch, act, lay)]
     except _MALFORMED:
         cap, findings = "", []
         note = ((note or "") + " " + tr(
             "The architecture description of this run is malformed: its caption and findings are "
             "left out.", "La descripción de la arquitectura de este run está mal formada: se "
             "omiten su pie de figura y sus hallazgos.")).strip()
-    return schemas.ArchitectureView(
+    return inside_schemas.ArchitectureView(
         available=True, model=arch.get("model"), caption=cap,
         has_spec=spec is not None, samples=_sample_points(pts), sample=idx if pts else None,
         metrics=metrics, metric=chosen, n_blocks=n_blocks, block=used, note=note, svg=svg,
@@ -286,11 +286,11 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
         findings=findings)
 
 
-def attention_view(state: RunState | None, sample: int | None) -> schemas.AttentionEntropy:
+def attention_view(state: RunState | None, sample: int | None) -> inside_schemas.AttentionEntropy:
     acts = list(state.activations) if state is not None else []
     pts = samples(acts)
     if not pts:
-        return schemas.AttentionEntropy(
+        return inside_schemas.AttentionEntropy(
             available=False, reason=tr("This run has no activation samples (they need the monitor).",
                                        "Este run no tiene muestras de activaciones (se necesita el monitor)."))
     idx = len(acts) - 1 if sample is None else sample      # samples() is one per event
@@ -299,13 +299,13 @@ def attention_view(state: RunState | None, sample: int | None) -> schemas.Attent
                               s=sample, n=len(acts) - 1))
     blocks, z = entropy_matrix(acts[idx])
     if not blocks:
-        return schemas.AttentionEntropy(
+        return inside_schemas.AttentionEntropy(
             available=False, samples=_sample_points(pts), sample=idx,
             reason=tr("Attention entropy is measured for the attention of ViT and Swin (timm); this "
                       "model has none, or the sample has no data.",
                       "La entropía de la atención se mide en la atención de ViT y Swin (timm); este "
                       "modelo no la tiene, o la muestra no tiene datos."))
-    return schemas.AttentionEntropy(
+    return inside_schemas.AttentionEntropy(
         available=True, samples=_sample_points(pts), sample=idx, blocks=blocks,
         heads=int(z.shape[1]), z=_grid(z), how_to_read=tr(_ENTROPY_HOW_EN, _ENTROPY_HOW_ES))
 
@@ -313,11 +313,11 @@ def attention_view(state: RunState | None, sample: int | None) -> schemas.Attent
 # ── Histograms ─────────────────────────────────────────────────────────────────────────────
 
 def histograms_view(run_id: str, state: RunState | None, kind: str | None, group: str | None
-                    ) -> schemas.RunHistograms:
+                    ) -> inside_schemas.RunHistograms:
     by_kind = {} if state is None else {k: h for k, h in (("weights", state.histograms),
                                                           ("gradients", state.grad_histograms)) if h}
     if not by_kind:
-        return schemas.RunHistograms(run_id=run_id, kinds=[])
+        return inside_schemas.RunHistograms(run_id=run_id, kinds=[])
     chosen = kind or next(iter(by_kind))
     if chosen not in by_kind:
         raise BadParameter(tr("this run has no {k!r} histograms", "este run no tiene histogramas {k!r}", k=chosen))
@@ -325,7 +325,7 @@ def histograms_view(run_id: str, state: RunState | None, kind: str | None, group
     per_epoch = {e: histograms_for_epoch(hist, e) for e in sorted(hist)}
     per_epoch = {e: g for e, g in per_epoch.items() if g}
     if not per_epoch:
-        return schemas.RunHistograms(run_id=run_id, kinds=list(by_kind))
+        return inside_schemas.RunHistograms(run_id=run_id, kinds=list(by_kind))
     epochs = list(per_epoch)
     groups = list(per_epoch[epochs[-1]])
     # The groups are shown without the ``backbone.`` prefix; the query takes either spelling.
@@ -333,12 +333,12 @@ def histograms_view(run_id: str, state: RunState | None, kind: str | None, group
     if group is not None and group not in by_shown and group not in groups:
         raise BadParameter(tr("unknown group {g!r}", "grupo desconocido {g!r}", g=group))
     g = by_shown.get(group, group) if group is not None else _default_group(groups)
-    series = [schemas.HistogramEpoch(epoch=e, edges=[float(v) for v in per_epoch[e][g][0]],
+    series = [inside_schemas.HistogramEpoch(epoch=e, edges=[float(v) for v in per_epoch[e][g][0]],
                                      counts=[float(v) for v in per_epoch[e][g][1]])
               for e in epochs if g in per_epoch[e]]
-    return schemas.RunHistograms(
+    return inside_schemas.RunHistograms(
         run_id=run_id, kinds=list(by_kind), how_to_read=tr(_HISTOGRAM_HOW_EN, _HISTOGRAM_HOW_ES),
-        data=schemas.HistogramSet(kind=chosen, groups=[short(n) for n in groups], group=short(g),
+        data=inside_schemas.HistogramSet(kind=chosen, groups=[short(n) for n in groups], group=short(g),
                                   epochs=[s.epoch for s in series],
                                   ridge_epochs=thin_epochs([s.epoch for s in series], _RIDGE_EPOCHS),
                                   series=series))
@@ -360,13 +360,13 @@ def _iso(t: Any) -> str | None:
         datetime.fromtimestamp(t.timestamp(), timezone.utc).isoformat(timespec="seconds"))
 
 
-def alerts_view(run_id: str, state: RunState | None, summary: list[str]) -> schemas.RunAlerts:
+def alerts_view(run_id: str, state: RunState | None, summary: list[str]) -> inside_schemas.RunAlerts:
     df = alert_frame(state.alerts if state is not None else [])
-    rows = [schemas.AlertRow(
+    rows = [inside_schemas.AlertRow(
         time=_iso(r.time), level=r.level, code=r.code,
         group=short(r.group) if isinstance(r.group, str) else r.group, epoch=_int(r.epoch),
         batch=_int(r.batch), value=_num(r.value), threshold=_num(r.threshold), message=r.message)
         for r in df.itertuples()]
     n_crit = sum(r.level == "critical" for r in rows)
-    return schemas.RunAlerts(run_id=run_id, summary=summary, n_critical=n_crit,
+    return inside_schemas.RunAlerts(run_id=run_id, summary=summary, n_critical=n_crit,
                              n_warning=len(rows) - n_crit, kept=MAX_ALERTS, alerts=rows)

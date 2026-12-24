@@ -15,12 +15,12 @@ from pathlib import Path
 
 import numpy as np
 
-from src.api import cases, schemas
+from src.api import cases, xray_schemas
 from src.api.xray import _files, _open, _png, _version
 from src.i18n import tr
-from src.web.dataset_view import inspect_dir_of
-from src.web.run_registry import RunInfo
-from src.web.size_limit import too_large_note
+from src.explore.dataset_view import inspect_dir_of
+from src.runs.run_registry import RunInfo
+from src.runs.size_limit import too_large_note
 
 #: Percentile that is drawn at full brightness (the few values over it saturate).
 TOP_PERCENTILE = 99.7
@@ -112,11 +112,11 @@ def _no_flow() -> str:
               "Este run no grabó la red en movimiento. Se obtiene entrenando un ViT con `--xray`.")
 
 
-def index(run: RunInfo) -> schemas.FlowIndex:
+def index(run: RunInfo) -> xray_schemas.FlowIndex:
     directory, monitor, *_ = _open(run)
     files = _files(directory, "flow") if directory is not None else {}
     if monitor is None or directory is None or not files:
-        return schemas.FlowIndex(available=False, reason=_no_flow(), model=run.model)
+        return xray_schemas.FlowIndex(available=False, reason=_no_flow(), model=run.model)
     seen, notes = {}, []
     for step, path in files.items():
         try:
@@ -126,7 +126,7 @@ def index(run: RunInfo) -> schemas.FlowIndex:
         except cases.BadEpoch as exc:                   # a damaged file does not hide the others
             notes.append(str(exc))
     if not seen:
-        return schemas.FlowIndex(available=False, reason=notes[0] if notes else _no_flow(), model=run.model)
+        return xray_schemas.FlowIndex(available=False, reason=notes[0] if notes else _no_flow(), model=run.model)
     last = seen[max(seen)]
     z, (blocks, units) = last["z"], last["sizes"]
     seen = {k: v for k, v in seen.items() if v["sizes"] == last["sizes"]
@@ -134,7 +134,7 @@ def index(run: RunInfo) -> schemas.FlowIndex:
     samples = []
     for s, pos in enumerate(int(p) for p in z["positions"]):
         inside = 0 <= pos < len(monitor.targets)
-        samples.append(schemas.XraySampleInfo(
+        samples.append(xray_schemas.XraySampleInfo(
             index=s, pos=pos,
             label=[int(c) for c in np.flatnonzero(monitor.targets[pos])] if inside else [],
             thumbnail=_png(monitor.thumbs[pos]) if inside and monitor.thumbs is not None else None))
@@ -142,14 +142,14 @@ def index(run: RunInfo) -> schemas.FlowIndex:
     def scale(key: str) -> list[float]:
         return [float(f"{v:.3e}") for v in np.max([v[key] for v in seen.values()], axis=0)]
 
-    return schemas.FlowIndex(
+    return xray_schemas.FlowIndex(
         available=True, model=run.model, classes=list(monitor.classes), task=monitor.task,
-        shape=schemas.FlowShape(
+        shape=xray_schemas.FlowShape(
             grid=[int(v) for v in z["grid"]], n_prefix=int(z["n_prefix"]), has_cls=bool(z["has_cls"]),
             dim=int(z["dim"]), heads=int(z["heads"]), units=units, blocks=blocks,
             params=int(z["params"])),
         samples=samples,
-        snapshots=[schemas.FlowSnapshot(
+        snapshots=[xray_schemas.FlowSnapshot(
             step=step, epoch=int(v["z"]["epoch"]), batch=int(v["z"]["batch"]),
             probs=[[_number(p, 4) for p in row] for row in v["z"]["probs"]])
             for step, v in sorted(seen.items())],
@@ -158,10 +158,10 @@ def index(run: RunInfo) -> schemas.FlowIndex:
         notes=notes)
 
 
-def _blob(a: np.ndarray) -> schemas.FlowArray:
+def _blob(a: np.ndarray) -> xray_schemas.FlowArray:
     dtype = "f4" if a.dtype.itemsize > 2 else "f2"
     a = np.ascontiguousarray(a, dtype=f"<{dtype}")
-    return schemas.FlowArray(shape=list(a.shape), dtype=dtype,
+    return xray_schemas.FlowArray(shape=list(a.shape), dtype=dtype,
                              data=base64.b64encode(a.tobytes()).decode("ascii"))
 
 
@@ -180,14 +180,14 @@ def _range(name: str, value: int, size: int) -> None:
                                 w=name, v=value, n=size - 1))
 
 
-def frame(run: RunInfo, step: int, s: int) -> schemas.FlowFrame:
+def frame(run: RunInfo, step: int, s: int) -> xray_schemas.FlowFrame:
     z = _snapshot(_pick(run, "flow", step))
     _range(tr("sample", "muestra"), s, len(z["positions"]))
-    return schemas.FlowFrame(step=step, sample=s, attn=_blob(z["attn"][s]), units=_blob(z["units"][s]),
+    return xray_schemas.FlowFrame(step=step, sample=s, attn=_blob(z["attn"][s]), units=_blob(z["units"][s]),
                              write=_blob(z["write"]))
 
 
-def neuron(run: RunInfo, s: int, block: int, unit: int) -> schemas.FlowNeuron:
+def neuron(run: RunInfo, s: int, block: int, unit: int) -> xray_schemas.FlowNeuron:
     """The activation of one neuron for one image at every recorded step."""
     directory = inspect_dir_of(run)
     files = _files(directory, "flow") if directory is not None else {}
@@ -207,10 +207,10 @@ def neuron(run: RunInfo, s: int, block: int, unit: int) -> schemas.FlowNeuron:
             _range(name, value, size)
         steps.append(step)
         values.append(_number(units[s, block, unit]))
-    return schemas.FlowNeuron(sample=s, block=block, neuron=unit, steps=steps, values=values)
+    return xray_schemas.FlowNeuron(sample=s, block=block, neuron=unit, steps=steps, values=values)
 
 
-def tensors(run: RunInfo, step: int, block: int, tokens: bool = False) -> schemas.FlowTensors:
+def tensors(run: RunInfo, step: int, block: int, tokens: bool = False) -> xray_schemas.FlowTensors:
     """The matrices of one block; with ``tokens``, only the ones that come in and go out."""
     path = _pick(run, "tensors", step)
     try:
@@ -233,4 +233,4 @@ def tensors(run: RunInfo, step: int, block: int, tokens: bool = False) -> schema
     arrays["out"] = _blob(z[after])
     if z["epoch"].ndim or any(z[n].dtype.kind != "f" for n in (*mine, after)):
         raise _bad(path)
-    return schemas.FlowTensors(step=step, epoch=int(z["epoch"]), block=block, arrays=arrays)
+    return xray_schemas.FlowTensors(step=step, epoch=int(z["epoch"]), block=block, arrays=arrays)

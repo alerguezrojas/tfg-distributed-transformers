@@ -110,10 +110,10 @@ def test_fixture_is_reproducible_and_rejects_unknown_task(tmp_path):
 
 
 def test_analysis_package_does_not_import_torch():
-    """src.analysis es puro: ni torch ni streamlit (se comprueba en un intérprete limpio)."""
+    """src.analysis es puro: sin torch (se comprueba en un intérprete limpio)."""
     import subprocess
     import sys
     code = ("import sys, src.analysis; "
-            "bad = [m for m in ('torch', 'streamlit') if m in sys.modules]; "
+            "bad = [m for m in ('torch',) if m in sys.modules]; "
             "sys.exit(1 if bad else 0)")
     assert subprocess.run([sys.executable, "-c", code]).returncode == 0

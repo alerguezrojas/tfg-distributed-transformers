@@ -120,7 +120,7 @@ export function seriesNames(view: Pick<CompareView, "series" | "dataset">): stri
 }
 
 /** Names of the series for the sentence: without the parts they all share, so it says what
- * tells them apart (the same rule as the sentence of the Streamlit page). */
+ * tells them apart. */
 export function distinctNames(view: Pick<CompareView, "series" | "dataset">): string[] {
   const parts = view.series.map((s) => nameParts(s, view.dataset));
   const common =

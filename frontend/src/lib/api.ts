@@ -2,6 +2,11 @@ import { getLang } from "../i18n";
 import type { components } from "../api/schema";
 
 export type RunRow = components["schemas"]["RunRow"];
+export type DiskView = components["schemas"]["DiskView"];
+export type DiskRun = components["schemas"]["DiskRun"];
+export type DiskFile = components["schemas"]["DiskFile"];
+export type ImportResult = components["schemas"]["ImportResult"];
+export type RunStanding = components["schemas"]["RunStanding"];
 export type BestRun = components["schemas"]["BestRun"];
 export type RunDetail = components["schemas"]["RunDetail"];
 export type LiveProgress = components["schemas"]["LiveProgress"];
@@ -46,12 +51,21 @@ export type PredictorOptions = components["schemas"]["PredictorOptions"];
 export type PredictorParams = components["schemas"]["PredictorParams"];
 export type PredictionView = components["schemas"]["PredictionView"];
 export type QualityView = components["schemas"]["QualityView"];
+export type RecommendView = components["schemas"]["RecommendView"];
 export type PredictorScalingView = components["schemas"]["PredictorScalingView"];
 export type BenchmarkItem = components["schemas"]["BenchmarkItem"];
 export type BenchmarkView = components["schemas"]["BenchmarkView"];
 export type RunPredictions = components["schemas"]["RunPredictions"];
 export type RunPredictionRow = components["schemas"]["RunPredictionRow"];
 export type PredictionSetup = components["schemas"]["PredictionSetup"];
+export type RunChanges = components["schemas"]["RunChanges"];
+export type RunNoteView = components["schemas"]["RunNoteView"];
+export type NoteBody = components["schemas"]["NoteBody"];
+export type NotesStatus = components["schemas"]["NotesStatus"];
+export type SavedComparison = components["schemas"]["SavedComparisonView"];
+export type SavedComparisonList = components["schemas"]["SavedComparisons"];
+export type ComparisonBody = components["schemas"]["ComparisonBody"];
+export type ComparisonRename = components["schemas"]["ComparisonRename"];
 export type RunCheckView = components["schemas"]["RunCheckView"];
 export type RunCheckRow = components["schemas"]["RunCheckRow"];
 export type RunLiveEstimate = components["schemas"]["RunLiveEstimate"];
@@ -75,6 +89,12 @@ export type QueueView = components["schemas"]["QueueView"];
 export type QueueItem = components["schemas"]["QueueItem"];
 export type QueueDone = components["schemas"]["QueueDone"];
 export type QueueAdded = components["schemas"]["QueueAdded"];
+export type SweepForm = components["schemas"]["SweepForm"];
+export type SweepRequest = components["schemas"]["SweepRequest"];
+export type SweepCheck = components["schemas"]["SweepCheck"];
+export type SweepAdded = components["schemas"]["SweepAdded"];
+export type SweepView = components["schemas"]["SweepView"];
+export type SweepItem = components["schemas"]["SweepItem"];
 export type PrefillResult = components["schemas"]["PrefillResult"];
 export type JobRow = components["schemas"]["JobRow"];
 export type JobDetail = components["schemas"]["JobDetail"];
@@ -85,6 +105,7 @@ export type ModelStage = components["schemas"]["ModelStage"];
 export type ModelView = components["schemas"]["ModelView"];
 export type DatasetRow = components["schemas"]["DatasetRow"];
 export type DatasetView = components["schemas"]["DatasetView"];
+export type DatasetCopies = components["schemas"]["DatasetCopies"];
 export type DatasetSizes = components["schemas"]["DatasetSizes"];
 export type DatasetDistribution = components["schemas"]["DatasetDistribution"];
 export type SplitDistribution = components["schemas"]["SplitDistribution"];
@@ -103,6 +124,9 @@ export type XrayStep = components["schemas"]["XrayStep"];
 export type XrayModule = components["schemas"]["XrayModule"];
 export type XrayBlockTime = components["schemas"]["XrayBlockTime"];
 
+export type ClassifyInfo = components["schemas"]["ClassifyInfo"];
+export type Classification = components["schemas"]["Classification"];
+export type RunReport = components["schemas"]["RunReport"];
 export type DownloadState = components["schemas"]["DownloadState"];
 export type BenchmarkJob = components["schemas"]["BenchmarkJob"];
 export type BenchmarkRequest = components["schemas"]["BenchmarkRequest"];
@@ -152,13 +176,24 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "report" | "disk-delete" | "classify" | "comparison" | "import";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
     method,
     headers: { Accept: "application/json", "Content-Type": "application/json", "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
     body: method === "DELETE" ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) throw await failure(res);
+  return (await res.json()) as T;
+}
+
+/** A write whose body is a file: the image itself, with its type, behind the same guard. */
+export async function postFile<T>(path: string, action: WriteAction, file: Blob, type: string): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": type, "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
+    body: file,
   });
   if (!res.ok) throw await failure(res);
   return (await res.json()) as T;
@@ -175,11 +210,17 @@ export const runPath = (id: string, tail: string) => `/api/runs/${encodeURICompo
 
 export const api = {
   runs: () => getJson<RunRow[]>("/api/runs"),
+  importRuns: (zip: Blob) => postFile<ImportResult>("/api/runs/import", "import", zip, "application/zip"),
+  standing: (id: string) => getJson<RunStanding | null>(runPath(id, "standing")),
   bestRuns: () => getJson<BestRun[]>("/api/runs/best"),
   run: (id: string) => getJson<RunDetail>(`/api/runs/${encodeURIComponent(id)}`),
   training: (id: string) => getJson<TrainingView>(runPath(id, "training")),
   replay: (id: string) => getJson<ReplayData>(runPath(id, "replay")),
   log: (id: string, lines?: number) => getJson<RunLog>(runPath(id, "log") + query({ lines })),
+  classifyInfo: (id: string) => getJson<ClassifyInfo>(runPath(id, "classify")),
+  classify: (id: string, file: Blob, type: string) => postFile<Classification>(runPath(id, "classify"), "classify", file, type),
+  report: (id: string) => getJson<RunReport>(runPath(id, "report")),
+  writeReport: (id: string) => postJson<RunReport>(runPath(id, "report"), "report", {}),
   layers: (id: string) => getJson<RunLayers>(runPath(id, "layers")),
   layerStudy: (id: string) => getJson<LayerStudy>(runPath(id, "layer-study")),
   architecture: (id: string, p: ArchitectureParams) =>
@@ -210,23 +251,40 @@ export const api = {
   dynamics: (id: string) => getJson<DynamicsView>(runPath(id, "dynamics")),
   compare: (ids: string[], aggregate: boolean | null) =>
     getJson<CompareView>("/api/compare" + query({ runs: ids.join(","), aggregate })),
+  comparisons: () => getJson<SavedComparisonList>("/api/comparisons"),
+  saveComparison: (body: ComparisonBody) => postJson<SavedComparison>("/api/comparisons", "comparison", body),
+  renameComparison: (id: string, body: ComparisonRename) => postJson<SavedComparison>(`/api/comparisons/${encodeURIComponent(id)}`, "comparison", body),
+  deleteComparison: (id: string, seen: string) =>
+    postJson<SavedComparisonList>(`/api/comparisons/${encodeURIComponent(id)}` + query({ seen }), "comparison", null, "DELETE"),
   predictorOptions: () => getJson<PredictorOptions>("/api/predictor/options"),
   estimate: (p: PredictorParams) => getJson<PredictionView>("/api/predictor/estimate" + query({ ...p })),
   predictorQuality: (p: PredictorParams) => getJson<QualityView>("/api/predictor/quality" + query({ ...p })),
+  recommend: (p: PredictorParams, hours: number | null) => getJson<RecommendView>("/api/predictor/recommend" + query({ ...p, hours })),
   predictorScaling: (p: PredictorParams) => getJson<PredictorScalingView>("/api/predictor/scaling" + query({ ...p })),
   benchmarks: () => getJson<BenchmarkItem[]>("/api/predictor/benchmarks"),
   benchmark: (id: string, epochs: number) =>
     getJson<BenchmarkView>(`/api/predictor/benchmarks/${encodeURIComponent(id)}` + query({ epochs })),
   runPredictions: () => getJson<RunPredictions>("/api/predictor/runs"),
   predictionSetup: (id: string) => getJson<PredictionSetup>(runPath(id, "prediction")),
+  changes: (id: string) => getJson<RunChanges>(runPath(id, "changes")),
+  notesStatus: () => getJson<NotesStatus>("/api/notes"),
+  writeNote: (id: string, note: NoteBody) => postJson<RunNoteView>(runPath(id, "note"), "note", note),
   runCheck: (id: string) => getJson<RunCheckView>(runPath(id, "check")),
   runEstimate: (id: string) => getJson<RunLiveEstimate>(runPath(id, "estimate")),
+  disk: () => getJson<DiskView>("/api/disk"),
+  diskCompact: () => getJson<components["schemas"]["DiskCompact"]>("/api/disk/compact"),
+  deleteCheckpoints: (run_id: string, files: DiskFile[]) =>
+    postJson<components["schemas"]["Deleted"]>("/api/disk/checkpoints/delete", "disk-delete", { run_id, files }),
   launchOptions: () => getJson<LaunchOptions>("/api/launch/options"),
   launchCheck: (form: LaunchForm) => postJson<CheckResponse>("/api/launch/check", "check", form),
   launch: (req: LaunchRequest) => postJson<LaunchResult>("/api/launch", "launch", req),
   prefill: (from: { kind: "run" | "job"; id: string }) => getJson<PrefillResult>("/api/launch/prefill" + query({ [from.kind]: from.id })),
   queue: () => getJson<QueueView>("/api/queue"),
   queueAdd: (req: LaunchRequest) => postJson<QueueAdded>("/api/queue", "queue", req),
+  sweeps: () => getJson<SweepView[]>("/api/sweeps"),
+  sweepCheck: (req: SweepForm) => postJson<SweepCheck>("/api/sweeps/check", "check", req),
+  sweepAdd: (req: SweepRequest) => postJson<SweepAdded>("/api/sweeps", "queue", req),
+  sweepCancel: (id: string) => postJson<SweepView[]>(`/api/sweeps/${encodeURIComponent(id)}`, "queue", null, "DELETE"),
   queueRemove: (id: string) => postJson<QueueView>(`/api/queue/${encodeURIComponent(id)}`, "queue", null, "DELETE"),
   queueMove: (id: string, direction: "up" | "down") => postJson<QueueView>(`/api/queue/${encodeURIComponent(id)}/move`, "queue", { direction }),
   queuePause: () => postJson<QueueView>("/api/queue/pause", "queue", {}),

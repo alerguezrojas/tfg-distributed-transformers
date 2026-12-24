@@ -155,7 +155,7 @@ def load_predictions(path) -> Predictions:
 TS_FORMAT = "%d%m%Y_%H%M%S"
 _STAMP = re.compile(r"^\d{8}_\d{6}$")
 # Files that mark a run in its log folder: train_<ts>.log, train_deep_<ts>.log, events_<ts>.jsonl.
-_RUN_FILE = re.compile(r"^(?:train_(?:deep_)?|events_)(\d{8}_\d{6})\.(?:log|jsonl)$")
+_RUN_FILE = re.compile(r"^(?:train_(?:deep_)?|events_)(\d{8}_\d{6})\.(?:log|jsonl|jsonl\.gz)$")
 _TEST_PREDS = re.compile(r"^test_preds_(\d{8}_\d{6})\.npz$")
 
 
@@ -227,7 +227,7 @@ def find_run_dir(stamp: str, logs_root=Path("logs")) -> Path | None:
     if not root.is_dir():
         return None
     names = (f"run_{stamp}.json", f"train_{stamp}.log", f"train_deep_{stamp}.log",
-             f"events_{stamp}.jsonl")
+             f"events_{stamp}.jsonl", f"events_{stamp}.jsonl.gz")
     dirs = {f.parent for name in names for f in root.rglob(name)}
     return dirs.pop() if len(dirs) == 1 else None
 
@@ -262,12 +262,3 @@ def default_predictions_path(checkpoint, now: datetime | None = None, checkpoint
              + ("" if run_dir else " in logs/"))
     return (run_dir or Path("logs")) / (
         f"{prefix}_{stamp or (now or datetime.now()).strftime(TS_FORMAT)}{suffix}")
-
-
-def list_test_predictions(root) -> list[tuple[str, Path]]:
-    """Every ``test_preds_<ts>.npz`` under ``<root>/logs`` as ``(stamp, path)``."""
-    logs = Path(root) / "logs"
-    if not logs.is_dir():
-        return []
-    return [(m.group(1), f) for f in sorted(logs.rglob("test_preds_*.npz"))
-            if (m := _TEST_PREDS.match(f.name))]

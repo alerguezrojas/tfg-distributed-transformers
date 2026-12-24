@@ -2,7 +2,7 @@
 import pytest
 
 from src.training.events import JsonlEventSink
-from src.web.events_reader import COMPLETED, FAILED, INTERRUPTED, RUNNING, EventsFollower
+from src.runs.events_reader import COMPLETED, FAILED, INTERRUPTED, RUNNING, EventsFollower
 
 
 def _run(path, end):

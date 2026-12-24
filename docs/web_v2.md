@@ -1,8 +1,9 @@
-# Web v2: FastAPI y React en paralelo a Streamlit
+# La web: FastAPI y React
 
 > Decisión del 01/12/2026, a petición del autor ("profesionalizar la web con React o algo que haga
-> que valga la pena el salto"). Estado de cada fase en [`roadmap.md`](roadmap.md). La web actual
-> (Streamlit, [`web_producto.md`](web_producto.md)) se mantiene hasta que la nueva llegue a paridad.
+> que valga la pena el salto"). Estado de cada fase en [`roadmap.md`](roadmap.md). Convivió
+> con la anterior (Streamlit, [`web_producto.md`](web_producto.md)) hasta igualarla; esa se retiró el
+> 23/12/2026 (§6).
 
 ## 1. Por qué ahora
 
@@ -16,8 +17,7 @@ quiere una interfaz que se vea y se sienta como un producto.
 
 ## 2. Qué se reutiliza
 
-Casi nada se escribe de nuevo. Todos los módulos de `src/web/*.py` salvo `app.py` y `ui/` no
-importan Streamlit y son la lógica de la web: `run_registry` (descubrir runs), `run_summary` y
+Casi nada se escribe de nuevo. Los módulos de `src/runs/` y `src/views/` (hasta el 23/12/2026, `src/web/`) son la lógica de la web: `run_registry` (descubrir runs), `run_summary` y
 `analysis/verdict.py` (estado y veredicto), `run_meta`, `run_details`, `events_reader`,
 `inspector_data` (`layer_matrix`), `architecture_view`, `arch_figure`, `launch_form`… La API los
 llama y da forma JSON a lo que devuelven; no hay lógica duplicada. Dos retoques mínimos para poder
@@ -43,7 +43,7 @@ quejara, basta fijar TypeScript 5.9.
 ## 4. Arquitectura
 
 ```
-logs/  --lee-->  src/web/*.py (lógica pura)  -->  src/api/  (FastAPI, solo lectura)
+logs/  --lee-->  src/runs/, src/views/ (lógica pura)  -->  src/api/  (FastAPI, solo lectura)
                                                     |-- /api/*          JSON tipado (esquema OpenAPI en /openapi.json)
                                                     '-- /               frontend/dist (SPA)
 ```
@@ -54,7 +54,7 @@ logs/  --lee-->  src/web/*.py (lógica pura)  -->  src/api/  (FastAPI, solo lect
 - **Solo 127.0.0.1**, sin opción de cambiar el host, y `TrustedHostMiddleware` rechaza cualquier
   otro `Host` (también frente a DNS rebinding). Para usarla en un clúster, túnel SSH.
 - **Sin torch ni timm** (invariante de `AGENTS.md`): `tests/unit/test_api.py` lo comprueba
-  importando todo `src.api` en un proceso limpio (tampoco Streamlit).
+  importando todo `src.api` en un proceso limpio.
 - **Identificador de run**: el sello de tiempo `DDMMYYYY_HHMMSS`, que ya es la clave con la que
   `discover_runs` indexa los runs. Es seguro en una URL y estable. El id nunca construye una ruta:
   se valida con una expresión regular y se busca en el registro ya descubierto; si no está, 404
@@ -63,7 +63,7 @@ logs/  --lee-->  src/web/*.py (lógica pura)  -->  src/api/  (FastAPI, solo lect
   (`DDMMYYYY_HHMMSS-a1b2`, regex `\d{8}_\d{6}(?:-[0-9a-f]{4})?`), estable mientras la carpeta no
   se mueva; el sello suelto de un sello repetido es ambiguo y da 404. `discover_runs` empareja los
   artefactos (CSV, eventos, tests) dentro de la carpeta de su `train_*.log`, y la tabla de runs
-  avisa del duplicado (columna de nota en la web v2, *Summary* en Streamlit).
+  avisa del duplicado (columna de nota).
 - **Caché**: el registro de runs se refresca cada 5 s; el estado plegado de los eventos y el
   resumen se guardan por versión del fichero (mtime **y tamaño**: dos escrituras dentro del mismo
   tic del reloj siguen cambiando la clave), con la misma regla de runs recientes que
@@ -71,7 +71,7 @@ logs/  --lee-->  src/web/*.py (lógica pura)  -->  src/api/  (FastAPI, solo lect
   el navegador ni un proxy congelen un run en curso. Un test (`test_a_growing_run_is_never_served_frozen`)
   hace crecer los eventos y el log entre dos llamadas, con el mismo mtime, y comprueba que cada
   endpoint ve lo nuevo.
-- **Tipos**: `src/api/schemas.py` define las respuestas; `frontend/src/api/openapi.json` y
+- **Tipos**: `src/api/*_schemas.py` definen las respuestas; `frontend/src/api/openapi.json` y
   `schema.d.ts` se generan y se commitean (el CI del frontend no necesita Python) y un test falla si
   el OpenAPI del backend se desincroniza.
 
@@ -85,7 +85,7 @@ encontró bloqueantes; estos son los refuerzos aplicados:
   `X-Frame-Options: DENY`. La CSP es la red de seguridad del único `dangerouslySetInnerHTML` (la
   figura de arquitectura):
   `default-src 'self'; script-src 'self' 'sha256-<script de tema>'; style-src 'self'
-  'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none';
+  'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none';
   frame-ancestors 'none'; connect-src 'self'`. El hash del script inline de tema se calcula al
   arrancar a partir de `frontend/dist/index.html`, así que no se rompe si el script cambia.
   `style-src 'unsafe-inline'` hace falta por los estilos que escriben React y ECharts. Se comprobó
@@ -95,8 +95,8 @@ encontró bloqueantes; estos son los refuerzos aplicados:
   `/openapi.json` se mantiene (`pnpm gen:api` lo lee).
 - **Un spec de arquitectura mal formado no da 500**: `architecture_view` degrada a `svg=null` con
   una nota y la tabla genérica de módulos.
-- **Tope de tamaño** (`src/web/size_limit.py`, compartido con Streamlit): un `events_*.jsonl` o un
-  `train_*.log` por encima de 1 GB (`PARAVIT_WEB_MAX_BYTES` lo cambia, en bytes) no se lee entero:
+- **Tope de tamaño** (`src/runs/size_limit.py`): un `events_*.jsonl` (sin
+  comprimir) o un `train_*.log` por encima de 1 GB (`PARAVIT_WEB_MAX_BYTES` lo cambia, en bytes) no se lee entero:
   el run se muestra como *Too large for the web*, con el motivo.
 
 ### Rutas que escriben (Launch)
@@ -117,6 +117,10 @@ comando que la CLI, como proceso aparte que sobrevive a la web). Todo el código
 | `POST /api/queue` | Mismo cuerpo que `/launch` (clave de idempotencia y `confirm_warnings`); revalida y añade al final; arranca el trabajador si no hay uno vivo |
 | `DELETE /api/queue/{id}`, `POST /api/queue/{id}/move` | Quitar un pendiente (404 si ya salió); subir o bajar un puesto (`{"direction": "up" \| "down"}`; 409 si ya está en el extremo) |
 | `POST /api/queue/pause`, `POST /api/queue/resume` | Pausar o reanudar (reanudar arranca el trabajador si hay pendientes) |
+| `GET /api/sweeps` | Los 10 últimos barridos: el estado de cada valor, su run y su mejor valor de validación |
+| `POST /api/sweeps/check` | Sin efectos: un formulario, el ajuste que varía y sus valores; problemas y estimación de cada uno y tiempo total |
+| `POST /api/sweeps` | Encola el barrido entero o nada (idempotente por clave, `confirm_warnings`) |
+| `DELETE /api/sweeps/{id}` | Quita de la cola los valores que no han empezado |
 
 **Cola de trabajos (`src/jobs/job_queue.py`, `queue_worker.py`).** Una entrada de la cola no es un
 job: son ficheros `jobs/queue/<seq>_<id>.json` con el `JobSpec` validado, quién y cuándo, y su
@@ -170,6 +174,24 @@ biblioteca estándar.
   `can_launch`. Las claves de idempotencia de la cola llevan el prefijo `queue:`, así que no chocan
   con las de `/launch`.
 
+**Barridos (`src/jobs/sweeps.py`, `src/api/sweep_routes.py`).** El mismo entrenamiento de 2 a 12 veces
+cambiando un solo ajuste (12 es lo que admite *Comparar*). En *Lanzar*, el paso "Varios a la vez" elige el
+ajuste y sus valores, y la columna derecha pasa a decir qué tarda y qué memoria pide cada uno; en *En curso*
+se ve el resultado de cada valor y se abren todos en *Comparar*. En la terminal,
+`paravit train --queue --sweep training.lr=0.0001,0.0003` y `paravit jobs sweeps`.
+
+- *Son entradas normales de la cola*, juntas y en orden; si un valor no es válido no se encola ninguno.
+  `jobs/sweeps/<id>.json` guarda además qué pasó con cada valor (job o motivo), porque el histórico de la
+  cola se recorta a 50 entradas.
+- *Qué se puede variar:* los campos del formulario y las mismas claves de config que deja cambiar *Lanzar*
+  (`OVERRIDE_KEYS`) salvo el tamaño de imagen (la imagen y la red cambian juntas), nunca una ruta. Cada valor se lee de una sola forma (`1e-4` y `0.0001` son el mismo)
+  y no puede repetirse.
+- *Ajustes que no cambian nada:* si dos valores dan el mismo comando (la precisión con la estrategia
+  heterogénea, por ejemplo) se rechaza, en vez de entrenar dos veces lo mismo.
+- *Lectura de los resultados:* se resalta el mejor valor solo si han terminado al menos dos con la misma
+  métrica y no hay empate, y se recuerda que con un entrenamiento por valor una diferencia pequeña puede ser
+  la semilla. Si lo que varía es la semilla no hay mejor: se da la media y la desviación típica muestral.
+
 **Relanzar con cambios (`src/api/prefill.py`).** `GET /api/launch/prefill` devuelve el formulario
 de un run (`?run=`) o de un job (`?job=`); nada se lanza. De un job sale su `spec` (lo que se
 lanzó); de un run, del job que lo lanzó si su `job.json` sigue ahí y, si no, de su manifiesto
@@ -211,7 +233,7 @@ Amenazas y defensas (cada una con su test en `tests/unit/test_api_launch.py`):
 
 | Amenaza | Defensa |
 |---|---|
-| CSRF desde otra web (un formulario o `fetch` a 127.0.0.1) | Solo `Content-Type: application/json`, cabecera propia obligatoria `X-Paravit-Action` (`check`, `launch`, `stop` o `queue`, según la ruta) y la API no habilita CORS: el navegador exige un preflight que nadie contesta, así que otra web no puede enviarla. Además `Origin`, si viene, debe ser exactamente `http://` + la cabecera `Host` de la petición (así valen un túnel SSH con otro puerto local o el proxy de `pnpm dev`), y `Sec-Fetch-Site`, si viene, `same-origin` |
+| CSRF desde otra web (un formulario o `fetch` a 127.0.0.1) | Solo `Content-Type: application/json`, cabecera propia obligatoria `X-Paravit-Action` (`check`, `launch`, `stop`, `queue`, `note`, `disk-delete`... según la ruta) y la API no habilita CORS: el navegador exige un preflight que nadie contesta, así que otra web no puede enviarla. Además `Origin`, si viene, debe ser exactamente `http://` + la cabecera `Host` de la petición (así valen un túnel SSH con otro puerto local o el proxy de `pnpm dev`), y `Sec-Fetch-Site`, si viene, `same-origin` |
 | DNS rebinding | `TrustedHostMiddleware` (el nombre del `Host` solo puede ser `127.0.0.1` o `localhost`) y el chequeo de `Origin`; el servidor escucha solo en 127.0.0.1 |
 | Otro usuario de la misma máquina (puede llegar a 127.0.0.1) | Token de escritura al estilo Jupyter: `paravit web` genera `secrets.token_urlsafe(32)` al arrancar, lo guarda en `~/.cache/paravit/web_token` (0600, el fichero se recrea sin seguir enlaces) e imprime `http://127.0.0.1:<puerto>/?token=...`. Pedir cualquier página con el token correcto (comparación en tiempo constante) pone la cookie `paravit_token` (`HttpOnly`, `SameSite=Strict`, `Path=/`) y redirige a la URL sin el token. `write_guard` exige la cookie en las rutas que escriben (403 con la instrucción si falta); las lecturas siguen abiertas y `check` no la exige. `paravit web --no-token` lo desactiva: entonces cualquier usuario local que alcance el puerto puede lanzar y parar jobs; úsese solo en una máquina de un solo usuario. El token llega ya generado a `create_app(token=...)`: no se lee el fichero en cada petición. Con `--read-only` no hay token (nada escribe) |
 | Doble clic o reintento | Clave de idempotencia generada por el cliente (16 a 64 caracteres), guardada con la huella del formulario: la misma clave devuelve el mismo job y no lanza otro; con otro formulario, 409. Un cerrojo cubre validar y lanzar, así que dos peticiones no pasan a la vez el preflight; el botón se desactiva y se ignora el segundo clic |
@@ -249,7 +271,7 @@ fraccionaria y se adelgaza a 300 columnas como máximo.
 | `GET /api/runs/{run_id}/cases?epoch=` | `CaseSet`: los casos del panel de Grad-CAM (`index` = posición en `panel`) con etiqueta, predicción y probabilidades de la época; en PANDA también `sample_id`, `detail` (`Gleason 4+3`) y `provider` |
 | `GET /api/runs/{run_id}/cases/{k}/image?layer=tissue\|cam&epoch=` | JPEG de 512 px como mucho. `tissue`: la imagen original si el dataset está en esta máquina (`image_source: "dataset"`), si no la miniatura de 64 px ampliada a 256 px. `cam`: el mapa de la época ampliado (bicúbico) sobre `tissue` con `alpha = 0,75·c^1,2` y color magma(0,25 + 0,75·c), con una LUT de NumPy (sin matplotlib) |
 | `GET /api/runs/{run_id}/cases/{k}/evolution?max_epochs=` | `CamEvolution`: las épocas que guardaron mapa de Grad-CAM del caso `k` del panel (como mucho `max_epochs`, 8 por omisión, repartidas por igual con `thin_epochs`, siempre la primera y la última), cada una con la clase que explica el mapa (`cam_class`, `null` si no se guardó) y la predicha, y `total` de épocas con mapa. Las imágenes son `/cases/{k}/image?layer=cam&epoch=`. Mismo alcance que `/cases` (una etiqueta); 404 si no hay panel o el caso no existe |
-| `GET /api/runs/{run_id}/embeddings?epoch=&method=pca\|umap` | `EmbeddingView`: la proyección 2D (`project_2d`, la de Streamlit) de los embeddings del monitor en la época (por omisión la mejor con embeddings, si no la última); por muestra `pos`, `x`, `y`, `true`/`pred` (texto) y `true_group`/`pred_group` (clave de color: la clase, `multiple` o `none`; la predicha es la top-1) y `correct`. `method` es el efectivo: `umap` sin `umap-learn` instalado cae a `pca` y `note` lo dice. `epochs` lista las épocas con embeddings; cada época se proyecta sobre sus propios ejes. Sin embeddings, 200 con `available: false` y `reason` (`monitor.embeddings: true` con `--monitor`); época sin ellos o `method` inválido, 400/422 |
+| `GET /api/runs/{run_id}/embeddings?epoch=&method=pca\|umap` | `EmbeddingView`: la proyección 2D (`project_2d`) de los embeddings del monitor en la época (por omisión la mejor con embeddings, si no la última); por muestra `pos`, `x`, `y`, `true`/`pred` (texto) y `true_group`/`pred_group` (clave de color: la clase, `multiple` o `none`; la predicha es la top-1) y `correct`. `method` es el efectivo: `umap` sin `umap-learn` instalado cae a `pca` y `note` lo dice. `epochs` lista las épocas con embeddings; cada época se proyecta sobre sus propios ejes. Sin embeddings, 200 con `available: false` y `reason` (`monitor.embeddings: true` con `--monitor`); época sin ellos o `method` inválido, 400/422 |
 | `GET /api/runs/{run_id}/dynamics` | `DynamicsView`: cartografía de datos (Swayamdipta et al., 2020) con `cartography()` sobre todas las épocas inspeccionadas: por muestra confianza media, variabilidad, fracción de épocas acertadas y `region` (`easy`/`ambiguous`/`hard`), `counts` por región, umbrales (`variability_cut`, `confidence_cut`) y `flips` (de acertar a fallar y al revés entre épocas inspeccionadas consecutivas, con el umbral de la última época). Con menos de dos épocas, 200 con `available: false` y la razón. Funciona con cualquier tarea; las miniaturas de la lista de muestras salen de `errors/samples/{pos}/image` (`has_thumbs`) |
 
 Solo tareas de una etiqueta (multiclase, ordinal o no); con multietiqueta o binaria, `available:
@@ -257,7 +279,7 @@ false` y una razón. Sin `epoch`, la época es la mejor del veredicto si tiene d
 una época sin `.npz` da 400 (`k` fuera de rango, 404; `layer` no válido, 400). Los `.npz` respetan el
 tope de `size_limit` y las imágenes se cachean (LRU de 64).
 
-**Imágenes originales (PANDA).** `src/web/case_images.py` (puro, sin torch) reconstruye la partición
+**Imágenes originales (PANDA).** `src/explore/case_images.py` (puro, sin torch) reconstruye la partición
 de validación como `PandaDataset`: `train.csv` unido a `splits.csv` por `image_id`, solo `split ==
 "val"`, los centros de `data.providers.val` si los hay y **ordenado por `image_id`** (no por el
 orden de `train.csv`). La posición `indices[panel[k]]` da la biopsia; el mosaico está en
@@ -267,6 +289,8 @@ datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null
 
 ### Endpoints de la página Compare
 
+Las comparaciones guardadas (`/api/comparisons`) se describen en "Comparaciones guardadas".
+
 | Ruta | Respuesta |
 |---|---|
 | `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run, F1 por clase y `diff` (qué cambió: ajustes de configuración y de entorno que difieren entre los runs, con los iguales aparte (`*_same`: al menos dos runs lo registraron y coinciden), lo que registró un solo run (`*_single`) y las rutas (`paths`, que dependen del equipo). Sin valor hay dos casos: `unset` es verdadero si la configuración del run es completa, un manifiesto `training` o `events`, y no tiene la clave, así que usó el valor por defecto del código y cuenta como diferencia (`data.name` ausente se rellena con el dataset por defecto, `src.machine.DEFAULT_DATASET`, el mismo que `dataset_name_from_config`); si no, el run no registró el dato (p. ej. un manifiesto `log`, reconstruido) y nunca es una diferencia. Lógica en `src/analysis/config_diff.py`) |
@@ -275,15 +299,15 @@ datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null
 `runs` son de 1 a 12 ids separados por comas, de un solo dataset (422 si no; 404 si un id no está
 en el registro). Cada id se valida con la expresión regular de los ids y se busca en el registro
 sin formar nunca una ruta. `aggregate` vacío promedia las semillas cuando las hay. La lógica es la
-de la página de Streamlit, sacada a módulos puros: `compare_headline` (frase y *bootstrap*
+de la comparación, en módulos puros: `compare_headline` (frase y *bootstrap*
 emparejado, con `test_preds`), `compare_summary` (tabla), `compare_speedup`, `compare_perclass`,
 `compare_tables` y `seed_agg`. La métrica es la del run más reciente del dataset, o F1 si algún run
-no registró esa (la regla de Streamlit). La selección entera (`dataset`, `runs`, `ref`, `agg`,
+no registró esa. La selección entera (`dataset`, `runs`, `ref`, `agg`,
 `base`) vive en la URL de la página.
 
 ### Endpoints de las pestañas Training y Log
 
-Módulo `src/api/training.py` (reutiliza `inspector_data` y `log_anomalies`, sin Streamlit ni torch).
+Módulo `src/api/training.py` (reutiliza `inspector_data` y `log_anomalies`, sin torch).
 
 | Ruta | Respuesta |
 |---|---|
@@ -295,6 +319,31 @@ Las series del sistema se adelgazan a 600 puntos por serie (`thinned`) y las de 
 resumen y la energía usan todas las muestras. La energía es la integral trapezoidal de la potencia
 muestreada, no una medida. `RunDetail.live` (`epoch`, `epochs`, `batch`, `n_batches`) solo existe
 mientras el run está `running`. La ruta del log sale del `RunInfo` ya descubierto, nunca de la URL.
+
+### Informe de un run
+
+La pestaña *Log* tiene un apartado *Report* que pide `paravit report` desde la web
+(`src/api/report_routes.py`). Construirlo tarda y usa mucha memoria, así que nunca se hace dentro del
+servidor: `src/jobs/reports.py` lo lanza como proceso aparte con la maquinaria de `runner`, en
+`jobs/reports/<id>/`, de uno en uno (pedir otro mientras tanto da 409) y sin contar como trabajo que
+ocupa la GPU. La salida es `jobs/reports/<id>/report.html`, nunca `logs/`; de cada run se conserva el
+último. Sin datos de `--monitor` el informe sale sin las secciones de evaluación y de dinámica, y la
+página lo dice; un run sin fichero de eventos no admite informe. Mientras se genera otro, y si falla, el
+último que salió bien se puede seguir abriendo. Si el run ha avanzado desde entonces, la página avisa
+(`outdated`: el tamaño de los eventos ya no es el mismo).
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/runs/{run_id}/report` | `RunReport`: `state` (`none`, `running`, `ready`, `failed`), `reason` (por qué no se puede), `inspected` (`yes`, `pending`, `no`), `file` (el que se puede abrir: fecha, tamaño y `outdated`) y motivo del fallo |
+| `POST /api/runs/{run_id}/report` | Lo genera. Misma guardia que Launch (`X-Paravit-Action: report`, solo lectura, token) y cuerpo `{}`: ninguna ruta llega del cliente |
+| `GET /api/runs/{run_id}/report/html` | El fichero, para abrirlo o, con `?download=1`, descargarlo |
+
+El informe lleva plotly en línea, que la CSP de la web prohíbe. En vez de relajarla, esa respuesta lleva
+la suya: `sandbox allow-scripts allow-downloads` sin `allow-same-origin`, `default-src 'none'` y `connect-src 'none'`.
+La pestaña que lo abre tiene un origen opaco y no puede pedir nada: sus scripts dibujan las figuras pero
+no alcanzan la API. Se prefirió a ofrecer solo la descarga porque mirar un informe no exige guardar un
+fichero de varios MB, y la descarga (`Content-Disposition: attachment`) sigue ahí. Comprobado en Chrome:
+las figuras se dibujan sin violaciones y un `fetch` a `/api/runs` desde el informe queda bloqueado.
 
 ### Flujo en directo (consola)
 
@@ -398,7 +447,8 @@ paravit sync --machine verode --host usuario@host-verode \
 Alternativa: un alias en `~/.ssh/config` (`Host verode` con `ControlPath`, y `ControlMaster auto` si
 quieren que la primera sesión la abra) y `paravit sync --machine verode --host verode`.
 
-**Qué copia.** En remoto, `find <dir> -type f -mmin -N` de `train_*.log`, `events_*.jsonl`,
+**Qué copia.** En remoto, `find <dir> -type f -mmin -N` de `train_*.log`, `events_*.jsonl`
+(o su `.gz`; no se vuelve a traer el que ya está comprimido aquí),
 `run_*.json` y `*.csv` (N = `--since-hours`, 24 por defecto; sin checkpoints), y `rsync -a --no-links
 --update --files-from=- --protect-args`: conserva la fecha, copia solo lo que cambió, no pisa un
 fichero local más nuevo, no sigue enlaces simbólicos y no usa nunca `--delete` (lo que se borre en el
@@ -438,8 +488,9 @@ locales no cambian.
 
 ### Endpoints de la pestaña Errors
 
-Módulos `src/api/errors.py` y `src/api/error_schemas.py` (router propio; reutilizan `src/analysis/`
-e `inspector_*`, sin Streamlit ni torch). Todas las rutas cuelgan de `/api/runs/{run_id}/errors` y
+Módulos `src/api/error_*.py` y `errors.py`: rutas (`error_routes`), carga (`error_data`), vistas (`errors`,
+`error_scores`, `error_samples`, `error_csv`) y respuestas (`error_schemas`). Sin cuentas propias (reutilizan `src/analysis/`
+e `inspector_*`, sin torch). Todas las rutas cuelgan de `/api/runs/{run_id}/errors` y
 aceptan `source=val|test` y `epoch` (solo para `val`; el id nunca construye rutas: la época se busca
 entre los ficheros existentes y el fichero de test sale del registro, dentro de `logs/`). Una vista sin
 datos responde 200 con `available: false` y la frase en `reason`; un parámetro inválido, 400.
@@ -460,6 +511,43 @@ El umbral es común a las vistas (`?thr=`), por omisión el grabado redondeado a
 acotado a 0,05-0,95; multiclase no tiene umbral (argmax). Cada respuesta dice la época, la fuente y
 los datos (`data`) con que se calculó. Ojo: *Per class* de Streamlit lee el CSV `perclass_metrics`,
 escrito con umbral 0,5; aquí se usa el grabado, y con `thr=0.50` coincide con el CSV.
+
+### Probar una imagen
+
+La página *Errors* del run acaba en el apartado *Try an image*: se sube una imagen y el checkpoint del run
+la clasifica. Va en *Errors* y no en *Inside the model* porque mira la respuesta del modelo sobre una
+imagen concreta, como la vista de muestras, mientras que *Inside* enseña lo que la red hace por dentro
+con lo grabado durante el entrenamiento. No depende de los datos de validación: basta el checkpoint.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/runs/{run_id}/classify` | `ClassifyInfo`: `reason` (vacío si se puede), `weights` (`best.pt`, `last.pt` o, con `checkpoint.keep: all`, el `checkpoint_epoch_NNN.pt` más reciente), `expects` (qué imagen espera el modelo), `medical` y `max_bytes` |
+| `POST /api/runs/{run_id}/classify` | El cuerpo es la imagen (`Content-Type: image/png`, `image/jpeg`, `image/tiff` o `image/bmp`). Devuelve `Classification`: clase o clases predichas, probabilidad de cada una, grado esperado y umbral si proceden |
+
+- Junto al selector se dice qué imagen espera el modelo, sacada de la ficha del dataset y de `data.*` del
+  run (número y tamaño de las teselas del mosaico en PANDA, lado de la imagen en MedMNIST): con otra entrada
+  la respuesta cambia sin ningún aviso. También se dice que el modelo responde siempre con sus clases, aunque
+  la imagen no sea de su dominio. En las tareas binarias el negativo es una respuesta más («no <clase>»).
+- `paravit predict` aplica la orientación EXIF de la foto, como el navegador en la vista previa; los
+  lectores de los datasets no cambian. El proceso se lanza con prioridad baja (`nice`).
+- La web no importa torch: `src/api/classify.py` lanza `scripts/predict.py` como proceso aparte (argv, sin
+  shell), siempre con `--device cpu` y sin GPU visible, de uno en uno (409) y con un máximo de 180 s (504).
+- La config es la que guardó el manifiesto del run y el checkpoint, el de su carpeta
+  (`<checkpoint.dir>/<dataset>/<modo>/<modelo>/<sello>/`), siempre dentro de `checkpoints/` (se comprueba la
+  ruta sin resolver enlaces, así que una carpeta de `checkpoints/` puede estar en otro disco). Ninguna ruta
+  llega del cliente. El apartado sale desactivado, con el motivo, si no hay manifiesto, si el dataset no
+  admite imágenes sueltas (BigEarthNet), si no hay checkpoint bajo `checkpoints/` o en solo lectura. Los
+  `checkpoint_epoch_*.pt` sueltos de los runs antiguos, sin carpeta propia, no se usan: no se sabe de qué
+  run son.
+- La subida pasa por la misma guardia que el resto de rutas que escriben (cabecera
+  `X-Paravit-Action: classify`, origen, token y solo lectura), cambiando solo el tipo de contenido. El tope de
+  20 MB es de esta ruta; las demás siguen en 64 KB. Se comprueba con PIL que es un formato admitido y que no
+  pasa de 50 millones de píxeles; después se decodifica entera, y una imagen cortada da 422. Los JPEG
+  con varias imágenes de los móviles (MPO) valen como JPEG. La imagen y la config van a una carpeta temporal
+  0700 que se borra siempre.
+- La vista previa es una URL de objeto local (`img-src` admite `blob:` por ello). Con muchas clases se ven
+  las 10 más probables. La página dice que es una predicción sobre una imagen suelta, no una evaluación, y
+  en los datasets médicos, que no sirve para diagnosticar.
 
 ### Endpoints de la fase 2 (*Inside the model*)
 
@@ -484,6 +572,7 @@ La pestaña activa viaja en la URL (`?tab=architecture`) y `?theme=dark|light` f
 | `GET /api/predictor/options` | `PredictorOptions`: modelos de la tabla y los ya perfilados, GPU de `GPU_TABLE` (con su ajuste de throughput), estrategias, precisiones, discos, resoluciones, presets de dataset, valores por omisión y límites |
 | `GET /api/predictor/estimate?model=&gpu=&strategy=&n_gpus=&precision=&batch=&img_size=&train=&val=&epochs=...` | `PredictionView`: frase, tiempo por época (entrenamiento + validación) y total, memoria por GPU y si cabe, energía, cuello de botella, tablas de fórmulas (tiempo, memoria, energía), supuestos y el error del predictor en esa GPU (`trust`) |
 | `GET /api/predictor/quality?...` | `QualityView`: F1 esperado (prior empírico), curva y error del predictor por GPU separando calibración (*in-sample*) y validación (*out-of-sample*) |
+| `GET /api/predictor/recommend?model=&gpu=&n_gpus=&train=...&hours=` | `RecommendView`: batch, estrategia y precisión para una red, unas GPU y un tiempo, con las épocas que caben (y las que cabrían si cada época tardase más, según el error mediano en esa GPU) y los batches comparados. La regla está en `src/recommend.py` |
 | `GET /api/predictor/scaling?...` | `PredictorScalingView`: 1, 2, 4 y 8 GPUs (aceleración, eficiencia, cuello de botella, memoria y energía) y coste en la nube |
 | `GET /api/predictor/benchmarks` y `/benchmarks/{id}?epochs=` | Informes de `paravit benchmark` de `logs/` y su lectura (rendimiento por lote, memoria, precisión, DDP, coste) |
 | `GET /api/predictor/runs` | `RunPredictions`: cada run de `logs/` predicho con la configuración que registró (manifiesto primero, luego el log), con su error |
@@ -497,7 +586,7 @@ proceso hijo (`python -m src.api.profile_worker`, uno a la vez, con tiempo lími
 guarda en memoria y en `~/.cache/paravit/web_profiles.json`. Los errores de los 186 runs se calculan
 en un hilo de fondo (`RunEngine`, unos 2 min en frío) y las respuestas llevan `done`/`total`/`running`
 para que la página los muestre mientras avanzan. Las tablas de fórmulas salen de
-`src/web/predictor_tables.py`, las mismas que usa Streamlit.
+`src/views/predictor_tables.py`.
 
 ## 5. Desarrollar y construir
 
@@ -511,13 +600,16 @@ cd frontend
 pnpm install --frozen-lockfile
 pnpm dev                                     # Vite en 127.0.0.1:5173, proxy de /api al 8600
 pnpm test                                    # Vitest
+pnpm build && pnpm test:e2e                  # en Chrome, sobre una copia temporal de logs/
 pnpm typecheck && pnpm lint
 pnpm build                                   # frontend/dist, lo que sirve `paravit web`
-pnpm gen:api                                 # tras tocar schemas.py o las rutas
+pnpm gen:api                                 # tras tocar los esquemas o las rutas
 ```
 
 El CI (`.github/workflows/ci.yml`, job `frontend`) ejecuta instalación congelada, typecheck, lint,
-tests y build.
+tests y build. El job `browser` abre la web construida en Chrome (`frontend/e2e/`): todas las páginas en
+escritorio y móvil, sin errores de consola ni desplazamiento lateral, y los recorridos que escriben.
+`e2e/server.py` la sirve sobre una copia temporal de los `logs/` que están en git, nunca sobre los reales.
 
 ## 5b. Sistema visual
 
@@ -718,7 +810,7 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
 - **Compare** (`pages/Compare.tsx`, `components/compare/`, `lib/compare*.ts`): cabecera con el
   veredicto, los datasets en tarjetas (`DatasetStrip`), los runs elegidos en tarjetas y su lista
   buscable (`RunPicker`), semillas promediadas o no y referencia, una sección "What changed" (`DiffSection`, `lib/compareDiff.ts`) con solo la configuración y el entorno que difieren y un contador de los iguales (los registrados por un solo run y las rutas van en bloques plegados; "default" frente a "not recorded"), y secciones como las del Overview. Los runs se nombran con
-  `lib/names.ts`; la frase usa los nombres sin las partes comunes (como Streamlit). Doce colores de
+  `lib/names.ts`; la frase usa los nombres sin las partes comunes. Doce colores de
   serie (`COMPARE_LIGHT`/`COMPARE_DARK`, 3:1 comprobado en `compareCharts.test.ts`) y la leyenda va
   como texto fuera del gráfico. Cada gráfica lleva su tabla y un botón de CSV que se genera en el
   cliente (`ChartPanel`). En Runs, casillas para elegir (un dataset, hasta 12) y botón "Compare".
@@ -758,7 +850,7 @@ entra directamente con ese enlace y desde el menú. La marca del menú vuelve a 
   buscador. `GET /api/explore/models`, `/explore/models/search` y `/explore/datasets`.
 - **Descargar** (`src/jobs/downloads.py`): `POST /api/downloads` y `/downloads/{id}/stop`, como proceso
   aparte y con la misma protección que Lanzar. En la terminal, `paravit download`.
-- **Comprobar un run** (`src/web/run_check.py`, `GET /api/runs/{id}/check`): lo medido en el
+- **Comprobar un run** (`src/runs/run_check.py`, `GET /api/runs/{id}/check`): lo medido en el
   entrenamiento frente a su predicción y a un benchmark de la misma configuración.
 
 **Lanzar un benchmark** (`src/jobs/benchmarks.py`, `POST /api/benchmarks`) está en *Lanzar*, pestaña *Benchmark* (`/launch?view=benchmark`; con
@@ -769,9 +861,10 @@ informes y enlaza a ella; al terminar, el informe nuevo se abre ahí.
 
 > Petición del autor (05/12/2026): mantener la estética H pero con **todo** lo que hacía la web de
 > la entrega (y la de Streamlit de después), más lo nuevo que tenga sentido; "una herramienta
-> potente pero intuitiva". Paridad significa que cada pregunta que responde hoy una página de
-> Streamlit se contesta igual de bien en la nueva; no se borra `src/web/app.py` antes de que el
-> autor lo apruebe.
+> potente pero intuitiva". Paridad significa que cada pregunta que respondía una página de
+> Streamlit se contesta igual de bien en la nueva. **Alcanzada el 23/12/2026:** con el visto bueno del
+> autor se borraron el panel (`src/web/app.py`, `tabs/`, `ui/`), sus pruebas y su dependencia. Su código
+> está en la etiqueta `v1.16.1`; `paravit dashboard` abre ahora la web.
 
 ### Navegación
 
@@ -838,7 +931,7 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Runs: mejor resultado por dataset | Mejor test de cada dataset | Runs, bloque superior | hecho, con la mejor validación (`GET /api/runs/best`); Streamlit usa el test |
 | Runs: tabla y filtros | Todos los runs con veredicto | Runs | hecho |
 | Run: selector buscable | Saltar a cualquier run | Paleta de órdenes (Ctrl+K) | hecho (nuevo) |
-| Run: resumen y veredicto | Estado, veredicto, cuatro cifras, comparación con el resto | Overview | hecho (falta la línea de comparación) |
+| Run: resumen y veredicto | Estado, veredicto, cuatro cifras, comparación con el resto | Overview | hecho (la comparación, como puesto entre los runs del dataset) |
 | Run: refresco en directo | Recarga cada 5 s mientras entrena | Todas las pestañas del run | hecho (fase 3a) |
 | Selector de idioma | Español o inglés en toda la interfaz ([`docs/web_idiomas.md`](web_idiomas.md)) | Barra lateral, junto al tema | hecho, también en las frases del servidor (nuevo) |
 | Progress: Curves | Todas las métricas por época, LR, línea de test | Training | hecho (fase 3a) |
@@ -871,10 +964,11 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Predictor: Quality | Error del predictor frente a medidas | Predictor | hecho (fase 6a) |
 | Predictor: Scaling and cost | Escalado con GPUs y coste | Predictor | hecho (fase 6a) |
 | Predictor: Benchmark | Informes de `paravit benchmark` | Predictor | hecho (fase 6a) |
+| Predictor: estudio de convergencia | Barrido de *learning rate* y entrenamiento corto de `--convergence-study` | Predictor, *Benchmark* | hecho: las dos curvas medidas. No se enseña el F1 final (extrapolado de unas decenas de pasos). El batch sugerido, solo en los informes con la columna `n_images`: en los anteriores al 24/12/2026 sale 8 por un fallo de cálculo |
 | Predictor: Against real runs | Predicción frente a runs reales | Predictor | hecho (fase 6a) |
 | Dataset | Historia del dataset, distribución de clases, ejemplos | Dataset | hecho (fase 6b) |
 | Modelos | No existe en Streamlit: catálogo de redes y ficha de cada una | Modelos | hecho (15/12/2026) |
-| Dataset: importar runs | Traer artefactos de Kaggle u otra máquina | Dataset | pendiente |
+| Dataset: importar runs | Traer artefactos de Kaggle u otra máquina | Runs | hecho (*Importar runs*) |
 | — | Seleccionar runs en la tabla y abrirlos en Compare | Runs | nuevo; hecho (fase 4) |
 | — | Descargar los datos de cada gráfica (CSV) | Todas | nuevo; hecho en Training |
 | — | Enlace "Predict this configuration" desde un run y enlaces a los runs reales de una configuración | Run y Predictor | nuevo; hecho (fase 6a) |
@@ -892,7 +986,7 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
    propia contra CSRF; los procesos los lanza `src/jobs/`, igual que la CLI).
 6. **Predictor** (hecho en la fase 6a) y **Dataset** (hecho en la fase 6b, solo lectura).
 7. **Paleta de órdenes** y bloque superior de Runs: hechos (ver más abajo).
-8. **Retirar Streamlit** cuando el autor dé el visto bueno.
+8. **Retirar Streamlit**: hecho (23/12/2026).
 
 ### Bloque superior de Runs y paleta de órdenes
 
@@ -907,9 +1001,76 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
   validación por época (`RunRow.curve`, en su propia escala; un punto si solo hubo una época). Un run
   largo se reduce a unas 40 épocas, siempre con la primera, la última y la mejor.
 - **Un estado por run:** `RunStore` guarda los eventos leídos de cada run en su última versión, no una
-  copia por cada escritura.
-- **Primera carga:** al arrancar, `RunStore.warm()` lee todos los runs en segundo plano en los dos
-  idiomas (unos segundos con 277 runs), para que la lista salga al momento.
+  copia por cada escritura, y solo de los 16 últimos que se han abierto. *En curso*, que consulta cada
+  pocos segundos todos los recientes, usa `RunStore.latest`: el final de cada run (última época, lote y
+  muestra, y las alertas), que ocupa poco y se guarda para todos.
+- **Notas** (`src/run_notes.py`, `src/api/note_routes.py`): `POST /api/runs/{id}/note` guarda el texto y las
+  etiquetas de un run, con la misma guardia que el resto de rutas que escriben, y `RunRow` los lleva en
+  `user_note` y `tags` (`note` es el aviso de la propia web).
+  - **Dónde:** un solo fichero, `logs/run_notes.json`, con la ruta del log como clave. Es el único dato de la
+    web que no se puede recalcular: escritura atómica, versión anterior en `run_notes.json.bak`, y un
+    fichero dañado o de otro formato no se pisa (409). Tampoco si falta y queda la copia. Mientras no se puede
+    leer, la lista y el run lo dicen (`GET /api/notes`) en vez de parecer que no hay notas. Un candado sobre
+    la carpeta evita que dos procesos se pisen. No está en `.gitignore`: subirlo es decisión del autor.
+  - **Dos pestañas:** cada cambio lleva la nota sobre la que se hizo (`seen`); si ya no es esa, 412 y se
+    enseña la que hay antes de sustituirla. Si el log se mueve de carpeta, la nota lo sigue por su nombre.
+  - **Filtros:** los de la lista son los de la dirección (`?q=&dataset=&state=&tag=`), sin copia aparte.
+  - **Qué cambió:** `GET /api/runs/{id}/changes` compara la configuración con el último run anterior del
+    mismo dataset y modelo (si no hay, del mismo dataset), con el mismo cálculo que *Comparar*. Deja fuera
+    las rutas y el commit. Incluye lo elegido en la línea de comandos que no está en la configuración:
+    traza, `micro_batches` y `split_block`. Si un run no registró su modelo o sus ajustes, lo dice en
+    lugar de darlos por iguales.
+- **Comparaciones guardadas** (`src/saved_comparisons.py`, `src/api/comparison_routes.py`): en *Comparar* se
+  guarda con un nombre la selección que se está viendo y después se abre, se renombra o se borra (con
+  confirmación). Lo que se guarda es la cadena de consulta de la página, nunca una dirección: solo
+  `dataset`, `runs`, `ref`, `agg` y `base`, con los runs obligatorios y como mucho 2000 caracteres.
+  - **Rutas:** `GET /api/comparisons` (la más nueva primero, y por qué no se pueden leer si es el caso),
+    `POST /api/comparisons` (crear), `POST /api/comparisons/{id}` (renombrar, con el nombre que se había
+    leído en `seen`) y `DELETE /api/comparisons/{id}?seen=`: renombrar y
+    borrar responden 412 si el nombre ya no es el que se veía. Las que escriben llevan la guardia común
+    (`X-Paravit-Action: comparison`) y los mismos códigos de error que las notas; en solo lectura se ven,
+    y los botones salen desactivados con el motivo.
+  - **Fichero:** `logs/comparisons.json`, hasta 200, tratado como las notas (`src/user_file.py`, común a los
+    dos): escritura atómica, candado sobre la carpeta, copia en `comparisons.json.bak` y un fichero dañado,
+    o ausente con copia, no se pisa.
+  - **Runs que no se encuentran:** el enlace se abre igual sin ellos y *Comparar* dice sus identificadores.
+    Antes busca el run por su sello de fecha, por si su identificador ganó o perdió el sufijo de una copia, y
+    lo usa si solo hay uno. Vale para cualquier enlace, no solo para las guardadas.
+- **Importar runs** (`src/run_import.py`, `src/api/import_routes.py`): `POST /api/runs/import` recibe un zip
+  como cuerpo (hasta 2 GB, con su propio límite y la guardia de las demás rutas que escriben) y copia a
+  `logs/` los ficheros que escribe un run; el resto del zip se ignora. `paravit import <zip o carpeta>`
+  hace lo mismo desde el terminal.
+  - **Dónde va cada run:** a la ruta que tenía bajo `logs/`; si el zip no la trae, a
+    `logs/imported/` según el dataset, el modo y el modelo de su manifiesto. Si no se puede saber, se dice y no se copia.
+  - **Nada se sobrescribe:** lo que ya está se cuenta como repetido si es igual y se nombra si es distinto.
+    El log se copia el último, así un run a medio copiar no sale en la lista. Si el log difiere del que hay, no
+    se copia nada de ese run; si el run ya está en otra carpeta, no entra dos veces.
+- **Puesto del run** (`GET /api/runs/{id}/standing`): el resumen dice en qué puesto queda entre los runs de su
+  dataset, con la misma regla que *Mejor resultado*. Los que no compiten no lo enseñan.
+- **Espacio en disco** (`src/log_storage.py`, `paravit compact`): lo que ocupa `logs/` son los datos de
+  inspección, no los resultados. Al terminar cada entrenamiento se compactan los runs que llevan un día
+  quietos, sin perder un byte. En el PC del autor, con 277 runs, de 1,76 a 1,07 GB.
+  - **Eventos** a `events_*.jsonl.gz`: solo de runs con `run_end` (sin él puede ser la copia a medias de un
+    run remoto), y el original se quita después de releer el comprimido y comprobar que da lo mismo.
+  - **Ficheros idénticos** de `inspect_*/` (las miniaturas del monitor se repiten en cada run del mismo
+    dataset): una sola copia en disco con enlaces duros. Borrar un run no afecta a los demás. Al copiar
+    `logs/` a otro disco se separan (`rsync -H` los conserva) y la siguiente pasada los vuelve a juntar.
+  - **Lo que queda** son sobre todo los *embeddings* por época (unos 600 MB): son casi incompresibles (un
+    5 %). Los entrenamientos nuevos los conservan solo en algunas épocas (`monitor.embeddings_every`,
+    [`inspeccion.md`](inspeccion.md)); con esa regla, los de esos mismos runs habrían ocupado unos 220 MB.
+    Los que ya están guardados no se tocan.
+- **Índice de runs** (`src/api/index_store.py`): lo calculado de cada run terminado (su resumen en los dos
+  idiomas y lo que mide del coste de inspeccionar) se guarda en `~/.cache/paravit/runs_index.sqlite3`. Al
+  arrancar, `RunStore.warm()` recorre los runs en segundo plano y solo lee los que el índice no tiene: con
+  277 runs, de 12 a 1,3 s hasta tener la lista.
+  - **Es una copia, no un almacén:** la fuente es `logs/`. Se puede borrar en cualquier momento.
+  - **Cuándo se rehace:** cada entrada lleva el nombre, la fecha y el tamaño de los ficheros del run, el
+    límite de lectura (`PARAVIT_WEB_MAX_BYTES`) y una huella del código que la calculó (`CODE`). Si algo
+    cambia, se vuelve a leer; no hay número de versión que subir a mano. Un módulo nuevo que intervenga en el cálculo debe entrar en `CODE`; lo vigila un test.
+  - **Qué no se guarda:** los runs sin terminar, porque su estado depende de la hora.
+  - **Si falla:** un fichero dañado se borra y se rehace; uno bloqueado o sin permiso se ignora. La web
+    funciona igual, solo que más despacio.
+  - Solo lo usa `paravit web`: los tests y `create_app` sin `index` trabajan en memoria.
 - **Mejor por dataset:** `GET /api/runs/best` (`src/api/best.py`) toma las filas de la tabla, así que la
   cifra es la de la columna "Best val" cuando el run eligió su mejor época con la métrica principal.
   Cada dataset tiene una **métrica principal fija** en su ficha (`DatasetCard.primary_metric`, sin
@@ -948,6 +1109,9 @@ Rutas `/datasets` (índice) y `/datasets/:name`; API en `src/api/datasets.py` (l
   runs (los 8 primeros por la métrica principal del dataset; mismas cifras que `/api/runs/best`, con
   enlaces a Compare y a `/runs?dataset=`) y ficha (tarea, métrica, pérdida, hospitales, entrada,
   licencia, fuente, perfil de máquina y carpeta).
+- **Copias entre particiones:** cuántas muestras de cada partición están repetidas y cuántas tienen una copia en
+  train, leído de `src/explore/copies.json` ([cómo se buscan](datasets/copias.md)). Sin búsqueda hecha, la
+  sección no sale.
 - **De dónde sale cada cifra:** las clases, la tarea y los canales, del registro (un proceso hijo,
   `profile_worker catalog`, con caché en disco ligada a la fecha de `src/data/*.py`: la API sigue sin
   torch); licencia, fuente y tamaños de referencia, de `src/data/cards.py`; los tamaños y las cuentas
@@ -1001,6 +1165,32 @@ MFU = 0,17). Solo esos runs se marcan "calibration (in-sample)"; todos los demá
 (out-of-sample)" y los errores de ambos grupos no se mezclan. El tiempo de época que se predice y se
 compara incluye la validación; el medido es la mediana de las épocas sin la primera. Los runs de
 máquinas distintas no se promedian: el error se lee por GPU, y "All GPUs, mixed" lo dice.
+
+### Página Espacio
+
+`/disk` responde a qué ocupa cada run y qué se puede liberar (`src/disk_usage.py`, sin torch ni web;
+`src/api/disk.py`).
+
+- **Qué cuenta:** los bloques reales (`st_blocks * 512`) de los ficheros de `logs/` y `checkpoints/`, sin las
+  carpetas. Cada inodo cuenta una vez en los totales; en un run, lo que otro también tiene (enlaces duros de
+  `paravit compact`) se dice aparte. De `checkpoints/` solo se siguen los enlaces simbólicos del primer nivel
+  (`local` y `runs` apuntan a otro disco) y se da el espacio libre de cada sistema de ficheros.
+- **Carpeta de checkpoints de un run:** `<checkpoint.dir>/[<dataset>/]<modo>/<modelo>/<sello>/`, con el
+  `checkpoint.dir` del manifiesto solo si, relativo o absoluto, queda dentro de `checkpoints/`, y si no
+  `checkpoints/<env>`. Lo que no se puede atribuir sale aparte como «Sin run identificado» (pueden ser runs
+  antiguos sin carpeta por sello o carpetas renombradas) y no se borra desde aquí.
+- **Run a medias:** la fila dice el estado y el diálogo avisa si no llegó a las épocas previstas (también
+  un run parado por `max_hours`, que figura como terminado) o no terminó bien.
+- **API:** `GET /api/disk` (se mide en cada petición: 0.35 s con 277 runs y 72 GB) y `GET /api/disk/compact`
+  (`paravit compact` en seco, sin escribir).
+- **Borrar** (`POST /api/disk/checkpoints/delete`, guardia común con `X-Paravit-Action: disk-delete`): solo los
+  `.pt` regulares de la carpeta de un run, uno a uno, sin papelera. El cuerpo lleva el id del run y la lista de
+  ficheros y tamaños que se vio; la ruta sale del run, nunca del cliente, y si la lista ya no coincide
+  responde 409. También 409 si el run está en marcha (o su proceso sigue vivo), si él o sus checkpoints se
+  escribieron hace menos de una hora, si más de un run puede haber escrito en la carpeta (sin elegir dueño)
+  o si no se puede leer el estado de su trabajo. Si un fichero no se puede borrar, la respuesta dice cuáles
+  se borraron y cuáles quedan. Nunca se toca `logs/`, ni los enlaces, ni otros ficheros (un `.pt.tmp` de una
+  escritura cortada se enseña, pero se queda), ni se borran carpetas.
 
 ## Datos mostrados: reglas que conviene recordar
 

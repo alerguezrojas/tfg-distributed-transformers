@@ -36,6 +36,16 @@ export function pandaView(over: Partial<DatasetView> = {}): DatasetView {
         { split: "val", n: 1593, counts: [434, 400, 201, 187, 187, 184], ratio: 2.36, largest: "ISUP 0", smallest: "ISUP 5", providers: {}, reading: "The largest class, ISUP 0 (434), has 2.4 times the samples of the smallest, ISUP 5 (184)." },
       ],
     },
+    copies: {
+      reading: "At least 5.5% of test and 6.0% of validation has a copy in train: getting those right is partly memory.",
+      groups: 465,
+      different_label: 3,
+      splits: [
+        { split: "train", n: 7433, copies: 650, in_train: null },
+        { split: "val", n: 1593, copies: 130, in_train: 95 },
+        { split: "test", n: 1590, copies: 156, in_train: 87 },
+      ],
+    },
     examples: {
       available: true,
       hint: "One mosaic per grade.",
@@ -70,6 +80,7 @@ export function chestAbsent(): DatasetView {
     data: { present: false, images: false, key: "medmnist", profile: null, path: null, hint: "The data is not on this machine. Set `data_roots.medmnist` in a machine profile." },
     distribution: { source: "none", source_text: "No figures: the data is not on this machine and no run of this dataset left its class counts.", approximate: false, classes, splits: [] },
     examples: { available: false, hint: "The data is not on this machine. Set `data_roots.medmnist` in a machine profile.", items: [] },
+    copies: null,
     runs: { metric_name: null, primary: false, n_runs: 0, n_scored: 0, n_without_metric: 0, best: [] },
     facts: [{ key: "machine", label: "On this machine", value: "No" }],
     links: [],

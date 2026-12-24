@@ -4,9 +4,9 @@ Two :class:`~src.training.events.TrainingListener` observers that capture the ra
 data the web's Inspector analyses (contract: ``docs/inspeccion.md``):
 
 * :class:`PredictionMonitor` — a fixed, seeded subset of the validation split whose
-  probabilities, per-sample loss, penultimate-layer embeddings and Grad-CAM maps are
-  saved after every inspected epoch, plus the probabilities of the whole validation
-  split (for curves and calibration). Written to ``inspect_<ts>/epoch_<EEE>.npz``.
+  probabilities, per-sample loss, penultimate-layer embeddings (of some epochs, see
+  :class:`SpacedEpochs`) and Grad-CAM maps are saved after every inspected epoch, plus the
+  probabilities of the whole validation split (for curves and calibration). Written to ``inspect_<ts>/epoch_<EEE>.npz``.
 * :class:`LayerStatsMonitor` — gradient norm, weight norm and update/weight ratio per
   group of layers every ``log_every`` batches, and per epoch the histograms of the weights
   and of the gradients of the epoch's last batch.
@@ -21,9 +21,11 @@ from __future__ import annotations
 
 import contextlib
 import math
+import os
 import time
 import warnings
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -37,8 +39,8 @@ from src.training.events import TrainingListener
 #: Defaults of the ``monitor:`` config section (docs/inspeccion.md).
 MONITOR_DEFAULTS: dict = {
     "enabled": False, "samples": 512, "every": 1, "seed": 0, "thumbnail": 64,
-    "embeddings": True, "gradcam": 16, "full_val_max": 4_000_000, "layers": True,
-    "architecture": True, "attention": True, "system_interval_s": 5,
+    "embeddings": True, "embeddings_every": 5, "gradcam": 16, "full_val_max": 4_000_000,
+    "layers": True, "architecture": True, "attention": True, "system_interval_s": 5,
 }
 
 #: Defaults of ``monitor.xray`` (docs/diseno_radiografia.md §3).
@@ -56,6 +58,48 @@ def monitor_config(cfg: dict) -> dict:
     section with its own defaults)."""
     section = cfg.get("monitor") or {}
     return {**MONITOR_DEFAULTS, **section, "xray": {**XRAY_DEFAULTS, **(section.get("xray") or {})}}
+
+
+# ── Epochs that keep their embeddings ─────────────────────────────────────────
+
+class SpacedEpochs:
+    """Which inspected epochs keep their embeddings: the first one, another every ``spacing``
+    epochs, the best so far and the latest. The last two change as the training goes on, so an
+    epoch is only let go once another takes its place: a run that stops at any point (early
+    stopping, a budget, a crash) still has its best and its last epoch."""
+
+    def __init__(self, spacing: int):
+        self._spacing = max(1, spacing)
+        self._kept: list[int] = []               # epochs kept for good
+        self._best: int | None = None
+        self._latest: int | None = None
+
+    def add(self, epoch: int, is_best: bool) -> list[int]:
+        """Register an inspected epoch; the epochs that no longer need their embeddings."""
+        candidates = {self._best, self._latest}
+        if not self._kept or epoch - self._kept[-1] >= self._spacing:
+            self._kept.append(epoch)
+        self._best = epoch if is_best else self._best
+        self._latest = epoch
+        needed = {self._best, self._latest, *self._kept}
+        return sorted(e for e in candidates if e is not None and e not in needed)
+
+
+def drop_array(path: Path, key: str) -> None:
+    """Rewrite an ``.npz`` without ``key``, atomically: a reader sees the old file or the new one."""
+    with np.load(path, allow_pickle=False) as z:
+        if key not in z.files:
+            return
+        arrays = {k: z[k] for k in z.files if k != key}
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with tmp.open("wb") as f:
+            np.savez_compressed(f, **arrays)
+            f.flush()
+            os.fsync(f.fileno())        # it takes the place of a finished file: on disk first
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 # ── Model helpers ─────────────────────────────────────────────────────────────
@@ -286,7 +330,8 @@ class PredictionMonitor(TrainingListener):
     """Saves what the model predicts for a fixed validation subset, every epoch."""
 
     def __init__(self, trainer, val_dataset, task, classes, sink, log_dir: str | Path,
-                 timestamp: str, config: dict, batch_size: int = 64, num_workers: int = 0):
+                 timestamp: str, config: dict, batch_size: int = 64, num_workers: int = 0,
+                 selection: Callable[[dict], float] | None = None):
         self._trainer = trainer                  # base trainer: .model, .device
         self._task = task
         self._classes = list(classes)
@@ -304,6 +349,10 @@ class PredictionMonitor(TrainingListener):
         self._targets: torch.Tensor | None = None
         self._panel = np.zeros(0, dtype=np.int64)
         self._cam_ok = True
+        self._spaced = SpacedEpochs(int(self._cfg["embeddings_every"]))
+        self._selection = selection              # value the best epoch is chosen by
+        self._best_value = -math.inf
+        self._thin_warned = False
         self._xray_pending = None
         self._warned = False
 
@@ -377,6 +426,7 @@ class PredictionMonitor(TrainingListener):
     def on_epoch_end(self, epoch, epochs, train_m, val_m, best, is_best, epoch_time_s):
         if self._indices is None:
             return
+        is_best = self._best_of_run(val_m, is_best)
         every = max(1, int(self._cfg["every"]))
         if epoch % every and epoch != epochs:
             return
@@ -386,9 +436,36 @@ class PredictionMonitor(TrainingListener):
         except Exception as exc:  # noqa: BLE001
             self._warn(f"epoch {epoch} capture", exc)
             return
+        if self._cfg["embeddings"]:
+            self._thin_embeddings(epoch, is_best)
         self._sink.emit("inspection", epoch=epoch, file=self._rel(path),
                         seconds=round(time.time() - t0, 3))
         self._emit_xray(epoch)
+
+    def _epoch_path(self, epoch: int) -> Path:
+        return self.dir / f"epoch_{epoch:03d}.npz"
+
+    def _best_of_run(self, val_m: dict, is_best: bool) -> bool:
+        """Best epoch among those of this run, which is the one the web opens. With ``--resume``
+        the loop's ``is_best`` also competes with the run it continues."""
+        if self._selection is None:
+            return is_best
+        value = self._selection(val_m)
+        if not value > self._best_value:        # NaN never is
+            return False
+        self._best_value = value
+        return True
+
+    def _thin_embeddings(self, epoch: int, is_best: bool) -> None:
+        """Take the embeddings out of the epochs that no longer need them (``embeddings_every``)."""
+        for old in self._spaced.add(epoch, is_best):
+            try:
+                drop_array(self._epoch_path(old), "embeddings")
+            except Exception as exc:  # noqa: BLE001 — a larger file is no reason to stop
+                if not self._thin_warned:       # its own flag: a lost capture must still be said
+                    self._thin_warned = True
+                    warnings.warn(f"prediction monitor: the embeddings of epoch {old} could not be "
+                                  f"removed ({exc!r}); the file stays whole", RuntimeWarning, stacklevel=2)
 
     def _capture(self, epoch: int, val_m: dict) -> Path:
         model = forward_module(self._trainer.model)
@@ -434,7 +511,7 @@ class PredictionMonitor(TrainingListener):
                 hook.remove()
             model.train(was_training)
         arrays.update(self._full_val(val_m))
-        path = self.dir / f"epoch_{epoch:03d}.npz"
+        path = self._epoch_path(epoch)
         np.savez_compressed(path, **arrays)
         self._xray_pending = (epoch, xray, xray_s) if xray is not None else None
         return path
@@ -474,7 +551,7 @@ class PredictionMonitor(TrainingListener):
         step = self.xray_step.results.pop(epoch, None) if self.xray_step is not None else None
         if pending is None and step is None:
             return
-        files, seconds = [], 0.0
+        files, seconds, extra = [], 0.0, {}
         try:
             if pending is not None and pending[0] == epoch:
                 path = self.dir / f"xray_{epoch:03d}.npz"
@@ -488,8 +565,9 @@ class PredictionMonitor(TrainingListener):
         if step is not None:
             files.append(self._rel(step[0]))
             seconds += step[1]
+            extra = {"units": step[2]}
         if files:
-            self._sink.emit("xray", epoch=epoch, files=files, seconds=round(seconds, 3))
+            self._sink.emit("xray", epoch=epoch, files=files, seconds=round(seconds, 3), **extra)
 
     def _cams(self, model, core, device, probs: np.ndarray) -> dict:
         images = torch.stack([self._val[int(self._indices[p])][0] for p in self._panel])

@@ -6,12 +6,11 @@ import os
 
 import pandas as pd
 
-from src.web import size_limit
-from src.web.events_reader import EventsFollower
-from src.web.log_parser import load_epoch_frame, parse_log
-from src.web.run_registry import RunInfo, discover_runs
-from src.web.run_summary import fold_events, summarize
-from src.web.runs_table import table_rows
+from src.runs import size_limit
+from src.runs.events_reader import EventsFollower
+from src.runs.log_parser import load_epoch_frame, parse_log
+from src.runs.run_registry import RunInfo, discover_runs
+from src.runs.run_summary import fold_events, summarize
 
 STAMP = "01122026_100000"
 
@@ -151,15 +150,6 @@ def test_a_detached_artifact_of_an_ambiguous_stamp_is_nobodys(tmp_path):
     assert all(r.batch_csv_path is None for r in discover_runs(tmp_path))
 
 
-def test_the_runs_table_warns_about_duplicated_stamps(tmp_path):
-    _folder(tmp_path, "vit_tiny_patch16_224")
-    _folder(tmp_path, "vit_small_patch16_224")
-    runs = discover_runs(tmp_path)
-    summaries = {r.run_id: summarize(r, None, fold_events(r.events_path)) for r in runs}
-    rows = table_rows(runs, summaries)
-    assert all("same timestamp" in row["Summary"] for row in rows)
-
-
 def test_a_huge_log_does_not_hide_a_run_with_readable_events(tmp_path):
     ev = tmp_path / f"events_{STAMP}.jsonl"
     _events_file(ev)
@@ -167,15 +157,6 @@ def test_a_huge_log_does_not_hide_a_run_with_readable_events(tmp_path):
     big.attrs["too_large"] = "x.log is 2.0 GB, too large for the web."
     s = summarize(_run(tmp_path, ev), big, fold_events(ev), now=1_800_000_000.0)
     assert s.verdict.headline != "Too large for the web" and s.epochs_done == 3
-
-
-def test_log_lines_skip_a_log_over_the_limit(tmp_path, monkeypatch):
-    from src.web.ui.helpers import _read_log_tail, log_lines
-    log = tmp_path / f"train_{STAMP}.log"
-    log.write_text("a\nb\n" * 50, encoding="utf-8")
-    assert len(log_lines(log)) == 100
-    monkeypatch.setenv(size_limit.ENV_VAR, "20")
-    assert log_lines(log) == [] and _read_log_tail(log) == ""
 
 
 def _dup_in_envs(root):
@@ -194,7 +175,7 @@ def test_duplicated_runs_of_the_same_model_in_two_envs_have_distinct_labels(tmp_
 
 
 def test_a_tag_collision_lengthens_the_tag(tmp_path, monkeypatch):
-    import src.web.run_registry as reg
+    import src.runs.run_registry as reg
     monkeypatch.setattr(reg, "_ID_TAG_LEN", 0)          # every 0-digit tag collides
     _dup_in_envs(tmp_path)
     runs = reg.discover_runs(tmp_path)

@@ -15,7 +15,7 @@ from PIL import Image  # noqa: E402
 
 from src.api import cases  # noqa: E402
 from src.api.app import ROOT, create_app  # noqa: E402
-from src.web import case_images  # noqa: E402
+from src.explore import case_images# noqa: E402
 
 STAMP = "02122026_100000"
 N_CLASSES, N_VAL, M, P = 3, 40, 8, 4

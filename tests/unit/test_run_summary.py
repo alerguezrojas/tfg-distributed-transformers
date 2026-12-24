@@ -1,5 +1,4 @@
-"""Summary of a run for the Runs table and the Run page (src/web/run_summary.py) and the rows of
-the table (src/web/runs_table.py)."""
+"""Summary of a run for the Runs table and the Run page (src/runs/run_summary.py)."""
 from __future__ import annotations
 
 import json
@@ -10,12 +9,10 @@ import pandas as pd
 import pytest
 
 from src.analysis.verdict import RunSnapshot, State, verdict
-from src.web.events_reader import RunState
-from src.web.run_registry import RunInfo
-from src.web.run_summary import RunSummary, energy_kwh, fold_events, held_out_metric, summarize
-from src.web.runs_table import (
-    comparison_line, dataset_title, duration_text, run_title, summary_text, table_rows,
-)
+from src.runs.events_reader import RunState
+from src.runs.run_registry import RunInfo
+from src.runs.run_summary import RunSummary, energy_kwh, fold_events, held_out_metric, summarize
+from src.views.predictor_summary import duration_text
 
 NOW = 1_800_000_000.0
 _OLD = NOW - 7200
@@ -133,73 +130,13 @@ def test_fold_events_reads_the_whole_file(tmp_path):
     assert isinstance(state, RunState) and state.epochs_done == 3 and state.planned_epochs == 5
 
 
-# ── rows of the table ───────────────────────────────────────────────────────────
+# ── durations ────────────────────────────────────────────────────────────────────
 
 def test_duration_text():
     assert duration_text(None) == "-" and duration_text(45) == "45 s"
     assert duration_text(1920) == "32 min" and duration_text(3900) == "1 h 05 min"
 
 
-def test_dataset_title_and_run_title(tmp_path):
-    assert dataset_title("panda") == "PANDA" and dataset_title("medmnist_chest") == "medmnist_chest"
-    run = _run(tmp_path, precision="amp")
-    assert run_title(run) == "vit_tiny, AMP (17 Oct 10:00)"
-
-
 def _summary(best, test=None, name="QWK", state="completed") -> RunSummary:
     return RunSummary(state=state, verdict=verdict(RunSnapshot(), NOW), metric_name=name,
                       best=best, test=test)
-
-
-def test_table_rows_show_dashes_for_missing_values(tmp_path):
-    runs = [_run(tmp_path, "17102026_100000"), _run(tmp_path, "17102026_110000")]
-    sums = {runs[0].timestamp: _summary(0.8123, 0.79), runs[1].timestamp: _summary(None)}
-    rows = table_rows(runs, sums)
-    assert rows[0]["Best val"] == "0.812" and rows[0]["Test"] == "0.790"
-    assert rows[0]["Status"] == "● Finished" and rows[0]["Metric"] == "QWK"
-    assert rows[1]["Best val"] == "-" and rows[1]["Test"] == "-" and rows[1]["Duration"] == "-"
-
-
-def test_summary_column_only_says_what_the_other_columns_do_not(tmp_path):
-    run = _run(tmp_path)
-    df = _frame()
-    finished = summarize(run, df, None, now=NOW)
-    assert summary_text(finished) == ""
-    early = summarize(_run(tmp_path, "17102026_110000"), _frame((0.5, 0.7)), None, now=NOW)
-    early_row = RunSummary(state="early_stopped", verdict=early.verdict.__class__(
-        early.verdict.state, "ok", "Finished in 2 min (early stopped at epoch 7)."), metric_name="QWK")
-    assert summary_text(early_row) == "Early stopped at epoch 7"
-    ev = _events(tmp_path / "events_17102026_100000.jsonl", epochs_done=1,
-                 end={"status": "failed", "error": "boom"})
-    failed = summarize(_run(tmp_path, events=ev), None, fold_events(ev), now=NOW)
-    assert summary_text(failed) == failed.verdict.headline
-
-
-def test_comparison_with_the_best_run_of_the_dataset(tmp_path):
-    runs = [_run(tmp_path, f"1710202{i}_100000") for i in range(4)]
-    runs[3].dataset = "medmnist_chest"
-    sums = {runs[0].timestamp: _summary(0.80), runs[1].timestamp: _summary(0.83),
-            runs[2].timestamp: _summary(0.90, name="F1"),      # another metric: not comparable
-            runs[3].timestamp: _summary(0.99)}                 # another dataset
-    below = comparison_line(runs[0], sums[runs[0].timestamp], runs, sums)
-    assert below.startswith("0.030 below the best of the 2 PANDA runs here (vit_tiny")
-    best = comparison_line(runs[1], sums[runs[1].timestamp], runs, sums)
-    assert best == "Best validation QWK among the 2 PANDA runs here (0.030 above the next)."
-    assert comparison_line(runs[3], sums[runs[3].timestamp], runs, sums) is None   # no rival
-
-
-def test_comparison_uses_the_test_value_when_the_run_has_one(tmp_path):
-    runs = [_run(tmp_path, "17102026_100000"), _run(tmp_path, "17102026_110000")]
-    sums = {runs[0].timestamp: _summary(0.9, test=0.80), runs[1].timestamp: _summary(0.7, test=0.85)}
-    line = comparison_line(runs[0], sums[runs[0].timestamp], runs, sums)
-    assert line.startswith("0.050 below the best of the 2 PANDA runs evaluated here (")
-    assert comparison_line(runs[0], _summary(None), runs, sums) is None
-    best = comparison_line(runs[1], sums[runs[1].timestamp], runs, sums)
-    assert best == "Best test QWK among the 2 PANDA runs evaluated here (0.050 above the next)."
-
-
-def test_comparison_says_tied_when_the_gap_is_below_the_decimals_shown(tmp_path):
-    runs = [_run(tmp_path, "17102026_100000"), _run(tmp_path, "17102026_110000")]
-    sums = {runs[0].timestamp: _summary(0.8301), runs[1].timestamp: _summary(0.8302)}
-    line = comparison_line(runs[0], sums[runs[0].timestamp], runs, sums)
-    assert line == "Tied for best validation QWK among the 2 PANDA runs here."

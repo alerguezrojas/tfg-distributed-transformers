@@ -20,6 +20,14 @@ class SilentSource extends EventTarget {
 }
 globalThis.EventSource ??= SilentSource as unknown as typeof EventSource;
 
+// Nor the modal methods of <dialog>.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.open = false;
+};
+
 // The default second is short for a page that loads its chunks while the machine is also training.
 configure({ asyncUtilTimeout: 4000 });
 

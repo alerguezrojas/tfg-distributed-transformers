@@ -24,6 +24,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from src.jobs.spec import ROOT, JobSpec, gpu_env
 from src.jobs.wrap import EXIT_FILE, JOB_FILE, JOB_ID_RE, write_exit
@@ -247,14 +248,18 @@ def launch(spec: JobSpec, jobs_dir: Path | None = None) -> JobRecord:
     return start(spec.command(), spec.to_dict(), spec.gpus, jobs_dir)
 
 
-def start(argv: list[str], spec: dict, gpus=(), jobs_dir: Path | None = None) -> JobRecord:
+def start(argv: list[str] | Callable[[Path], list[str]], spec: dict, gpus=(),
+          jobs_dir: Path | None = None) -> JobRecord:
     """Run ``argv`` detached, in a job folder of its own. The caller has validated it; ``spec`` is
-    what ``job.json`` keeps of the request."""
+    what ``job.json`` keeps of the request. An ``argv`` that writes into its job folder is given as
+    a function of that folder."""
     base = Path(jobs_dir or JOBS_DIR)
     started = datetime.now()
     job_id = f"{started.strftime(_STAMP_FORMAT)}_{secrets.token_hex(2)}"
     folder = base / job_id
     folder.mkdir(parents=True, mode=0o700)
+    if callable(argv):
+        argv = argv(folder.resolve())
     record = JobRecord(id=job_id, command=_portable(argv), pid=0, pgid=0,
                        gpus=list(gpus), started=started.timestamp(),
                        user=getpass.getuser(), git=_git_version(), spec=spec,

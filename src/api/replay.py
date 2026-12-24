@@ -13,13 +13,13 @@ from pathlib import Path
 
 import numpy as np
 
-from src.api import cases, schemas
+from src.api import case_schemas, cases
 from src.api.training import _epoch_times
 from src.i18n import tr
-from src.web.dataset_view import inspect_dir_of
-from src.web.events_reader import RunState
-from src.web.run_registry import RunInfo
-from src.web.size_limit import too_large_note
+from src.explore.dataset_view import inspect_dir_of
+from src.runs.events_reader import RunState
+from src.runs.run_registry import RunInfo
+from src.runs.size_limit import too_large_note
 
 MAX_CLASSES = 12            # more classes than this do not fit as a matrix of visible samples
 
@@ -39,9 +39,9 @@ def _probs(path: Path, shape: tuple[int, int]) -> np.ndarray | None:
     return probs.astype(np.float32)
 
 
-def _samples(run: RunInfo) -> schemas.ReplaySamples:
-    def no(reason: str) -> schemas.ReplaySamples:
-        return schemas.ReplaySamples(available=False, reason=reason)
+def _samples(run: RunInfo) -> case_schemas.ReplaySamples:
+    def no(reason: str) -> case_schemas.ReplaySamples:
+        return case_schemas.ReplaySamples(available=False, reason=reason)
 
     directory = inspect_dir_of(run)
     monitor = cases._monitor(directory) if directory is not None else None
@@ -67,15 +67,15 @@ def _samples(run: RunInfo) -> schemas.ReplaySamples:
     if not epochs:
         return no(tr("No epoch has stored predictions.", "Ninguna época ha guardado predicciones."))
     panel = [] if monitor.panel is None else [int(p) for p in monitor.panel]
-    return schemas.ReplaySamples(available=True, classes=classes, ordinal=ordinal, epochs=epochs,
+    return case_schemas.ReplaySamples(available=True, classes=classes, ordinal=ordinal, epochs=epochs,
                                  labels=labels.tolist(), preds=preds, true_prob=true_prob,
                                  panel=panel)
 
 
-def replay_view(run: RunInfo, state: RunState | None, frame, epochs: list[int]) -> schemas.ReplayView:
+def replay_view(run: RunInfo, state: RunState | None, frame, epochs: list[int]) -> case_schemas.ReplayView:
     """``epochs`` are the finished ones; ``elapsed_s`` is null from the first epoch without a time."""
     times = _epoch_times(state, frame)
     elapsed = accumulate((times.get(e) for e in epochs),
                          lambda a, b: None if a is None or b is None else a + b)
-    return schemas.ReplayView(epochs=epochs, samples=_samples(run),
+    return case_schemas.ReplayView(epochs=epochs, samples=_samples(run),
                               elapsed_s=[None if v is None else round(v, 1) for v in elapsed])

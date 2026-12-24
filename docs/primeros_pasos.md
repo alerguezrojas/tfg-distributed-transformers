@@ -69,9 +69,6 @@ ya trae los logs de los runs reales, así que la web se puede explorar ya mismo:
 uv run paravit.py web                                           # http://127.0.0.1:8600
 ```
 
-Sin Node, el panel clásico hecho con Streamlit muestra los mismos runs:
-`uv run paravit.py dashboard` (`http://localhost:8501`).
-
 ## 4. Primer entrenamiento, pequeño
 
 El dataset más sencillo es **BreastMNIST** (ecografías de mama de 28 px, 546 imágenes de
@@ -125,7 +122,8 @@ en la [guía de uso](guia_de_uso.md); los configs disponibles, en
 
 ## 5. Mapa mental del código
 
-1. `paravit.py` → `src/cli.py`: CLI Typer; cada subcomando lanza un script de `scripts/`.
+1. `paravit.py` → `src/cli.py`: CLI Typer; cada subcomando lanza un script de `scripts/` con la
+   orden que arma `src/commands.py`.
 2. `scripts/train_*.py`: un punto de entrada por estrategia, todos sobre el mismo lanzador; las
    estrategias se registran en `src/training/strategies.py`.
 3. `src/data/`: una ficha `DatasetSpec` por dataset, con registro por nombre (`data.name`).
@@ -137,8 +135,8 @@ en la [guía de uso](guia_de_uso.md); los configs disponibles, en
 7. `src/training/decorators/`: comportamiento transversal (trazas, monitor, gráficos) como
    decoradores, no como `if`s en el entrenador.
 8. `src/performance_model.py`: el predictor analítico; es puro (sin torch ni I/O).
-9. `src/analysis/`, `src/web/`, `src/api/` y `frontend/`: análisis NumPy de las predicciones, lógica
-   de lectura de `logs/` (y panel Streamlit), API y web. Lanzar entrenamientos, benchmarks y
+9. `src/analysis/`, `src/runs/`, `src/views/`, `src/api/` y `frontend/`: análisis NumPy de las
+   predicciones, lectura de `logs/`, lo que enseña cada página, API y web. Lanzar entrenamientos, benchmarks y
    descargas pasa por `src/jobs/`; el catálogo de *Explorar* está en `src/explore/`.
 10. `tests/`: todo en CPU; `tests/integration/test_behaviour_golden.py` fija los números exactos
     del entrenamiento.

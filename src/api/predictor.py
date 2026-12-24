@@ -1,5 +1,5 @@
 """Página Predictor de la API: llama a ``performance_model`` (puro) y deja el resultado en el
-formato de ``schemas.py``. Solo lee ``logs/``. Sin torch ni timm: un modelo o una resolución que
+formato de ``*_schemas.py``. Solo lee ``logs/``. Sin torch ni timm: un modelo o una resolución que
 necesite perfil se perfila en un proceso aparte (``profiles.ProfileStore``) y se guarda.
 
 Cada parámetro de la configuración se valida contra una lista blanca o un rango (``check``); el
@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from src.api import schemas
+from src.api import predictor_schemas
 from src.i18n import cat, fmt_int, tr
 from src.api.predictor_runs import (
     IN_SAMPLE, OUT_OF_SAMPLE, RunEngine, error_groups, kind_of, typical_abs_error,
@@ -26,22 +26,23 @@ from src.performance_model import (
     DEFAULT_MICRO_BATCHES, DISK_RIO, GPU_TABLE, MODEL_TABLE, N_FULL_TRAIN, N_SUBSET_TRAIN,
     STRATEGIES, THROUGHPUT_FITS, ModelSpec, gpu_spec, predict, predict_quality, throughput_fit,
 )
+from src.recommend import epochs_in, recommend
 from src.run_manifest import read_config_line, read_manifest
-from src.web import predictor_tables as tables
-from src.web.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
-from src.web.predictor_summary import Plan, benchmark_line, prediction_line, validation_sentence
-from src.web.run_estimate import (
+from src.views import predictor_tables as tables
+from src.runs.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
+from src.views.predictor_summary import Plan, benchmark_line, prediction_line, validation_sentence
+from src.runs.run_estimate import (
     DEFAULT_IMG_SIZE, describe_throughput, inputs_from_run,
 )
-from src.web.run_prediction import PRIOR_DATASET, benchmark_gpu, run_sizes
-from src.web.run_registry import RunInfo, discover_benchmark_csvs
+from src.runs.run_prediction import PRIOR_DATASET, benchmark_gpu, run_sizes
+from src.runs.run_registry import RunInfo, discover_benchmark_csvs
 
 PRECISIONS = ("fp32", "amp", "tf32", "bf16")
 DISKS = tuple(d for d in DISK_RIO if d != "unknown")
 IMG_SIZES = (224, 256, 320, 384, 448, 512, 768, 1024)
 DISTRIBUTED = ("ddp", "heterogeneous")
 SCALING_GPUS = (1, 2, 4, 8)
-LIMITS = schemas.PredictorLimits(
+LIMITS = predictor_schemas.PredictorLimits(
     n_gpus=(1, 8), batch=(1, 4096), epochs=(1, 1000), train=(100, 5_000_000),
     micro_batches=(1, 64), rc=(0.0, 5000.0))
 _MODEL_NAME = re.compile(r"[A-Za-z0-9_.\-]{1,120}")
@@ -50,11 +51,11 @@ _WH_PER_KWH = 1000.0
 _MAX_NEAR = 12
 
 PRESETS = (
-    schemas.DatasetPreset(id="bigearthnet_subset", label="BigEarthNet, 5,000-image subset",
+    predictor_schemas.DatasetPreset(id="bigearthnet_subset", label="BigEarthNet, 5,000-image subset",
                           train=N_SUBSET_TRAIN, val=None, in_chans=3, num_classes=19),
-    schemas.DatasetPreset(id="bigearthnet_full", label="BigEarthNet, full train split",
+    predictor_schemas.DatasetPreset(id="bigearthnet_full", label="BigEarthNet, full train split",
                           train=N_FULL_TRAIN, val=None, in_chans=3, num_classes=19),
-    schemas.DatasetPreset(id="panda", label="PANDA, project split", train=7433, val=1593,
+    predictor_schemas.DatasetPreset(id="panda", label="PANDA, project split", train=7433, val=1593,
                           in_chans=3, num_classes=6),
 )
 _PRESET_LABEL_ES = {
@@ -63,7 +64,7 @@ _PRESET_LABEL_ES = {
     "PANDA, project split": "PANDA, split del proyecto",
 }
 CUSTOM = "custom"
-DEFAULT = schemas.PredictorParams(
+DEFAULT = predictor_schemas.PredictorParams(
     model="vit_base_patch16_224", gpu="Tesla T4", strategy="ddp", n_gpus=2,
     micro_batches=DEFAULT_MICRO_BATCHES, precision="fp32", disk="ssd", dataset="bigearthnet_subset",
     train=N_SUBSET_TRAIN, val=None, batch=96, epochs=15, img_size=DEFAULT_IMG_SIZE, in_chans=3,
@@ -106,21 +107,21 @@ class Predictor:
 
 # ── Options and validation ─────────────────────────────────────────────────────────────────
 
-def _gpu_option(name: str) -> schemas.PredictorGpu:
+def _gpu_option(name: str) -> predictor_schemas.PredictorGpu:
     gpu = GPU_TABLE[name]
     if name in THROUGHPUT_FITS:
         fit = "measured"
     else:
         fit = "transferred" if throughput_fit(gpu) is not None else "none"
-    return schemas.PredictorGpu(name=name, vram_gb=gpu.vram_gb, fp32_tflops=gpu.fp32_tflops,
+    return predictor_schemas.PredictorGpu(name=name, vram_gb=gpu.vram_gb, fp32_tflops=gpu.fp32_tflops,
                                 power_calibrated=gpu.power_calibrated, throughput_fit=fit)
 
 
-def options(store: RunStore) -> schemas.PredictorOptions:
+def options(store: RunStore) -> predictor_schemas.PredictorOptions:
     seen = sorted({r.model.split(".", 1)[0] for r in store.runs()
                    if r.model and r.model.split(".", 1)[0] not in MODEL_TABLE})
-    return schemas.PredictorOptions(
-        models=[schemas.PredictorModelOption(name=m.name, params_m=m.params_m, gflops_fwd=m.gflops_fwd)
+    return predictor_schemas.PredictorOptions(
+        models=[predictor_schemas.PredictorModelOption(name=m.name, params_m=m.params_m, gflops_fwd=m.gflops_fwd)
                 for m in MODEL_TABLE.values()],
         seen_models=seen, gpus=[_gpu_option(n) for n in GPU_TABLE],
         strategies=list(STRATEGIES), precisions=list(PRECISIONS), disks=list(DISKS),
@@ -140,7 +141,7 @@ def _in_range(name: str, value: float, bounds: tuple) -> None:
                            n=name, a=bounds[0], b=bounds[1]))
 
 
-def check(p: schemas.PredictorParams, known: set[str] | None = None) -> schemas.PredictorParams:
+def check(p: predictor_schemas.PredictorParams, known: set[str] | None = None) -> predictor_schemas.PredictorParams:
     """The parameters themselves when every one is inside its whitelist or range; ``BadParams``
     otherwise. A data-parallel or split run needs a GPU count; a single run is forced to one."""
     if not _MODEL_NAME.fullmatch(p.model):
@@ -174,7 +175,7 @@ def check(p: schemas.PredictorParams, known: set[str] | None = None) -> schemas.
                                 "rc": p.rc or None})
 
 
-def model_card(profiles: ProfileStore, p: schemas.PredictorParams) -> ModelSpec:
+def model_card(profiles: ProfileStore, p: predictor_schemas.PredictorParams) -> ModelSpec:
     spec = profiles.model(p.model, p.in_chans, p.num_classes, p.img_size)
     if spec is None:
         raise CannotProfile(tr("timm cannot build or profile '{m}'.",
@@ -182,7 +183,7 @@ def model_card(profiles: ProfileStore, p: schemas.PredictorParams) -> ModelSpec:
     return spec
 
 
-def _predict(p: schemas.PredictorParams, spec: ModelSpec, n_gpus: int | None = None,
+def _predict(p: predictor_schemas.PredictorParams, spec: ModelSpec, n_gpus: int | None = None,
              epochs: int | None = None, strategy: str | None = None):
     n = n_gpus or p.n_gpus
     return predict(
@@ -194,7 +195,7 @@ def _predict(p: schemas.PredictorParams, spec: ModelSpec, n_gpus: int | None = N
 
 # ── Estimate (the answer and its formulas) ─────────────────────────────────────────────────
 
-def trust(predictor: Predictor, gpu: str) -> schemas.PredictorTrust:
+def trust(predictor: Predictor, gpu: str) -> predictor_schemas.PredictorTrust:
     """The predictor's record on ``gpu``: the median error of its epoch time over the real runs."""
     snap = predictor.engine.snapshot()
     target = gpu_spec(gpu)
@@ -207,12 +208,12 @@ def trust(predictor: Predictor, gpu: str) -> schemas.PredictorTrust:
     if snap.running:
         sentence += tr(" Still checking the runs ({d} of {t}).",
                        " Aún se están comprobando los runs ({d} de {t}).", d=snap.done, t=snap.total)
-    return schemas.PredictorTrust(gpu=gpu, n_runs=len(errors), median_abs_pct=median,
+    return predictor_schemas.PredictorTrust(gpu=gpu, n_runs=len(errors), median_abs_pct=median,
                                   sentence=sentence.strip(), done=snap.done, total=snap.total,
                                   running=snap.running)
 
 
-def estimate(predictor: Predictor, params: schemas.PredictorParams) -> schemas.PredictionView:
+def estimate(predictor: Predictor, params: predictor_schemas.PredictorParams) -> predictor_schemas.PredictionView:
     p = check(params, predictor.known_models())
     spec = model_card(predictor.profiles, p)
     pred = _predict(p, spec)
@@ -225,9 +226,9 @@ def estimate(predictor: Predictor, params: schemas.PredictorParams) -> schemas.P
                 total_s=pred.time_total_train_s, vram_gb=pred.vram_per_gpu_gb,
                 gpu_vram_gb=gpu.vram_gb, fits=pred.fits_in_memory,
                 energy_kwh=pred.energy_total_wh / _WH_PER_KWH)
-    rows = lambda items: [schemas.FormulaRow(term=r.term, value=r.value, formula=r.formula)  # noqa: E731
+    rows = lambda items: [predictor_schemas.FormulaRow(term=r.term, value=r.value, formula=r.formula)  # noqa: E731
                           for r in items]
-    answer = schemas.PredictorAnswer(
+    answer = predictor_schemas.PredictorAnswer(
         sentence=prediction_line(plan, n_trust.median_abs_pct),
         epoch_s=pred.time_per_epoch_total_s, train_epoch_s=pred.time_per_epoch_train_s,
         eval_epoch_s=pred.time_per_epoch_eval_s, total_s=pred.time_total_s,
@@ -237,9 +238,9 @@ def estimate(predictor: Predictor, params: schemas.PredictorParams) -> schemas.P
         energy_total_wh=pred.energy_total_wh, bottleneck=pred.bottleneck, speedup=pred.speedup,
         efficiency=pred.efficiency, train_ips_per_gpu=pred.train_ips_per_gpu,
         throughput_source=describe_throughput(pred.throughput_model))
-    return schemas.PredictionView(
+    return predictor_schemas.PredictionView(
         params=p,
-        profile=schemas.PredictorProfile(
+        profile=predictor_schemas.PredictorProfile(
             name=spec.name, params_m=spec.params_m, gflops_fwd=spec.gflops_fwd,
             calibrated=spec.calibrated, saved_gb_per_img=spec.saved_gb_per_img),
         answer=answer, time_rows=rows(tables.time_rows(p.strategy, pred)),
@@ -253,7 +254,7 @@ def estimate(predictor: Predictor, params: schemas.PredictorParams) -> schemas.P
 
 # ── Quality ────────────────────────────────────────────────────────────────────────────────
 
-def quality(predictor: Predictor, params: schemas.PredictorParams) -> schemas.QualityView:
+def quality(predictor: Predictor, params: predictor_schemas.PredictorParams) -> predictor_schemas.QualityView:
     p = check(params, predictor.known_models())
     spec = model_card(predictor.profiles, p)
     q = predict_quality(p.model, dataset_size=p.train, epochs=p.epochs, calibrated=spec.calibrated)
@@ -267,14 +268,14 @@ def quality(predictor: Predictor, params: schemas.PredictorParams) -> schemas.Qu
                "starting point, not something to compare with.",
                "El prior está anclado a runs de BigEarthNet: para otro dataset es solo un punto "
                "de partida, no algo con lo que comparar."))
-    return schemas.QualityView(
+    return predictor_schemas.QualityView(
         prior_applies=on_bigearthnet, prior_note=note, expected_best_f1=q.expected_best_f1,
         band=q.band, confidence=q.confidence, best_epoch=q.best_epoch,
         early_stop_epoch=q.early_stop_epoch,
-        curve=[schemas.QualityPoint(epoch=e, val_f1=v, train_f1=t)
+        curve=[predictor_schemas.QualityPoint(epoch=e, val_f1=v, train_f1=t)
                for e, v, t in zip(q.curve_epochs, q.curve_val_f1, q.curve_train_f1, strict=True)],
         notes=list(q.notes),
-        groups=[schemas.ErrorGroupRow(gpu=g.gpu, kind=_kind_label(g.kind), n=g.n,
+        groups=[predictor_schemas.ErrorGroupRow(gpu=g.gpu, kind=_kind_label(g.kind), n=g.n,
                                       median_abs_pct=g.median_abs_pct,
                                       mean_signed_pct=g.mean_signed_pct, within_pct=g.within_pct)
                 for g in error_groups(snap.records)],
@@ -288,13 +289,13 @@ def _kind_label(kind: str) -> str:
 
 # ── Scaling and cost ───────────────────────────────────────────────────────────────────────
 
-def _costs(total_hours: float, gpu_name: str) -> list[schemas.CostRow]:
+def _costs(total_hours: float, gpu_name: str) -> list[predictor_schemas.CostRow]:
     rows = [r for r in estimate_costs(total_hours, gpu_name) if r["usd_per_hour"] > 0][:6]
-    return [schemas.CostRow(provider=r["provider"], gpu=r["gpu"], usd_per_hour=r["usd_per_hour"],
+    return [predictor_schemas.CostRow(provider=r["provider"], gpu=r["gpu"], usd_per_hour=r["usd_per_hour"],
                             cost_usd=r["cost_usd"], scaled=bool(r["scaled"])) for r in rows]
 
 
-def scaling(predictor: Predictor, params: schemas.PredictorParams) -> schemas.PredictorScalingView:
+def scaling(predictor: Predictor, params: predictor_schemas.PredictorParams) -> predictor_schemas.PredictorScalingView:
     p = check(params, predictor.known_models())
     spec = model_card(predictor.profiles, p)
     used = p.strategy if p.strategy in DISTRIBUTED else "ddp"
@@ -308,7 +309,7 @@ def scaling(predictor: Predictor, params: schemas.PredictorParams) -> schemas.Pr
         pr = _predict(p, spec, n_gpus=n, strategy=used)
         if pr is None:
             continue
-        points.append(schemas.PredictorScalingPoint(
+        points.append(predictor_schemas.PredictorScalingPoint(
             n_gpus=n, epoch_s=pr.time_per_epoch_total_s, train_epoch_s=pr.time_per_epoch_train_s,
             speedup=pr.speedup, efficiency=pr.efficiency, bottleneck=pr.bottleneck,
             vram_gb=pr.vram_per_gpu_gb, fits=pr.fits_in_memory,
@@ -317,8 +318,50 @@ def scaling(predictor: Predictor, params: schemas.PredictorParams) -> schemas.Pr
     if chosen is None:
         raise BadParams(_not_modelled())
     hours = chosen.time_total_s / 3600 * (p.n_gpus if p.strategy in DISTRIBUTED else 1)
-    return schemas.PredictorScalingView(strategy_used=used, note=note, points=points, gpu_hours=hours,
+    return predictor_schemas.PredictorScalingView(strategy_used=used, note=note, points=points, gpu_hours=hours,
                                cost=_costs(hours, p.gpu))
+
+
+# ── Recommended settings ───────────────────────────────────────────────────────────────────
+
+def recommend_settings(predictor: Predictor, params: predictor_schemas.PredictorParams,
+                       hours: float | None = None) -> predictor_schemas.RecommendView:
+    """Batch, strategy and precision for the network and the GPUs of ``params`` (its own are ignored),
+    and the epochs that fit in ``hours``."""
+    p = check(params.model_copy(update={"strategy": "ddp" if params.n_gpus > 1 else "single"}),
+              predictor.known_models())
+    spec = model_card(predictor.profiles, p)
+    gpu = GPU_TABLE[p.gpu]
+    record = trust(predictor, p.gpu)
+    rec = recommend(spec, gpu, p.n_gpus, p.train, p.val, p.disk, p.rc)
+    base = {"n_gpus_available": p.n_gpus, "gpu_vram_gb": gpu.vram_gb, "hours": hours, "trust": record}
+    if rec is None:
+        return predictor_schemas.RecommendView(params=None, **base)
+    split = rec.n_gpus if rec.strategy == "ddp" else 1
+
+    def fit(epoch_s: float, error_pct: float = 0.0) -> int | None:
+        return None if hours is None else epochs_in(hours, epoch_s, error_pct)
+
+    best = rec.chosen.prediction
+    epoch_s = best.time_per_epoch_total_s
+    epochs_fit = fit(epoch_s)
+    chosen = p.model_copy(update={
+        "strategy": rec.strategy, "n_gpus": rec.n_gpus, "precision": rec.precision,
+        "batch": rec.chosen.batch_per_gpu * split, "micro_batches": DEFAULT_MICRO_BATCHES,
+        "epochs": min(max(epochs_fit, 1), LIMITS.epochs[1]) if epochs_fit is not None else p.epochs})
+    return predictor_schemas.RecommendView(
+        params=chosen, batch_per_gpu=rec.chosen.batch_per_gpu, epoch_s=epoch_s,
+        vram_gb=best.vram_per_gpu_gb, bottleneck=best.bottleneck, reason=rec.reason,
+        epochs_fit=epochs_fit,
+        epochs_safe=(fit(epoch_s, record.median_abs_pct)
+                     if record.median_abs_pct is not None and record.median_abs_pct < 100 else None),
+        options=[predictor_schemas.RecommendedBatch(
+            batch_per_gpu=o.batch_per_gpu, batch=o.batch_per_gpu * split,
+            epoch_s=o.prediction.time_per_epoch_total_s, vram_gb=o.prediction.vram_per_gpu_gb,
+            energy_epoch_wh=o.prediction.energy_per_epoch_wh,
+            epochs_fit=fit(o.prediction.time_per_epoch_total_s), chosen=o is rec.chosen)
+            for o in rec.options],
+        notes=list(best.notes), **base)
 
 
 # ── Benchmark reports ──────────────────────────────────────────────────────────────────────
@@ -342,14 +385,14 @@ def _env_of(path: Path, root: Path) -> str:
     return parts[0] if len(parts) > 1 else "?"
 
 
-def benchmarks(store: RunStore) -> list[schemas.BenchmarkItem]:
+def benchmarks(store: RunStore) -> list[predictor_schemas.BenchmarkItem]:
     items = []
     for stem, path in _bench_paths(store).items():
         try:
             meta, _table = parse_benchmark_csv(path)
         except (OSError, ValueError):
             continue
-        items.append(schemas.BenchmarkItem(
+        items.append(predictor_schemas.BenchmarkItem(
             id=stem, label=_bench_label(path, meta), env=_env_of(path, store.root),
             model=str(meta.get("model_name", "?")), gpu=str(meta.get("hardware_name", "?"))))
     return items
@@ -375,7 +418,7 @@ def _throughput_column(table) -> str | None:
     return None
 
 
-def benchmark(store: RunStore, bench_id: str, epochs: int = 30) -> schemas.BenchmarkView | None:
+def benchmark(store: RunStore, bench_id: str, epochs: int = 30) -> predictor_schemas.BenchmarkView | None:
     """One report of ``paravit benchmark`` (None if there is none with that id)."""
     if not _BENCHMARK_ID.fullmatch(bench_id):
         return None
@@ -400,7 +443,7 @@ def benchmark(store: RunStore, bench_id: str, epochs: int = 30) -> schemas.Bench
         batch = _int(rec.get("batch_size"))
         if batch is None:
             continue
-        rows.append(schemas.BenchmarkRow(
+        rows.append(predictor_schemas.BenchmarkRow(
             batch=batch, trace=str(rec.get("trace_mode", "")),
             img_s_train=_float(rec.get(col)) if col else None,
             img_s_eval=_float(rec.get("imgs_per_s_eval")), peak_vram_gb=_float(rec.get("peak_vram_gb")),
@@ -410,7 +453,7 @@ def benchmark(store: RunStore, bench_id: str, epochs: int = 30) -> schemas.Bench
     cmp = meta.get("precision_cmp") or {}
     precision = None
     if _float(cmp.get("fp32_imgs_s")) and _float(cmp.get("tc_imgs_s")):
-        precision = schemas.BenchmarkPrecision(
+        precision = predictor_schemas.BenchmarkPrecision(
             fp32_img_s=_float(cmp["fp32_imgs_s"]) or 0.0, tc_img_s=_float(cmp["tc_imgs_s"]) or 0.0,
             tc_precision=str(cmp.get("tc_precision", "amp")), speedup=_float(cmp.get("speedup")) or 0.0)
 
@@ -421,24 +464,50 @@ def benchmark(store: RunStore, bench_id: str, epochs: int = 30) -> schemas.Bench
             n = _int(rec.get("n_gpus"))
             if n is None:
                 continue
-            ddp.append(schemas.BenchmarkDdpRow(
+            ddp.append(predictor_schemas.BenchmarkDdpRow(
                 n_gpus=n, global_batch=_int(rec.get("global_batch")), speedup=_float(rec.get("speedup")),
                 efficiency_pct=_float(rec.get("efficiency_pct")), bottleneck=str(rec.get("bottleneck", "") or ""),
                 train_epoch_min=_float(rec.get("time_train_epoch_min")), total_h=_float(rec.get("time_total_h"))))
 
     gpu_hours = fastest * epochs / 60.0 if fastest else None
-    return schemas.BenchmarkView(
+    return predictor_schemas.BenchmarkView(
         id=bench_id, model=str(meta.get("model_name", "-")), gpu=gpu_name,
         vram_gb=_float(meta.get("total_vram_gb")), free_vram_gb=_float(meta.get("free_vram_gb")),
         params_m=_float(meta.get("total_params_M")),
         sentence=benchmark_line(str(meta.get("model_name", "-")), gpu_name, best, fastest, max_batch) or "",
         best_img_s=best, fastest_epoch_min=fastest, max_batch=max_batch, bound=bound, rows=rows,
-        precision=precision, ddp=ddp, details=_details(meta), epochs=epochs, gpu_hours=gpu_hours,
+        precision=precision, ddp=ddp, study=_study(meta), details=_details(meta), epochs=epochs, gpu_hours=gpu_hours,
         cost=_costs(gpu_hours, gpu_name) if gpu_hours else [])
 
 
+def _study(meta: Mapping) -> predictor_schemas.BenchmarkStudy | None:
+    """The learning-rate sweep and the loss of the short training of the report, if it did them."""
+    study = meta.get("study") or {}
+
+    def points(xs: str, losses: str) -> list[predictor_schemas.StudyPoint]:
+        return [predictor_schemas.StudyPoint(x=x, loss=y) for x, y in zip(study.get(xs, []), study.get(losses, []))
+                if math.isfinite(x) and math.isfinite(y)]
+
+    curve, steps = points("lr_curve_lrs", "lr_curve_losses"), points("conv_steps", "conv_losses")
+    if not curve and not steps:
+        return None
+    lr = study.get("lr") or {}
+    suggested = _float(lr.get("suggested_lr"))
+    if suggested and curve and suggested <= curve[0].x * 1.01:
+        suggested = None
+    # The reports without ``n_images`` always said 8 (docs/web_v2.md): their batch is left out.
+    grad = study.get("grad") or {}
+    images = _float(grad.get("n_images")) if grad.get("noise_scale") else None
+    batch = _float(grad.get("suggested_batch_size")) if images else None
+    return predictor_schemas.BenchmarkStudy(
+        pretrained=study.get("weights") == "pretrained",
+        suggested_lr=suggested or None, min_loss_lr=_float(lr.get("min_loss_lr")) or None,
+        diverged_lr=_float(lr.get("diverged_lr")) or None, suggested_batch=int(batch) if batch else None,
+        noise_images=int(images) if images else None, lr_curve=curve, steps=steps)
+
+
 def _details(meta: Mapping) -> list[str]:
-    """System, memory and disk lines of a report (what the Streamlit expander lists)."""
+    """System, memory and disk lines of a report."""
     out = []
     gpu = meta.get("gpu") or {}
     if gpu.get("cuda_cores"):
@@ -469,21 +538,21 @@ def _details(meta: Mapping) -> list[str]:
 
 # ── Against real runs ──────────────────────────────────────────────────────────────────────
 
-def run_predictions(predictor: Predictor) -> schemas.RunPredictions:
+def run_predictions(predictor: Predictor) -> predictor_schemas.RunPredictions:
     snap = predictor.engine.snapshot()
-    rows = [schemas.RunPredictionRow(
+    rows = [predictor_schemas.RunPredictionRow(
         run_id=r.run_id, gpu=r.gpu, gpu_known=r.gpu_known, n_gpus=r.n_gpus,
         batch_per_gpu=r.batch_per_gpu, img_size=r.img_size, n_train=r.n_train,
         predicted_s=r.predicted_s, measured_s=r.measured_s, error_pct=r.error_pct,
         predicted_wh=r.predicted_wh, measured_wh=r.measured_wh, kind=_kind_label(r.kind),
         throughput=r.throughput, skipped=r.skipped, notes=list(r.notes),
         benchmark_s=r.benchmark_s, benchmark_error_pct=r.benchmark_error_pct) for r in snap.records]
-    return schemas.RunPredictions(rows=rows, done=snap.done, total=snap.total, running=snap.running)
+    return predictor_schemas.RunPredictions(rows=rows, done=snap.done, total=snap.total, running=snap.running)
 
 
 # ── From a run to the form ─────────────────────────────────────────────────────────────────
 
-def run_setup(store: RunStore, run: RunInfo) -> schemas.PredictionSetup:
+def run_setup(store: RunStore, run: RunInfo) -> predictor_schemas.PredictionSetup:
     """The Predictor's form as the run was set up (what it recorded, nothing guessed)."""
     config = read_config_line(run.log_path)
     meta, _table = None, None
@@ -502,7 +571,7 @@ def run_setup(store: RunStore, run: RunInfo) -> schemas.PredictionSetup:
         reason = (tr("The run does not record {m}.", "El run no registra {m}.", m=", ".join(missing))
                   if missing else tr("The predictor does not model the {s} strategy.",
                                      "El predictor no modela la estrategia {s}.", s=inputs.strategy))
-        return schemas.PredictionSetup(available=False, reason=reason)
+        return predictor_schemas.PredictionSetup(available=False, reason=reason)
     n_gpus = inputs.n_gpus or 1
     data_parallel = inputs.strategy in DISTRIBUTED
     batch = (inputs.batch_per_gpu or 1) * (n_gpus if data_parallel else 1)
@@ -515,22 +584,22 @@ def run_setup(store: RunStore, run: RunInfo) -> schemas.PredictionSetup:
     epochs = _epochs_of(read_manifest(run.manifest_path), config)
     dataset = next((d.id for d in PRESETS if inputs.dataset == d.id.split("_")[0]
                     and d.train == inputs.n_train), CUSTOM)
-    params = schemas.PredictorParams(
+    params = predictor_schemas.PredictorParams(
         model=run.model,
         gpu=gpu.name if gpu else "", strategy=inputs.strategy, n_gpus=n_gpus,
         micro_batches=inputs.micro_batches or DEFAULT_MICRO_BATCHES, precision=inputs.precision if inputs.precision in PRECISIONS else "fp32",
         disk=inputs.disk, dataset=dataset, train=inputs.n_train or 0, val=inputs.n_val, batch=batch,
         epochs=epochs, img_size=img or DEFAULT_IMG_SIZE, in_chans=3, num_classes=19, rc=None)
-    return schemas.PredictionSetup(available=True, params=params, notes=notes)
+    return predictor_schemas.PredictionSetup(available=True, params=params, notes=notes)
 
 
-def run_live_estimate(predictor: Predictor, run: RunInfo) -> schemas.RunLiveEstimate:
+def run_live_estimate(predictor: Predictor, run: RunInfo) -> predictor_schemas.RunLiveEstimate:
     """The predictor's answer for ``run`` as it was set up (manifest, then the ``Configuración:``
     line; nothing guessed), for the live console. A model outside the curated table is profiled in
     a child process the first time, which can take a few seconds."""
     found = predictor.engine.live_estimate(run)
     if found is None:
-        return schemas.RunLiveEstimate(available=False, reason=tr(
+        return predictor_schemas.RunLiveEstimate(available=False, reason=tr(
             "The predictor models full fine-tuning, not a linear probe.",
             "El predictor modela el ajuste completo, no una sonda lineal."))
     inputs, est = found
@@ -539,8 +608,8 @@ def run_live_estimate(predictor: Predictor, run: RunInfo) -> schemas.RunLiveEsti
     common = dict(gpu=gpu, n_gpus=inputs.n_gpus, batch_per_gpu=inputs.batch_per_gpu,
                   img_size=inputs.img_size, precision=inputs.precision, notes=list(est.notes))
     if est.predicted_s is None:
-        return schemas.RunLiveEstimate(available=False, reason=est.skipped, **common)
-    return schemas.RunLiveEstimate(
+        return predictor_schemas.RunLiveEstimate(available=False, reason=est.skipped, **common)
+    return predictor_schemas.RunLiveEstimate(
         available=True, epoch_s=est.predicted_s, train_epoch_s=est.train_s,
         eval_epoch_s=est.eval_s, train_samples_per_s=est.process_rate,
         compute_samples_per_s=est.train_ips_per_gpu, vram_gb=est.vram_gb,
@@ -549,12 +618,12 @@ def run_live_estimate(predictor: Predictor, run: RunInfo) -> schemas.RunLiveEsti
         kind=kind_of(inputs.strategy, inputs.precision, run.model, gpu), **common)
 
 
-def run_check(predictor: Predictor, run: RunInfo) -> schemas.RunCheckView:
+def run_check(predictor: Predictor, run: RunInfo) -> predictor_schemas.RunCheckView:
     """``run`` next to what the predictor says of its setup and to a benchmark of that setup. The
     prediction is computed now, with today's formulas; the run never fed it."""
     c = predictor.engine.check(run)
     if c is None:
-        return schemas.RunCheckView(available=False, reason=tr(
+        return predictor_schemas.RunCheckView(available=False, reason=tr(
             "The predictor models full fine-tuning, not a linear probe.",
             "El predictor modela el ajuste completo, no una sonda lineal."))
     inp = c.inputs
@@ -564,7 +633,7 @@ def run_check(predictor: Predictor, run: RunInfo) -> schemas.RunCheckView:
         f"{inp.n_gpus} x {gpu}" if gpu and (inp.n_gpus or 1) > 1 else gpu,
         tr("batch {b}", "batch {b}", b=inp.batch_per_gpu) if inp.batch_per_gpu else "",
         inp.precision, f"{inp.img_size} px")))
-    view = schemas.RunCheckView(
+    view = predictor_schemas.RunCheckView(
         available=bool(c.rows), setup=setup, no_prediction=c.estimate.skipped,
         prediction_notes=list(c.estimate.notes), kind=_kind_label(c.kind),
         benchmark_id=c.benchmark.report if c.benchmark else None, no_benchmark=c.no_benchmark,
@@ -573,7 +642,7 @@ def run_check(predictor: Predictor, run: RunInfo) -> schemas.RunCheckView:
                       "Este run solo registró la energía de una de sus GPU, así que no se compara.")]
         if c.partial_energy else [],
         can_measure=inp.strategy in ("single", "ddp") and gpu is not None,
-        rows=[schemas.RunCheckRow(
+        rows=[predictor_schemas.RunCheckRow(
             key=r.key, predicted=r.predicted, benchmark=r.benchmark, measured=r.measured,
             predicted_error_pct=r.predicted_error, benchmark_error_pct=r.benchmark_error)
             for r in c.rows if r.measured is not None])

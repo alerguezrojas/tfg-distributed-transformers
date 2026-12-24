@@ -72,6 +72,8 @@ def test_xray_flag_leaves_both_files_and_the_event(tmp_path, monkeypatch, toy):
     for e in xrays:
         assert e["files"] == [f"inspect_t/xray_{e['epoch']:03d}.npz", f"inspect_t/step_{e['epoch']:03d}.npz"]
         assert e["seconds"] > 0
+        assert [u["id"] for u in e["units"]] == [f"backbone.blocks.{i}.mlp.act" for i in range(12)]
+        assert all(0 <= u["units_off"] <= 1 and u["vectors"] == 10 for u in e["units"])   # 2 x (4 + cls)
     sample, step = np.load(inspect / "xray_001.npz"), np.load(inspect / "step_001.npz")
     assert sample["token_norm"].shape == (4, 12, 2, 2)            # 4 samples, 12 blocks
     assert sample["attn_cls"].shape == (4, 12, 3, 2, 2)

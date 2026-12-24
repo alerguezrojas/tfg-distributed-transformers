@@ -88,10 +88,10 @@ alias). `--help` funciona en cada subcomando.
 | `runs` | Tabla de los entrenamientos registrados con la métrica principal de cada uno | No |
 | `health` | Estado, veredicto y alertas de un run, en texto o JSON | No |
 | `report` | Informe HTML autocontenido de un run | No |
+| `compact` | Guarda los runs terminados en menos espacio, sin perder datos | No |
 | `arch` | Descripción formal de una red: tabla por etapas y figura | No |
 | `download` | Descarga los pesos de una red de timm o un subconjunto de MedMNIST | No |
 | `web` | Abre la web en `http://127.0.0.1:8600` | No |
-| `dashboard` | Abre el panel clásico en `http://localhost:8501` | No |
 
 ### `estimate` — predecir sin entrenar
 
@@ -131,7 +131,11 @@ uv run paravit.py benchmark --model resnet50 --batch-sizes 32,64
 Usa datos sintéticos (no necesita el dataset para medir) y genera un informe de texto y un CSV en
 `logs/<entorno>/benchmark/`, que la web muestra en *Predictor → Benchmarks* (también se puede
 lanzar desde la web, en *Lanzar*). Con
-`--convergence-study` añade un estudio de convergencia con datos reales (requiere el dataset).
+`--convergence-study` añade un estudio de convergencia con datos reales (requiere el dataset). El batch que
+sugiere (*gradient noise scale*, McCandlish et al. 2018) es el tamaño a partir del cual un batch mayor ahorra
+cada vez menos pasos, medido tras el mini-entrenamiento. Es orientativo y tiende a quedarse corto, porque crece
+al entrenar: en DermaMNIST con ViT-Ti preentrenada, unos 3 al empezar y unos 230 tras una época. El estudio
+empieza con los pesos de la configuración (`model.pretrained`); hasta el 24/12/2026 eran siempre aleatorios.
 
 Con `--config` usa el dataset (`data.name`) y la resolución (`model.img_size`) de esa config. Los
 tiempos por época usan el tamaño de sus splits, leído de la partición del dataset; si no está en
@@ -171,9 +175,9 @@ Opciones principales:
 | `--trace` | `off` · `simple` · `deep` | Solo consola / registro a fichero / traza profunda por capas |
 | `--layers` | `plot,confusion,batch-monitor,hooks` | Decoradores de aspecto, combinables por comas |
 | `--fn` | `timing,energy` | Cronometraje por fase y energía de todas las GPU del run |
-| `--monitor` | | Monitor de predicciones: en cada época guarda qué predice el modelo para un subconjunto fijo de validación (con miniaturas), su pérdida por imagen, *embeddings*, mapas Grad-CAM y estadísticas por capa ([detalle](inspeccion.md)). No cambia el entrenamiento |
+| `--monitor` | | Monitor de predicciones: en cada época guarda qué predice el modelo para un subconjunto fijo de validación (con miniaturas), su pérdida por imagen, mapas Grad-CAM y estadísticas por capa; los *embeddings*, solo en algunas épocas (`monitor.embeddings_every`, [detalle](inspeccion.md)). No cambia el entrenamiento |
 | `--xray` | | Radiografía: en cada época inspeccionada guarda una muestra seguida bloque a bloque (energía y cambio de cada token, atención por cabeza y *rollout*) y un paso de entrenamiento módulo a módulo (estadísticos, gradientes y tiempos medidos). Implica `--monitor`; se ajusta con `monitor.xray` ([detalle](inspeccion.md), [diseño](diseno_radiografia.md)) |
-| (config) `monitor.alerts` | | Alertas en el flujo de eventos (NaN, divergencia, sobreajuste, gradientes, cuello de I/O, GPU al límite); activas por defecto, `monitor.alerts.enabled: false` las apaga y cada umbral se ajusta ([detalle](inspeccion.md#alertas)) |
+| (config) `monitor.alerts` | | Alertas en el flujo de eventos (NaN, divergencia, sobreajuste, gradientes, atención o tokens colapsados, neuronas apagadas, cuello de I/O, GPU al límite); activas por defecto, `monitor.alerts.enabled: false` las apaga y cada umbral se ajusta ([detalle](inspeccion.md#alertas)) |
 | `--n-gpus`, `--nnodes`, `--node-rank`, `--master-addr`, `--master-port` | | Coordinación multi-GPU y multi-nodo |
 | `--dry-run` | | Imprime el comando final sin ejecutarlo |
 | `--detach`, `--queue`, `--gpus` | | Lanza en segundo plano como un job, o lo pone en la cola (ver abajo) |
@@ -228,6 +232,20 @@ normal (`jobs list`, `jobs log`…) y espera a que acabe; cuando la cola se vac�
 cola que falla no detiene la cola, y una entrada que ya no pasa la validación (por ejemplo, su
 config desapareció) se descarta con su motivo, visible en `jobs queue` y en la página Launch. La
 web (Launch, «Add to queue») usa la misma cola.
+
+#### Barridos: el mismo entrenamiento con varios valores
+
+```bash
+uv run paravit.py train --config configs/train.yaml --queue --sweep training.lr=0.0001,0.0003,0.001
+uv run paravit.py train --config configs/train.yaml --queue --sweep seed=1,2,3
+uv run paravit.py jobs sweeps                 # qué pasó con cada valor
+uv run paravit.py jobs sweeps --cancel <id>   # quita de la cola los que no han empezado
+```
+
+`--sweep` pone en la cola un entrenamiento por valor (de 2 a 12) y no cambia nada más. Sirven los campos
+`model`, `seed`, `batch_size`, `precision` y `epochs`, y las claves de config que admite `--set` en un job,
+salvo el tamaño de imagen (imagen y red cambian juntas). Con `--dry-run` enseña los comandos sin encolar. En la web está en *Lanzar*, "Varios a la vez"
+([`web_v2.md`](web_v2.md), "Barridos").
 
 ### `eval` — el número honesto final
 
@@ -410,6 +428,18 @@ con cada ítem como *documentado*, *parcial* o *pendiente* (lo que exige a los a
 Sin `inspect_<sello>/` o sin eventos `system`, la sección lo dice e indica qué activar
 (`--monitor`, `monitor.system_interval_s`). La evaluación usa la validación: no sustituye a `eval`
 sobre test.
+
+### `compact` — menos espacio, los mismos datos
+
+```bash
+uv run paravit.py compact --dry-run    # cuánto liberaría
+uv run paravit.py compact              # lo hace
+```
+
+Comprime los eventos de los runs terminados (`events_*.jsonl.gz`, la cuarta parte) y guarda una sola
+vez los ficheros de inspección que se repiten de un run a otro. No toca lo escrito en las últimas 24
+horas ni borra información. Cada entrenamiento lo hace al terminar, así que solo hace falta a mano la
+primera vez. Para volver a ver los eventos como texto: `zcat events_<sello>.jsonl.gz`.
 
 ### `health` — salud de un run, para la terminal y para agentes
 
@@ -705,8 +735,8 @@ Cada run escribe, bajo `logs/<entorno>/<estrategia>/<modelo>/`:
 | `confusion_matrix_*.csv` | Matriz por época normalizada por filas: de confusión en tareas de una etiqueta (multiclase, ordinal) y de co-activación (19×19) en BigEarthNet |
 | `batch_metrics_*.csv` | Pérdida, F1 y learning rate por lote |
 | `run_<fecha>.json` | Manifiesto del run (dataset, tarea, métrica principal, config completa y comando; unos KB, se versiona): lo que lee la web para saber de qué va el run ([esquema](eventos.md#manifiesto-del-run-run_ddmmyyyy_hhmmssjson)) |
-| `events_*.jsonl` | Flujo de eventos del run ([esquema](eventos.md)): lo que lee la página *Run* |
-| `inspect_<fecha>/` | Con `--monitor`: predicciones por imagen, *embeddings* y Grad-CAM por época ([formato](inspeccion.md)), y con `--xray` la pareja `xray_`/`step_` de cada época; no se versiona |
+| `events_*.jsonl` | Flujo de eventos del run ([esquema](eventos.md)): lo que lee la página *Run*. Un día después de terminar el run pasa a `events_*.jsonl.gz` (`paravit compact`) |
+| `inspect_<fecha>/` | Con `--monitor`: predicciones por imagen y Grad-CAM por época, y *embeddings* de algunas ([formato](inspeccion.md)), y con `--xray` la pareja `xray_`/`step_` de cada época; no se versiona |
 | `test_<fecha>.csv` | Resultado de la evaluación en test (si se ejecutó `eval`); el sello es el del run, y la web solo lo muestra en ese run (los `test_*.csv` sin el sello de ningún run quedan sin asignar) |
 | `test_preds_<fecha>.npz` | Predicciones por muestra en test (`eval --save-predictions`); la pestaña *Errors* de *Run* las lee |
 
@@ -750,7 +780,7 @@ que hace la aplicación y, debajo, la lista de runs.
 | **En curso** | Entrenamientos y benchmark en marcha, cola, trabajos lanzados desde la web, clústeres remotos y avisos del navegador |
 | **Comparar** | Hasta 12 runs de un mismo dataset, elegidos en tarjetas: si la diferencia es significativa, qué ajustes cambian y cuánto cuesta cada uno |
 | **Lanzar** | Pestaña de entrenamiento (formulario, estimación y comprobaciones) y pestaña de benchmark de esta máquina |
-| **Predictor** | Tiempo, memoria y energía de una configuración, su error frente a runs reales y los informes de benchmark |
+| **Predictor** | Tiempo, memoria y energía de una configuración, los ajustes recomendados para una red, unas GPU y unas horas (*Elegir ajustes*), su error frente a runs reales y los informes de benchmark |
 | **Dataset** | Clases, particiones y resultados de cada dataset; en *Explorar*, los de MedMNIST que se pueden descargar |
 | **Modelos** | Catálogo de redes a la misma escala y ficha de cada una; en *Explorar*, redes de timm para probar |
 
@@ -778,9 +808,13 @@ para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la rad
 los valores medidos ([contrato](diseno_red3d.md)). Cuando faltan, la página dice qué opción los
 genera. La arquitectura y la API están en [la web por dentro](web_v2.md).
 
-El **panel clásico** (`uv run paravit.py dashboard`, `http://localhost:8501`) está hecho con Streamlit,
-no necesita Node y es el que permite importar runs de otra máquina. Su manual está en
-[panel clásico](panel_streamlit.md).
+**Traer runs de otra máquina:** en *Runs*, el botón **Importar runs** recibe un zip con la carpeta `logs/`
+de esa máquina (por ejemplo, la salida de un kernel de Kaggle). Cada run va a su carpeta y lo que ya
+está no se cambia. Desde el terminal, con un zip o una carpeta ya descargada:
+
+```bash
+uv run paravit.py import salida_kaggle.zip
+```
 
 ## 8. Un flujo de trabajo completo
 
@@ -815,4 +849,4 @@ uv run pytest -q         # más de 3.000 pruebas en CPU, las mismas que ejecuta 
 | `Illegal instruction` al importar torch | CPU sin AVX2 (nodos de login antiguos) | Ejecutar en un nodo de cómputo |
 | El benchmark estima tiempos muy distintos del run | Subconjunto cacheado en RAM tras la primera época | Esperado en datasets pequeños: el disco deja de ser el límite |
 | `[energy] GPU no disponible` | `nvidia-ml-py` no instalado o sin acceso al driver | `uv sync`; el aviso no afecta al entrenamiento |
-| La web no muestra un run | Artefactos fuera de `logs/` | Importarlos desde *Dataset → Import* del panel clásico o copiarlos a `logs/` |
+| La web no muestra un run | Artefactos fuera de `logs/` | Importarlos con *Runs → Importar runs* o `paravit import` |

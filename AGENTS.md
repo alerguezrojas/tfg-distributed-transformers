@@ -19,10 +19,10 @@ multi-dataset y mejora del predictor analítico con medidas de más máquinas.
 ```bash
 uv sync                                  # entorno (Python 3.12, gestionado con uv)
 uv run pytest -q                         # tests: solo CPU, sin GPU ni dataset (~1,5 min)
-uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | arch | runs | report | health | dashboard | web | download | menu
+uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | arch | runs | report | health | copies | compact | import | web | download | menu
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 uv run paravit.py train --strategy single --config configs/train.yaml --dry-run   # ver el comando sin ejecutar
-uv run streamlit run src/web/app.py      # panel web (solo lectura de logs/)
+uv run paravit.py web                    # la web (API + frontend construido), en 127.0.0.1:8600
 ```
 
 Entrenar de verdad necesita GPU y el dataset (rutas en `configs/*.yaml`). Para probar el código
@@ -33,8 +33,8 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | Ruta | Responsabilidad |
 |---|---|
 | `src/data/` | Fichas de dataset (`DatasetSpec`) y su registro por nombre (`data.name`): BigEarthNet, MedMNIST y PANDA (más SICAPv2 y Arvaniti, solo validación externa); `image_io.py` lee imágenes sueltas (`predict`) |
-| `src/explore/` | Explorar (sin torch): catálogo de redes de timm (`timm_catalog.json`, `catalog.py`, `families.py`) y de datasets de MedMNIST, lo ya descargado (`local.py`) y la descarga verificada (`fetch.py`) |
-| `src/models/` | `arch_spec.py` (descripción formal de la red leída del modelo, para la figura de `src/web/arch_figure.py`), `TimmClassifier` (backbone + cabeza), registro de backbones no timm (`backbones.py`: `BackboneSpec`, `hf:`; [guía](docs/modelos/README.md)), `cards.py` + `sheets.json` (fichas de la página Modelos; las cifras las mide `scripts/build_model_sheets.py`), `elastic.py` (MatViT: ViT de timm con FFN anidado y sus submodelos; `scripts/elastic_cost_study.py` mide su coste), optimizador LLRD, `ModelParallelViT` |
+| `src/explore/` | Datasets y explorar (sin torch): datos de esta máquina según los perfiles (`data_paths.py`, `dataset_*.py`), catálogo de redes de timm (`timm_catalog.json`, `catalog.py`, `families.py`) y de datasets de MedMNIST, lo ya descargado (`local.py`), la descarga verificada (`fetch.py`) y las copias entre particiones (`copies.py` sobre `src/analysis/copies.py`; `paravit copies`, [cómo](docs/datasets/copias.md)) |
+| `src/models/` | `arch_spec.py` (descripción formal de la red leída del modelo, para la figura de `src/views/arch_figure.py`), `TimmClassifier` (backbone + cabeza), registro de backbones no timm (`backbones.py`: `BackboneSpec`, `hf:`; [guía](docs/modelos/README.md)), `cards.py` + `sheets.json` (fichas de la página Modelos; las cifras las mide `scripts/build_model_sheets.py`), `elastic.py` (MatViT: ViT de timm con FFN anidado y sus submodelos; `scripts/elastic_cost_study.py` mide su coste), optimizador LLRD, `ModelParallelViT` |
 | `src/training/` | `Trainer` y subclases por estrategia (DDP, heterogéneo, model-parallel), `TrainingSessionBuilder`, tareas (`tasks.py`), pérdidas, métricas |
 | `src/training/fsdp_trainer.py` | Estrategia `fsdp` (FSDP2): `shard_model` (bloques de `xray.block_modules` + raíz, antes del optimizador), `FSDPTrainer`, checkpoints completos desde el rank 0 |
 | `src/training/ddp_options.py` | Opciones solo de `ddp`: ZeRO-1 (`distributed.zero_optimizer`) y compresión del gradiente (`distributed.comm_hook`) |
@@ -46,14 +46,21 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/training/checkpoints.py` | Política de checkpoints: carpeta por run, `best.pt`/`last.pt` (`checkpoint.keep`), escritura atómica y `resolve_checkpoint` |
 | `src/training/fn_decorators.py` | Decoradores `@` de Python: `timed`, `measure_energy`, `retry_on_cuda_oom`, `retry` (fallos pasajeros de red o disco) |
 | `src/performance_model.py` | **Predictor analítico** (puro: sin torch, sin GPU, sin I/O). Fórmula maestra en [`docs/performance_model.md`](docs/performance_model.md); con AMP, throughput de tres términos (cómputo + tráfico de memoria + coste por paso, `THROUGHPUT_FITS`, §8) |
+| `src/recommend.py` | Qué batch, estrategia y precisión usar con una red, unas GPU y un tiempo: compara predicciones de `performance_model` (puro); pestaña *Elegir ajustes* de Predictor |
 | `src/analysis/` | Análisis puro (NumPy) de los datos de inspección: curvas, calibración, umbrales, confusión, dinámica, proyección, `compare.py`/`ensemble.py` (comparar y elegir conjuntos de runs), `throughput_model.py`, `block_time.py` (modelo de tres términos bloque a bloque contra la radiografía), `inspection_cost.py` (coste medido del monitor y del modo deep que muestra Launch); lo usa la web |
 | `src/benchmark/` | Benchmark empírico en la máquina real (Facade `BenchmarkChecker`) |
-| `src/jobs/` | Lanzar entrenamientos como procesos aparte (sin Streamlit ni torch): `JobSpec` (validación por lista blanca), `runner` (`launch`/`status`/`stop`, carpeta `jobs/<id>/`), `hardware` (GPU por `nvidia-smi`), `preflight`, `job_queue` + `queue_worker` (cola: un trabajador de instancia única lanza de uno en uno); `paravit train --detach`/`--queue` y `paravit jobs`; `downloads.py` y `benchmarks.py` lanzan igual las descargas y los benchmarks de la web |
-| `src/cli.py`, `src/cli_menu.py`, `src/config_io.py` | CLI Typer, menú interactivo y carga de YAML; lanzadores `paravit.py` / `tfg.py` (alias) |
+| `src/jobs/` | Lanzar entrenamientos como procesos aparte (sin torch): `JobSpec` (validación por lista blanca), `runner` (`launch`/`status`/`stop`, carpeta `jobs/<id>/`), `hardware` (GPU por `nvidia-smi`), `preflight`, `job_queue` + `queue_worker` (cola: un trabajador de instancia única lanza de uno en uno), `sweeps` (barridos: un ajuste, varios valores, sobre la cola); `paravit train --detach`/`--queue` y `paravit jobs`; `downloads.py`, `benchmarks.py` y `reports.py` lanzan igual las descargas, los benchmarks y los informes de la web |
+| `src/log_storage.py` | Cómo se guardan los ficheros grandes de un run: `compact` (eventos a `.jsonl.gz` y repetidos con enlaces duros, sin pérdida; `paravit compact` y al terminar cada entrenamiento) y su lectura; los eventos se buscan con `event_files` y se abren con `open_events`, nunca con `open` |
+| `src/disk_usage.py` | Qué ocupa cada run en `logs/` y `checkpoints/` (cada inodo una vez) y borrado de sus `.pt`, uno a uno y contra la lista que se vio (página Espacio de la web, `src/api/disk.py`) |
+| `src/run_import.py` | Traer runs de otra máquina (zip o carpeta) a `logs/` sin sobrescribir nada; `paravit import` y *Importar runs* en la web |
+| `src/run_notes.py` | Notas y etiquetas del usuario (`logs/run_notes.json`): datos propios, no recalculables; nunca se pisa un fichero que no se entiende |
+| `src/cli.py`, `src/commands.py`, `src/config_io.py` | CLI Typer (`cli_jobs.py`: `paravit jobs`, `--detach` y `--queue`; `cli_estimate.py`: lo que imprime `estimate`; `cli_menu.py`: menú; `cli_common.py`: lo que comparten), la orden de cada script (`build_*_cmd`, pura) y carga de YAML; lanzadores `paravit.py` / `tfg.py` (alias) |
+| `src/saved_comparisons.py`, `src/user_file.py` | Comparaciones guardadas de la web (`logs/comparisons.json`) y el fichero de datos del usuario que comparten con las notas (escritura atómica, candado, copia `.bak`, nunca se pisa lo que no se entiende) |
 | `src/remote/` | `paravit sync`: copia por rsync/ssh (reutiliza una conexión maestra, `BatchMode`, sin contraseñas ni host en el repo) los logs de un clúster a `logs/<env>/`; estado en `jobs/remote/<perfil>.json` que lee `GET /api/live` ([guía](docs/web_v2.md)) |
-| `src/web/` | Dashboard Streamlit: `app.py` orquesta con `st.navigation` (páginas Runs, Run, Launch, Compare, Predictor, Dataset), `tabs/*` con `render(ctx)` (`tabs/run_view/`: resumen y pestañas de la página Run), parsers de logs/CSV; lógica pura de filtros y enlaces en `run_select.py`, veredicto y resumen de cada run en `run_summary.py`/`runs_table.py` (sobre `analysis/verdict.py`), rutas de datos desde los perfiles en `data_paths.py`, lógica de la página Launch en `launch_form.py`, cada run frente a su predicción y su benchmark en `run_check.py` |
-| `src/api/` | API de la web v2 (FastAPI, sin torch; lee `logs/` y solo las rutas de Launch, descargas y benchmarks escriben, con guardia común y `--read-only`, [diseño](docs/web_v2.md)): `schemas.py` (modelos Pydantic), `service.py` (reutiliza la lógica de `src/web/`), `run_health.py` (informe de `paravit health`; los módulos de `src/web` no importan `src.api`), `live_stream.py` (flujo SSE `/stream` de eventos y log para la consola en directo), `explore*.py` y `benchmark_*.py` (Explorar y benchmarks), `app.py` (rutas `/api`, SPA en `/`, solo 127.0.0.1); `paravit web` ([diseño](docs/web_v2.md)) |
-| `frontend/` | Web v2 (Vite + React 19 + TypeScript, pnpm, Tailwind 4, ECharts): portada, Runs, Run, En curso, Comparar, Lanzar, Predictor, datasets y modelos (con Explorar); tipos generados del OpenAPI (`pnpm gen:api`) |
+| `src/runs/` | Leer e interpretar los runs de `logs/` (puro, sin torch), para la API, el informe y la CLI: descubrirlos (`run_registry.py`), lectores de logs/CSV/eventos, estado, veredicto y resumen (`run_summary.py`, sobre `analysis/verdict.py`) y cada run frente a su predicción y su benchmark (`run_check.py`) |
+| `src/views/` | Lo que enseñan las páginas de la web, sin interfaz ni torch: figura de la arquitectura (`arch_figure.py`, también `paravit arch`), comparar (`compare_*.py`), textos y tablas del predictor (`predictor_*.py`) y lógica de Lanzar (`launch_form.py`). Usa `src/runs/`, nunca al revés; ninguna de las dos importa `src.api` |
+| `src/api/` | API de la web v2 (FastAPI, sin torch; lee `logs/` y solo las rutas de Launch, notas, descargas y benchmarks escriben; `classify*.py` clasifica una imagen subida con `scripts/predict.py` en CPU, con guardia común y `--read-only`, [diseño](docs/web_v2.md)): `*_schemas.py` (modelos Pydantic, uno por página), `service.py` (reutiliza la lógica de `src/runs/` y `src/views/`), `run_health.py` (informe de `paravit health`), `live_stream.py` (flujo SSE `/stream` de eventos y log para la consola en directo), `index_store.py` (índice SQLite desechable de los runs terminados, en `~/.cache/paravit/`; la fuente es `logs/`), `explore*.py` y `benchmark_*.py` (Explorar y benchmarks), `error*.py` (pestaña *Errors*: datos, vistas y rutas), `app.py` (rutas `/api`, SPA en `/`, solo 127.0.0.1); `paravit web` ([diseño](docs/web_v2.md)) |
+| `frontend/` | Web v2 (Vite + React 19 + TypeScript, pnpm, Tailwind 4, ECharts): portada, Runs, Run, En curso, Comparar, Lanzar, Predictor, datasets y modelos (con Explorar); tipos generados del OpenAPI (`pnpm gen:api`); `e2e/`: pruebas en Chrome (`pnpm test:e2e`) |
 | `scripts/` | Puntos de entrada por estrategia (`train_single_gpu.py`, `train_ddp.py`, …) + `benchmark.py`, `eval.py`, `predict.py`, `select_ensemble.py`, `compare_predictions.py`, `predictor_architecture_study.py`, `block_time_study.py`, `attention_backend_study.py`, `fixed_cost_study.py`, `op_class_study.py`, `matvit_joint_study.py`, `memory_autocast_study.py`, `build_explore_catalog.py` |
 | `src/slurm.py`, `cluster/` | `paravit train --launcher slurm` (rendezvous `c10d`, mismo comando en todos los nodos), plantillas `cluster/slurm/*.sbatch` y receta Apptainer; [guía](cluster/README.md) |
 | `kaggle/` | Kernels de Kaggle (2 × T4): mosaicos y entrenamientos de PANDA con DDP, y `benchmark_t4/`; [guía](kaggle/README.md) |
@@ -82,7 +89,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
   lleva un comentario con el run del que sale.
 - **El formato de los logs es un contrato con la web.** Las claves en español que parsea
   (`Configuración:`, `threshold óptimo=`, `potencia media`, `RESUMEN`) no se cambian sin actualizar
-  los parsers de `src/web/` y sus tests.
+  los parsers de `src/runs/` y sus tests.
 - **No predecir lo que no se puede contrastar:** cada capacidad nueva del predictor necesita
   medidas reales que la validen, y se separa calibración (in-sample) de validación (out-of-sample).
 
@@ -116,7 +123,8 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
   incompatible con el driver → reinstalar cu118. Detalle en [`docs/infraestructura.md`](docs/infraestructura.md).
 - Los PR de seguridad de Dependabot se abren contra `main` (la rama por defecto), ignorando
   `target-branch`: cambiar la base a `develop` antes de mergear (`gh api -X PATCH repos/{owner}/{repo}/pulls/N -f base=develop`).
-- NCCL no admite dos ranks en la misma GPU; gloo no admite `ReduceOp.AVG`.
+- NCCL no admite dos ranks en la misma GPU; gloo no admite `ReduceOp.AVG`. El grupo se
+  cierra con `close_process_group` (`src/training/process_group.py`): con gloo, salir sin esperar aborta.
 - Los tests y la CI usan torch CPU; no asumir CUDA en tests.
 - PC del autor con 15 GB de RAM: la batería de tests llega a ~4,5 GB; nunca dos a la vez y, en
   local, con `systemd-run --user --scope -p MemoryMax=5G` (el 23/11 `systemd-oomd` cerró la sesión).

@@ -1,7 +1,7 @@
 """Interactive guided menu for the ``paravit`` CLI.
 
 Separated from ``src/cli.py`` (which defines the commands) so each file has a single
-responsibility: ``cli.py`` declares the Typer commands and their pure argv builders,
+responsibility: ``cli.py`` declares the Typer commands,
 this module owns the interactive walkthrough. ``cli.menu()`` is a thin wrapper that
 calls :func:`run_menu`; the import is lazy there, so there is no import cycle.
 """
@@ -12,10 +12,11 @@ import sys
 
 from rich.panel import Panel
 
-from src.cli import (
-    console, ROOT, STRATEGIES, get_strategy, _csv, resolve_dataset_n, _show_prediction,
-    build_train_cmd, build_benchmark_cmd, build_eval_cmd,
-)
+from src.cli import STRATEGIES
+from src.cli_common import ROOT, console, resolve_dataset_n, split_csv
+from src.cli_estimate import show_prediction
+from src.commands import build_benchmark_cmd, build_eval_cmd, build_train_cmd
+from src.training.strategies import get_strategy
 
 
 def _pick(label: str, options: list[str], default: str | None = None,
@@ -125,7 +126,7 @@ def run_menu() -> None:
         console.print(Panel(
             "[bold]1[/] · Estimate (analytic, no GPU)\n[bold]2[/] · Train\n"
             "[bold]3[/] · Benchmark (empirical, real)\n[bold]4[/] · Evaluate on test\n"
-            "[bold]5[/] · Open dashboard\n[bold]0[/] · Exit",
+            "[bold]5[/] · Open the web\n[bold]0[/] · Exit",
             title="ParaViT-Lab — what do you want to do?", border_style="cyan", expand=False))
         choice = Prompt.ask("Choose", choices=["0", "1", "2", "3", "4", "5"], default="1")
 
@@ -133,7 +134,7 @@ def run_menu() -> None:
             return
         if choice == "1":
             strat = Prompt.ask("Strategy", choices=list(STRATEGIES), default="single")
-            _show_prediction(
+            show_prediction(
                 model=_pick("Model", models_l, default="vit_base_patch16_224"),
                 gpu=_pick("GPU", gpus_l, default="Tesla T4"),
                 strategy=strat,
@@ -159,8 +160,8 @@ def run_menu() -> None:
                                                  choices=["fp32", "amp", "tf32", "bf16"], default="fp32")
                 kw["seed"] = _opt_int("Seed (blank = from config)")
                 kw["data_root"] = _opt("Dataset root (blank = from config)") or None
-                kw["layers"] = _csv(_opt("Layers (comma: plot,confusion,batch-monitor,hooks)"))
-                kw["fn"] = _csv(_opt("Fn decorators (comma: timing,energy)"))
+                kw["layers"] = split_csv(_opt("Layers (comma: plot,confusion,batch-monitor,hooks)"))
+                kw["fn"] = split_csv(_opt("Fn decorators (comma: timing,energy)"))
                 if spec.torchrun:
                     nnodes = IntPrompt.ask("Number of nodes", default=1)
                     kw["nnodes"] = nnodes
@@ -171,9 +172,9 @@ def run_menu() -> None:
             _confirm_run(build_train_cmd(strat, config, **kw))
         elif choice == "3":
             models = [_pick_model("Model")]
-            bsizes = [int(x) for x in (_csv(Prompt.ask("Batch sizes (comma)", default="32,64")) or [])]
+            bsizes = [int(x) for x in (split_csv(Prompt.ask("Batch sizes (comma)", default="32,64")) or [])]
             ep = IntPrompt.ask("Epochs (for the time estimate)", default=30)
-            traces = _csv(Prompt.ask("Trace modes (comma: off,simple,deep)", default="off,simple"))
+            traces = split_csv(Prompt.ask("Trace modes (comma: off,simple,deep)", default="off,simple"))
             kw = {}
             if Confirm.ask("Advanced options (config, dataset path, precision, study, NFS, device)?",
                            default=False):
@@ -205,7 +206,6 @@ def run_menu() -> None:
                 kw["max_batches"] = _opt_int("Max batches (blank = all)")
             _confirm_run(build_eval_cmd(ckpt, config, split=split, **kw))
         elif choice == "5":
-            port = IntPrompt.ask("Port", default=8501)
-            _confirm_run([sys.executable, "-m", "streamlit", "run", "src/web/app.py",
-                          "--server.port", str(port)])
+            port = IntPrompt.ask("Port", default=8600)
+            _confirm_run([sys.executable, "paravit.py", "web", "--port", str(port)])
         console.print()   # blank line before the menu shows again

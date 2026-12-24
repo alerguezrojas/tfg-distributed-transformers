@@ -3,7 +3,7 @@ ejemplos y los mejores runs de cada dataset registrado.
 
 Solo lectura y sin torch. Qué es cada dataset sale de tres sitios: el registro (clases, tarea,
 canales; lo lee ``profiles.ProfileStore.catalog`` en un proceso aparte), ``src/data/cards.py``
-(tamaños de referencia, licencia, fuente) y los ficheros de esta máquina (``src/web/dataset_local``),
+(tamaños de referencia, licencia, fuente) y los ficheros de esta máquina (``src/explore/dataset_local``),
 que mandan cuando están. Los runs salen de las mismas filas que la tabla de Runs. El nombre del
 dataset solo se busca en el registro y el índice de clase solo se compara con su número de
 clases: nada del cliente forma parte de una ruta.
@@ -19,19 +19,20 @@ from typing import Any
 import numpy as np
 
 from src.api import dataset_schemas as ds
-from src.api import schemas
+from src.api import run_schemas
 from src.api.best import best_by_dataset, primary_name, top_runs
 from src.api.profiles import ProfileStore
 from src.api.service import RunStore, state_label
 from src.data.cards import DatasetCard, card_of
 from src.explore.local import DATASET_BYTES
-from src.i18n import fmt_int, tr
-from src.web import dataset_local as local
-from src.web.data_paths import FAMILY_KEY, bigearthnet_paths, dataset_location, root_key
-from src.web.dataset_stats import class_distribution_approximate
-from src.web.dataset_view import inspect_dir_of, val_class_counts
-from src.web.run_meta import RunMeta, long_name_text, metric_info
-from src.web.run_registry import RunInfo
+from src.i18n import fmt_int, pct, tr
+from src.explore import copies
+from src.explore import dataset_local as local
+from src.explore.data_paths import FAMILY_KEY, bigearthnet_paths, dataset_location, root_key
+from src.explore.dataset_stats import class_distribution_approximate
+from src.explore.dataset_view import inspect_dir_of, val_class_counts
+from src.runs.run_meta import RunMeta, long_name_text, metric_info
+from src.runs.run_registry import RunInfo
 
 MAX_BEST = 8
 _IMAGE_CACHE = 64
@@ -340,7 +341,7 @@ class DatasetCatalog:
             sizes=sizes, size_source=size_source, external=card.external,
             facts=self._facts(info, card, data), links=_links(card), data=data,
             distribution=self._distribution(info, card, found),
-            examples=self._example_list(info, card, found, images),
+            examples=self._example_list(info, card, found, images), copies=_copies(name),
             runs=self._runs(info, rows))
 
     def _facts(self, info: Info, card: DatasetCard, data: ds.DatasetData) -> list[ds.DatasetFact]:
@@ -499,7 +500,7 @@ class DatasetCatalog:
 
     # runs
 
-    def _runs(self, info: Info, rows: list[schemas.RunRow]) -> ds.DatasetRuns:
+    def _runs(self, info: Info, rows: list[run_schemas.RunRow]) -> ds.DatasetRuns:
         mine = [r for r in rows if r.dataset == info.name]
         ranked = top_runs(rows, info.name, MAX_BEST)
         if ranked is None:
@@ -512,6 +513,47 @@ class DatasetCatalog:
             best=[ds.DatasetRunRow(run_id=r.id, title=r.title, model=r.model, started_at=r.started_at,
                                    best_val=r.best_val, test=r.test, state=r.state, state_label=state_label(r.state))
                   for r in top])
+
+
+#: What is published about a dataset and the search cannot see (docs/datasets/copias.md).
+_KNOWN_LEAKS = {"medmnist_derma": (
+    "By lesion there are many more: 886 images of lesions that are both in train and in test "
+    "(Abhishek et al., 2025).",
+    "Por lesión son muchas más: 886 imágenes de lesiones que están a la vez en train y en test "
+    "(Abhishek et al., 2025).")}
+
+
+def _copies_reading(splits: list[ds.SplitCopies]) -> str:
+    """What the copies in train mean for the metrics of validation (it ranks the runs) and test."""
+    held = [s for s in splits if s.in_train is not None]
+    if not any(s.in_train for s in held):
+        return tr("No copy of a test or validation sample was found in train.",
+                  "No se ha encontrado en train ninguna copia de las muestras de test o validación.")
+    if all(s.in_train * 100 < s.n for s in held):
+        return tr("Copies found in train: {n}, less than 1% of test and of validation. They are unlikely to "
+                  "change the metrics.",
+                  "Copias encontradas en train: {n}, menos del 1 % de test y de validación. Es poco probable que "
+                  "cambien las métricas.", n=fmt_int(sum(s.in_train for s in held)))
+    shares = {s.split: pct(fmt_int(100 * s.in_train / s.n, 0 if s.in_train * 10 >= s.n else 1)) for s in held}
+    names = {"test": tr("{p} of test", "el {p} de test"), "val": tr("{p} of validation", "el {p} de validación")}
+    parts = tr(" and ", " y ").join(names[k].format(p=shares[k]) for k in ("test", "val") if k in shares)
+    return tr("At least {parts} has a copy in train: getting those right is partly memory, so the metrics may be "
+              "better than they should.",
+              "Al menos {parts} tiene una copia en train: acertar esas muestras es en parte memoria, así que las "
+              "métricas pueden salir mejor de lo debido.", parts=parts)
+
+
+def _copies(name: str) -> ds.DatasetCopies | None:
+    found = copies.report(name)
+    if found is None:
+        return None
+    splits = [ds.SplitCopies(split=s, n=c["n"], copies=c["copies"],
+                             in_train=None if s == "train" else len(c["in_train"]))
+              for s, c in found["splits"].items()]
+    note = _KNOWN_LEAKS.get(name)
+    return ds.DatasetCopies(reading=" ".join([_copies_reading(splits), *([tr(*note)] if note else [])]),
+                            groups=found["groups"], different_label=found["different_label"],
+                            splits=splits)
 
 
 def _links(card: DatasetCard) -> list[ds.DatasetLink]:

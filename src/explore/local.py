@@ -5,8 +5,8 @@ import os
 from pathlib import Path
 
 from src.data.cards import CARDS
-from src.web import dataset_local
-from src.web.data_paths import active_dataset_folder
+from src.explore import dataset_local
+from src.explore.data_paths import active_dataset_folder
 
 WEIGHTS = "model.safetensors"        # the file timm looks for first
 _PREFIX = "models--timm--"

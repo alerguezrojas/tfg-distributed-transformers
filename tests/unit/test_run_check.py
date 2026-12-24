@@ -1,4 +1,4 @@
-"""Un run frente a su predicción y a un benchmark de la misma configuración (src/web/run_check.py):
+"""Un run frente a su predicción y a un benchmark de la misma configuración (src/runs/run_check.py):
 el benchmark solo vale si es la misma red, GPU, resolución, batch y precisión, y cada cifra sale de
 lo que dicen el informe y el run, sin rellenar huecos."""
 from __future__ import annotations
@@ -8,12 +8,12 @@ import dataclasses
 import pandas as pd
 import pytest
 
-from src.web.run_check import (
+from src.runs.run_check import (
     Measured, RunMeasures, check_rows, counts_every_gpu, match_benchmark, report_img_size,
     run_measures, typical,
 )
-from src.web.run_estimate import RunEstimate, RunEstimateInputs
-from src.web.run_prediction import machine_gpu
+from src.runs.run_estimate import RunEstimate, RunEstimateInputs
+from src.runs.run_prediction import machine_gpu
 
 RUN = RunEstimateInputs(
     model="vit_base_patch16_224.augreg2_in21k_ft_in1k", dataset="panda", strategy="single",

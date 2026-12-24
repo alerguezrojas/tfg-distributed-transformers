@@ -1,10 +1,10 @@
-"""Helpers puros de las vistas clínicas del Inspector (src/web/inspector_stats.py)."""
+"""Helpers puros de las vistas clínicas del Inspector (src/views/inspector_stats.py)."""
 import numpy as np
 import pytest
 
 from src.analysis import (calibration_curve_stats, load_groups, metrics_with_ci,
-                          operating_point, per_class_calibration, subgroup_metrics)
-from src.web import inspector_stats as s
+                          operating_point)
+from src.views import inspector_stats as s
 from tests.fixtures.make_inspect_fixture import make_inspect_fixture
 
 
@@ -23,10 +23,7 @@ def _multiclass(n=300, c=4, seed=1):
     return e / e.sum(axis=1, keepdims=True), y
 
 
-def test_fmt_ci_and_note():
-    assert s.fmt_ci(0.9123, 0.8871, 0.9345) == "0.912 [0.887, 0.934]"
-    assert s.fmt_ci(0.5, float("nan"), float("nan")) == "0.500"
-    assert s.fmt_ci(float("nan"), 0.1, 0.2) == "-"
+def test_ci_note():
     assert s.ci_note(1000) == "95% CI, percentile bootstrap, n=1,000 resamples (seed 0)."
 
 
@@ -52,9 +49,7 @@ def test_class_ci_multilabel_and_multiclass():
     pl = np.clip(yl * 0.5 + rng.random((200, 3)) * 0.5, 0, 1)
     cl = s.class_ci(pl, yl, "multilabel", 0.5, 40)
     assert set(cl[0]) == {"auc", "ap", "f1", "sensitivity", "specificity"}
-    col = s.ci_column(cl, "auc")
-    assert len(col) == 3 and all("[" in v for v in col)
-    assert s.ci_column(cis, "f1") == ["-"] * 4
+    assert len(cl) == 3
 
 
 def test_clinical_report_fixed_matches_operating_point():
@@ -126,16 +121,10 @@ def test_clinical_report_multiclass_is_one_vs_rest_and_degenerate_class():
     assert out["ok"] is False and "no positive" in out["reason"]
 
 
-def test_confusion_and_point_frames():
+def test_clinical_counts_cover_every_sample():
     p, y = _binary()
     r = s.clinical_report(p, y, 0, "fixed", threshold=0.5, n_boot=50)
-    cm = s.confusion_2x2(r["counts"])
-    assert cm.to_numpy().sum() == len(y)
-    assert cm.loc["Actual positive", "Predicted positive"] == r["counts"]["tp"]
-    assert cm.loc["Actual negative", "Predicted positive"] == r["counts"]["fp"]
-    tab = s.point_frame(r)
-    assert list(tab["Metric"])[:2] == ["Sensitivity (recall)", "Specificity"]
-    assert all("[" in v for v in tab["Value"])
+    assert sum(r["counts"][k] for k in ("tp", "fp", "fn", "tn")) == len(y)
 
 
 def test_interpret_slope_and_citl():
@@ -162,17 +151,6 @@ def test_slope_interpretation_on_synthetic_overconfident_model():
     assert s.interpret_slope(st["slope"], st["slope_se"])[0] == "over"
 
 
-def test_calibration_class_table():
-    p, y = _multiclass()
-    pc = per_class_calibration(p, y, "multiclass", 10)
-    st = calibration_curve_stats(p, y, "multiclass")
-    df = s.calibration_class_table([f"c{i}" for i in range(4)], pc, st, [0.1, 0.2, 0.3, 0.4])
-    assert list(df.columns) == ["Class", "Positives", "ECE", "MCE", "Brier", "ACE (equal mass)",
-                                "Slope", "Intercept (CITL)"]
-    assert len(df) == 4 and df["Positives"].sum() == len(y)
-    assert "ACE (equal mass)" not in s.calibration_class_table(["a"] * 4, pc, st).columns
-
-
 def test_bin_groups():
     assert s.bin_groups(np.array(["F", "M", "F"])).tolist() == ["F", "M", "F"]
     few = s.bin_groups(np.array([1, 2, 1, 3]))
@@ -182,23 +160,6 @@ def test_bin_groups():
     withnan = s.bin_groups(np.array([np.nan, 1.0, 2.0] + list(range(20))), 3)
     assert withnan[0] == "missing"
     assert s.bin_groups(np.array([1.0, np.nan, 2.0]))[1] == "missing"
-
-
-def test_subgroup_frames():
-    p, y = _binary(300)
-    groups = np.where(np.arange(300) % 3 == 0, "F", "M").astype(object)
-    groups[:5] = "rare"
-    res = subgroup_metrics(p, y, "binary", groups, min_size=20, n_boot=30)
-    df = s.subgroup_frame(res)
-    assert df["Group"].tolist() == ["All samples", "F", "M", "rare"]
-    assert df.loc[3, "n"] == "5 (small)" and "[" not in df.loc[3, "AUC"]   # pequeño: sin IC
-    assert "[" in df.loc[1, "AUC"]
-    gap = s.gap_frame(res)
-    assert list(gap["Metric"]) == ["AUC", "F1", "Sensitivity", "Specificity", "ECE"]
-    assert (gap["Gap (max - min)"] >= 0).all()
-    assert set(gap["Best group"]) <= {"F", "M"}
-    one = s.gap_frame(subgroup_metrics(p, y, "binary", np.zeros(300, int), min_size=20))
-    assert one["Gap (max - min)"].isna().all() and (one["Best group"] == "-").all()
 
 
 def test_load_groups(tmp_path):

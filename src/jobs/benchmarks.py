@@ -12,6 +12,7 @@ import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from src import commands
 from src.jobs import hardware, job_queue, preflight, runner
 from src.jobs.spec import RANGES, JobSpec
 
@@ -64,8 +65,7 @@ class BenchSpec:
 
     def command(self) -> list[str]:
         """The argv. The GPU is pinned with ``CUDA_VISIBLE_DEVICES``, so the script sees it as 0."""
-        from src import cli                            # lazy: cli imports this package
-        cmd = cli.build_benchmark_cmd(
+        cmd = commands.build_benchmark_cmd(
             [self.model] if self.model else None, sorted(set(self.batch_sizes)), EPOCHS,
             ["off", "simple"] if self.tracing else ["off"], config=self.config,
             precision=self.precision, compare_precision=self.compare_precision,

@@ -6,14 +6,14 @@
 
 ## Estado actual
 
-> Actualizado el 23/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 24/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.16.1** (23/12/2026; la 1.16.0 más la documentación al día), con todo el trabajo de la web en `main`. No
+**Dónde estamos:** publicada la **1.17.0** (24/12/2026), con todo el trabajo de la web en `main`. No
 queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
 
@@ -25,9 +25,32 @@ cambió el código).
    *Comparar* y *En curso*. También explorar y descargar, benchmarks desde *Lanzar*, cada run frente a
    su predicción y su benchmark, y la red en 3D como figura de la arquitectura
    ([`diseno_red3d.md`](diseno_red3d.md)).
-   **Siguiente:** (a) el **índice en SQLite** para que la web arranque al momento, evaluado y medido
-   ([`research/web_datos_y_despliegue.md`](research/web_datos_y_despliegue.md)); (b) notas y etiquetas en
-   los runs, con las diferencias de configuración; (c) recomendador de configuración con el predictor.
+   **Hecho en la 1.17.0:** el **índice en SQLite** ([`web_v2.md`](web_v2.md), "Índice de
+   runs"): con 277 runs, la web tiene la lista en 1,3 s en vez de 12. También **los logs ocupan menos**
+   (`paravit compact`, "Espacio en disco"): eventos comprimidos y ficheros repetidos guardados una vez, sin
+   perder datos y de forma automática al terminar cada entrenamiento; de 1,76 a 1,07 GB. Y **notas y
+   etiquetas** en los runs, con lo que cambió respecto al anterior y los filtros de la lista en la dirección.
+   Los entrenamientos nuevos guardan **menos *embeddings*** (`monitor.embeddings_every`): alrededor de un
+   tercio de lo que ocupaban.
+   **Hecho el 23/12 (en `develop`, sin publicar; el autor pidió trabajar en las doce propuestas):** barridos
+   (#465), *Elegir ajustes* en el predictor (#466), probar una imagen (#470), comparaciones guardadas (#468),
+   informe desde la web (#463), aviso con una nota sin guardar (#462), página *Espacio* con borrado de
+   checkpoints (#469), importar runs y puesto del run (#467), estudio de convergencia (#471), panel de
+   Streamlit retirado (#472, su código queda en la etiqueta `v1.16.1`), fallos intermitentes de las pruebas
+   de FSDP (#464 y #473, cierran #457) y `src/web` repartido en `src/runs`, `src/views` y `src/explore`.
+   También las pruebas en un navegador real (`frontend/e2e/`, trabajo `browser` de la CI).
+   Y los ficheros más grandes divididos: `schemas.py` en `*_schemas.py`, `errors.py` en `error_*.py` y `cli.py`
+   en `cli_*.py` y `commands.py`. Con eso están las doce, publicadas en la 1.17.0.
+   **Corregido (24/12):** el batch que sugiere `--convergence-study`, que salía siempre 8; ahora usa la fórmula
+   del artículo tras el mini-entrenamiento. *Predictor > Benchmark* lo enseña en los informes nuevos.
+   El mismo estudio usaba pesos aleatorios y un *learning rate* sugerido con mucho ruido: corregidos los dos.
+   **Copias entre particiones (24/12):** 89 de las 1590 biopsias de test de PANDA tienen un corte casi igual en
+   train; los modelos las aciertan más, pero el QWK solo baja 0,002 de media al quitarlas
+   ([`copias.md`](datasets/copias.md)). **Decisión del autor:** si las próximas particiones deben agruparlas.
+   **Alertas de colapso (24/12):** un entrenamiento con `--monitor` avisa si la atención o los tokens de un bloque
+   colapsan, y con `--xray` si una capa queda con casi todas las neuronas apagadas. Ningún aviso en los 53 runs
+   guardados; en cinco de los seis colapsos provocados, desde el batch 51; en Swin no se detecta ([`inspeccion.md`](inspeccion.md)).
+   **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
    títulos (paquete nuevo: pedir permiso); y para qué quiere alojar la web (uso propio, enseñarla o las
@@ -76,8 +99,8 @@ cambió el código).
    pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
 5. **Pendiente del autor:** explicación de cada página de la web para el tutor. El apartado de
    HistoEncoder por hospital se decide cuando se retome el artículo.
-6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
-   desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
+6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía,
+   Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
 **Estado de VERODE (19/12, tarde):** sin trabajos en cola; los del 18 y el 19/12 terminaron y sus
 datos están en el repo (los de MatViT, en `logs/verode/medmnist_path/`). PathMNIST está en
@@ -977,14 +1000,15 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
         gradientes, actualización residual y entropía de la atención (ViT y Swin), con lectura
         automática; eventos `architecture`/`activations` (Inspector → *Architecture*). Ninguna
         herramienta del [estudio](research/herramientas_comparables.md) lo hace en vivo.
-  - [ ] Rango efectivo de las representaciones y alerta de colapso de la atención.
+  - [x] Rango efectivo de las representaciones y alerta de colapso de la atención (24/12/2026).
   - [ ] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018).
   - [x] Informe exportable de un run (HTML) con la lista TRIPOD+AI: `paravit report`;
         falta CLAIM y los subgrupos (dependen de los metadatos del dataset del tutor).
   - [x] Agregación por semilla en la comparación de runs (media y banda): *Compare* agrupa los
-        runs que solo difieren en la semilla (`src/web/seed_agg.py`).
+        runs que solo difieren en la semilla (`src/runs/seed_agg.py`).
   - [ ] Métricas por *rank* en DDP (rezagados; cómputo frente a comunicación).
-  - [ ] Duplicados y fuga entre particiones (hash/embeddings; por paciente).
+  - [x] Duplicados y fuga entre particiones: `paravit copies` y página del dataset (24/12,
+        [copias.md](datasets/copias.md)). Falta BigEarthNet.
   - [ ] Perfil puntual con `torch.profiler` (traza Perfetto) y exportador opcional a TensorBoard.
 - [ ] Esquema estándar de cada medida: huella de hardware y software, configuración, throughput
       estable, pico de VRAM, potencia y **espera del DataLoader** (nuevos eventos del flujo).
@@ -1009,11 +1033,13 @@ Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/1
       cuándo, y si el LLRD hace lo que se espera (01/12, [estudio_capas.md](estudio_capas.md): el
       paso sigue al LLRD al 92-96 % en ViT; el ajuste fino cambia poco y sobre todo arriba).
       Falta comparar resoluciones.
-- [ ] Alerta de colapso (rango efectivo bajo o entropía de la atención cerca de cero), con
-      umbrales sacados de runs reales; el cálculo del rango ya está, falta la alerta (ver Fase 4).
+- [x] Alerta de colapso (24/12/2026): atención que se vuelve uniforme y rango efectivo < 2, con
+      umbrales sacados de runs reales ([inspeccion.md](inspeccion.md)). La entropía cercana a cero no
+      sirve de señal: en los colapsos provocados aparece suelta.
 - [ ] Activaciones muertas o saturadas por capa (fracción de valores casi nulos tras GELU/ReLU).
       La medida por neurona ya se captura en la radiografía (`units_off`: unidades que no pasan
-      de 0 en ningún token, tras cada activación); falta la alerta y umbrales con runs reales.
+      de 0 en ningún token, tras cada activación) y avisa por encima del 95 % (`units_off`,
+      24/12/2026). Falta la saturación.
 - [x] **Radiografía de un run** (08/12/2026, PR #380, #384, #385, #387;
       [diseno_radiografia.md](diseno_radiografia.md)): con `--xray`, cuatro imágenes bloque a
       bloque (energía y cambio de cada token, atención por cabeza y *rollout*) y un paso real

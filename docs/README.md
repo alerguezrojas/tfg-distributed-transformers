@@ -11,7 +11,7 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Primeros pasos](primeros_pasos.md) | Instalación, primer entrenamiento, mapa del código y protocolo para comparar modelos |
 | [Guía de uso](guia_de_uso.md) | Comandos, configuración, estrategias, artefactos, web y solución de problemas |
 | [Configuraciones](../configs/README.md) | Qué fichero de `configs/` usar en cada caso |
-| [Datasets](datasets/README.md) | Cómo se describe y se añade un dataset. Fichas: [BigEarthNet-S2](datasets/bigearthnet.md), [MedMNIST](datasets/medmnist.md), [PANDA](datasets/panda.md) y, para validación externa, [SICAPv2](datasets/sicapv2.md) y [Arvaniti](datasets/arvaniti.md) |
+| [Datasets](datasets/README.md) | Cómo se describe y se añade un dataset. Fichas: [BigEarthNet-S2](datasets/bigearthnet.md), [MedMNIST](datasets/medmnist.md), [PANDA](datasets/panda.md) y, para validación externa, [SICAPv2](datasets/sicapv2.md) y [Arvaniti](datasets/arvaniti.md). [Copias entre train y test](datasets/copias.md) |
 | [Modelos](modelos/README.md) | Cómo se elige y se añade un modelo, sonda lineal frente a ajuste fino, y licencias |
 | [Infraestructura](infraestructura.md) | Máquinas usadas, lanzamiento en cada entorno y errores conocidos |
 | [Clúster con Slurm](../cluster/README.md) | Lanzador, plantillas y receta de Apptainer |
@@ -30,7 +30,6 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Eventos](eventos.md) | Esquema de `events_*.jsonl` y del manifiesto de cada run |
 | [Web](web_v2.md) | Arquitectura, API, sistema visual y cómo desarrollarla |
 | [Idiomas de la web](web_idiomas.md) | Glosario y reglas de traducción |
-| [Panel clásico](panel_streamlit.md) | Manual del panel de Streamlit, que convive con la web |
 
 ## Resultados
 

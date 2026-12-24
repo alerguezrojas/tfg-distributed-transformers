@@ -14,7 +14,7 @@ from src.api.app import ROOT, create_app  # noqa: E402
 from src.api.service import LAYER_METRICS, valid_run_id  # noqa: E402
 from src.analysis import layer_study as ls  # noqa: E402
 from src.api import inside  # noqa: E402
-from src.web.events_reader import RunState  # noqa: E402
+from src.runs.events_reader import RunState  # noqa: E402
 
 STAMP = "01122026_100000"
 BLOCKS = [f"backbone.blocks.{i}" for i in range(3)]
@@ -105,6 +105,8 @@ def test_a_run_in_progress_keeps_one_state_not_one_per_write(client):
 def test_warm_reads_every_run_once_in_each_language(client, monkeypatch):
     from src.api import service
 
+    # A run written today is read again every _BUCKET_S seconds: here the clock must not decide.
+    monkeypatch.setattr(service, "_BUCKET_S", 10**12)
     store = client.app.state.store
     store.warm().join(timeout=30)
     seen = []
@@ -395,9 +397,9 @@ def test_api_does_not_load_torch():
     code = ("import sys, pkgutil, importlib, src.api\n"
             "for m in pkgutil.walk_packages(src.api.__path__, 'src.api.'):\n"
             "    importlib.import_module(m.name)\n"
-            "print('torch' in sys.modules, 'timm' in sys.modules, 'streamlit' in sys.modules)")
+            "print('torch' in sys.modules, 'timm' in sys.modules)")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
-    assert out.stdout.split() == ["False", "False", "False"]
+    assert out.stdout.split() == ["False", "False"]
 
 
 def test_frontend_openapi_is_in_sync():
@@ -408,7 +410,7 @@ def test_frontend_openapi_is_in_sync():
 
 
 def test_architecture_svg_escapes_quotes_in_the_model_name():
-    from src.web.arch_figure import _attr
+    from src.views.arch_figure import _attr
     assert _attr('x" onload="alert(1)') == "x&quot; onload=&quot;alert(1)"
     assert _attr("a<b&c") == "a&lt;b&amp;c"
 
@@ -438,7 +440,7 @@ def test_run_page_names_the_metric_the_table_and_verdict_use(tmp_path):
     assert d["curves"][0]["val_metric"] == pytest.approx(0.039)
 
 
-def test_weight_norm_is_on_a_log_scale_like_in_the_study_and_streamlit(client):
+def test_weight_norm_is_on_a_log_scale_like_in_the_study(client):
     by_key = {m["key"]: m for m in client.get(f"/api/runs/{STAMP}/layers").json()["metrics"]}
     assert by_key["weight_norm"]["log"] is True
     assert "weight_norm" in ls.LOG_METRICS
@@ -501,7 +503,7 @@ def test_security_headers_with_the_hash_of_the_inline_script(tmp_path):
         csp = h["content-security-policy"]
         assert f"script-src 'self' 'sha256-{digest}'" in csp
         for part in ("default-src 'self'", "style-src 'self' 'unsafe-inline'",
-                     "img-src 'self' data:", "font-src 'self'", "object-src 'none'",
+                     "img-src 'self' data: blob:", "font-src 'self'", "object-src 'none'",
                      "base-uri 'none'", "frame-ancestors 'none'", "connect-src 'self'"):
             assert part in csp
         assert "unsafe-eval" not in csp and "script-src 'self' 'unsafe-inline'" not in csp

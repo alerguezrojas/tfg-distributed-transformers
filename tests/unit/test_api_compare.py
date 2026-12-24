@@ -1,7 +1,7 @@
 """API de la página Compare (src/api/compare.py): runs de juguete de PANDA en una carpeta temporal.
 
 Cada run tiene su ``run_start`` (semilla, estrategia), un CSV de épocas y, si hace falta, columnas de
-energía. Se comprueba que los números coinciden con la lógica que ya usa la página de Streamlit
+energía. Se comprueba que los números coinciden con la lógica común de ``src/runs`` y ``src/views``
 (``summary_frame``, ``metric_matrix``, ``compare_sentence``): no hay cálculos duplicados.
 """
 from __future__ import annotations
@@ -105,14 +105,14 @@ def test_table_best_values_and_hidden_columns(client):
     assert rows["Energy (kWh)"][0] == "0.004" and rows["Energy (kWh)"][2] == "-"
 
 
-def test_table_is_the_one_of_the_streamlit_page(root):
+def test_table_is_the_one_of_summary_frame(root):
     """The cells are those of ``summary_frame`` (only the status and the time are worded for the
     web v2)."""
-    from src.web.compare_headline import series_entries
-    from src.web.compare_summary import summary_frame
-    from src.web.log_parser import load_epoch_frame
-    from src.web.run_meta import QWK
-    from src.web.seed_agg import build_series
+    from src.views.compare_headline import series_entries
+    from src.views.compare_summary import summary_frame
+    from src.runs.log_parser import load_epoch_frame
+    from src.runs.run_meta import QWK
+    from src.runs.seed_agg import build_series
 
     store = RunStore(root)
     runs = compare.resolve_runs(store, f"{A},{B},{C}")

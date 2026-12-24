@@ -40,6 +40,7 @@ class DatasetCard:
     positive_label: int = 0                     # binary: the label of the files that is the positive class
     primary_metric: str | None = None           # key of the metric the web ranks its runs by (qwk | auc | f1)
     in_memory: bool = False                     # loaded whole into memory: no file read per image
+    default_mosaics: str | None = None          # tile mosaics: the folder used without data.mosaics
 
     @property
     def total(self) -> int:
@@ -57,15 +58,18 @@ _CARDS = (
         license="CC BY-NC-SA 4.0",
         source="Bulten et al., PANDA challenge (Nature Medicine 2022)",
         url="https://doi.org/10.1038/s41591-021-01620-2", doc="panda.md",
-        providers=("radboud", "karolinska"), input_size=512, primary_metric="qwk"),
+        providers=("radboud", "karolinska"), input_size=512, primary_metric="qwk",
+        default_mosaics="mosaics_l1_16x256"),
     DatasetCard(
         "sicapv2", "slide", (("test", 155),), license="CC BY 4.0",
         source="Silva-Rodriguez et al., SICAPv2 (Comput. Methods Programs Biomed. 2020)",
-        url="https://data.mendeley.com/datasets/9xxm58dvs3", doc="sicapv2.md", input_size=512, external=True, primary_metric="qwk"),
+        url="https://data.mendeley.com/datasets/9xxm58dvs3", doc="sicapv2.md", input_size=512, external=True, primary_metric="qwk",
+        default_mosaics="mosaics_36x256"),
     DatasetCard(
         "arvaniti_tma", "core", (("test", 886),), license="CC0 1.0",
         source="Arvaniti et al., Gleason grading of tissue microarrays (Sci. Rep. 2018)",
-        url="https://doi.org/10.7910/DVN/OCYCMP", doc="arvaniti.md", input_size=512, external=True, primary_metric="qwk"),
+        url="https://doi.org/10.7910/DVN/OCYCMP", doc="arvaniti.md", input_size=512, external=True, primary_metric="qwk",
+        default_mosaics="mosaics_36x256"),
     DatasetCard(
         "medmnist_breast", "image", (("train", 546), ("val", 78), ("test", 156)),
         license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); Al-Dhabyani et al., 2020",

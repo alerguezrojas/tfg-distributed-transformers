@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from src import cli
+from src import commands
 from src.jobs import hardware, runner
 from src.jobs.preflight import preflight
 from src.jobs.spec import JobSpec
@@ -31,7 +31,7 @@ NO_PROFILE = lambda *a, **k: None  # noqa: E731
 def fake_cmd(monkeypatch):
     """Sustituye el comando de entrenamiento por uno falso (``box['cmd']``)."""
     box = {"cmd": OK}
-    monkeypatch.setattr(cli, "build_train_cmd", lambda *a, **k: list(box["cmd"]))
+    monkeypatch.setattr(commands, "build_train_cmd", lambda *a, **k: list(box["cmd"]))
     return box
 
 

@@ -198,8 +198,8 @@ Con el flujo de eventos activo, el builder suscribe también un `AlertMonitor`
 (`src/training/alerts.py`, contrato en [inspeccion.md](inspeccion.md#alertas)) **después** del
 sink, de modo que cada alerta sigue al `epoch_end` que la origina. Las reglas son funciones puras
 (`check_*`, sin torch); el monitor las alimenta con los resultados de época, el *batch hook* (solo
-si el `Trainer` ya tiene alguno) y los eventos `system` y `layers`, a los que accede con
-`JsonlEventSink.subscribe` sin acoplar el muestreador ni el monitor de capas. Emite un evento
+si el `Trainer` ya tiene alguno) y los eventos `system`, `layers`, `activations` y `xray`, a los que accede con
+`JsonlEventSink.subscribe` sin acoplar el muestreador ni los monitores. Emite un evento
 `alert` por hallazgo nuevo y lo re-arma cuando la condición desaparece. Es un observador más:
 no puede detener el entrenamiento ni cambiar sus números.
 
@@ -210,7 +210,7 @@ Con `--monitor` (o `monitor.enabled`), el builder suscribe dos observadores más
 
 - `PredictionMonitor`: elige con su propia semilla un subconjunto de validación (equilibrado por
   clase si el dataset expone `targets`) y, tras cada época, guarda sus probabilidades, la pérdida
-  por imagen, la entrada de la última capa lineal (*embedding*) y Grad-CAM de un panel, además de
+  por imagen, la entrada de la última capa lineal (*embedding*, que solo conservan algunas épocas) y Grad-CAM de un panel, además de
   las probabilidades de toda la validación. Trabaja en `on_epoch_end`, fuera del tiempo medido, con
   el modelo desenvuelto de DDP y en modo `eval`, y restaura el modo al terminar.
 - `LayerStatsMonitor`: *batch hook* que mide por grupo de capas la norma del gradiente, la de los
@@ -290,7 +290,7 @@ en la GPU. Los números medidos están en la [guía de uso](guia_de_uso.md#memor
 
 ## Análisis de la inspección (`src/analysis/`)
 
-Paquete **puro** (solo NumPy: sin torch, sin Streamlit, sin GPU) con el que la web analiza en CPU
+Paquete **puro** (solo NumPy: sin torch ni GPU) con el que la web analiza en CPU
 los `.npz` del directorio `inspect_<ts>/` ([contrato](inspeccion.md)). El terminal guarda datos en
 bruto; aquí se calculan las vistas. Un módulo por pregunta:
 
@@ -312,13 +312,12 @@ guardan (float16 incluido). Una clase sin positivos o sin negativos da NaN, nunc
 Los tests usan un generador de directorios sintéticos
 (`tests/fixtures/make_inspect_fixture.py`) que cumple exactamente el contrato.
 
-La página **Run** de la web (`src/web/tabs/run_view/`, vistas en `src/web/tabs/inspector/`, un módulo por vista) la consume:
-`src/web/inspector_data.py` reúne los helpers puros (tablas de muestras, matrices de capas,
-superposición de Grad-CAM, descubrimiento de runs) y `EventsFollower` guarda, acotados, los
+La API de la web (`src/api/error*.py`, `monitor_views.py`, `training.py`) lo consume:
+`src/runs/inspector_data.py` reúne los helpers puros (tablas de muestras, matrices de capas,
+superposición de Grad-CAM) y `EventsFollower` guarda, acotados, los
 eventos `system`, `layers`, `histograms` (pesos y gradientes), `monitor_start`, `inspection` y `alert`.
-`src/web/inspector_stats.py` reúne los helpers puros de las vistas clínicas (IC, punto de operación,
-subgrupos, interpretación de la calibración). Solo la pestaña abierta de *Run* se calcula en cada
-refresco, y dentro de ella la vista elegida. `tests/fixtures/make_inspector_run.py` genera un run completo
+`src/views/inspector_stats.py` reúne los helpers puros de las vistas clínicas (IC, punto de operación,
+subgrupos, interpretación de la calibración). `tests/fixtures/make_inspector_run.py` genera un run completo
 (eventos + `inspect_<ts>/`) para los tests.
 
 ---
@@ -331,7 +330,7 @@ carpeta o sello; leer los eventos), `evaluation.py` (estadística con `src/analy
 elegida), `figures.py` (plotly), `tripod.py` (lista TRIPOD+AI y su estado por ítem), `render.py`
 (HTML, tablas y estilo, sin plantillas ni recursos externos) y `report.py` (secciones y
 `build_report`/`write_report`). Reutiliza `parse_event`, `system_frames`, `energy_wh` y los
-helpers de imagen de `src/web/`. Tests: `tests/unit/test_reporting.py`.
+helpers de imagen de `src/runs/`. Tests: `tests/unit/test_reporting.py`.
 
 ---
 
@@ -339,7 +338,7 @@ helpers de imagen de `src/web/`. Tests: `tests/unit/test_reporting.py`.
 
 **El sistema/framework se denomina `ParaViT-Lab`** (*Parallel/Parallax ViT Lab*); el comando es `paravit` y `tfg` se mantiene como **alias retrocompatible** (`tfg.py` sigue funcionando). Renombrado el 26/06/2026 (rama `feature/rename-paravit-cli`).
 
-`src/cli.py` (Typer) + lanzador `paravit.py` en la raíz (alias: `tfg.py`) → **un único punto de entrada en terminal** para todo lo que usa la máquina. Separación tipo W&B/MLflow/TensorBoard: **el terminal hace** (toca la GPU), **la web mira** (visualización de solo lectura).
+`src/cli.py` (Typer) + lanzador `paravit.py` en la raíz (alias: `tfg.py`) → **un único punto de entrada en terminal** para todo lo que usa la máquina. Separación tipo W&B/MLflow/TensorBoard: los procesos que tocan la GPU son siempre los de la CLI; la web los lanza aparte y los sigue leyendo `logs/`.
 
 ```bash
 uv run paravit.py --help
@@ -347,10 +346,11 @@ uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strat
 uv run paravit.py train --strategy {single|ddp|fsdp|heterogeneous|model_parallel|pipeline} --config ... [--dry-run]
 uv run paravit.py benchmark --model vit_base_patch16_224 --batch-sizes 32,64 --epochs 30
 uv run paravit.py eval --checkpoint checkpoints/local/single/vit_base_patch16_224/19112026_101500/best.pt --split test
-uv run paravit.py dashboard
+uv run paravit.py web
 ```
 
-- Subcomandos: `train` (elige estrategia → lanza el script correcto, con `torchrun` para ddp/heterogéneo), `estimate` (antes `predict`; predictor **analítico** en terminal, sin GPU — tabla rich), `benchmark` (antes `feasibility`; **medición empírica** real en la máquina), `eval` (test split), `predict` (clasifica imágenes sueltas con un checkpoint), `compare-preds` y `select-ensemble` (comparan o eligen conjuntos de runs desde sus predicciones guardadas, sin GPU), `runs` (lista los entrenamientos de `logs/` con el mejor valor de validación y el de test de la métrica principal de cada run: QWK, AUC o F1), `report` (informe HTML de un run), `dashboard` (streamlit), `menu` (interactivo guiado — pregunta los parámetros, ideal para la defensa). **Renombrados el 24/06 (analítico/empírico)** y consolidados después: los builders y el paquete web también pasaron a `benchmark` (`build_benchmark_cmd`, `src/web/tabs/benchmark/`).
+- Subcomandos: `train` (elige estrategia → lanza el script correcto, con `torchrun` para ddp/heterogéneo), `estimate` (antes `predict`; predictor **analítico** en terminal, sin GPU — tabla rich), `benchmark` (antes `feasibility`; **medición empírica** real en la máquina), `eval` (test split), `predict` (clasifica imágenes sueltas con un checkpoint), `compare-preds` y `select-ensemble` (comparan o eligen conjuntos de runs desde sus predicciones guardadas, sin GPU), `runs` (lista los entrenamientos de `logs/` con el mejor valor de validación y el de test de la métrica principal de cada run: QWK, AUC o F1), `report` (informe HTML de un run), `web` (API y web), `menu` (interactivo guiado — pregunta los parámetros, ideal para la defensa). **Renombrados el 24/06 (analítico/empírico)** y consolidados después: los builders también pasaron a `benchmark` (`build_benchmark_cmd`).
+- Módulos: `src/cli.py` declara los comandos; `src/cli_jobs.py`, `paravit jobs` y `train --detach/--queue/--sweep`; `src/cli_estimate.py`, lo que imprime `estimate`; `src/cli_menu.py`, el menú; `src/cli_common.py`, la consola y la lectura de opciones; `src/commands.py`, los builders, que también usa la web (`src/jobs/`).
 - Builders puros `build_train_cmd` / `build_benchmark_cmd` / `build_eval_cmd` + helper `_run_row` (testeados: `tests/unit/test_cli.py`). `paravit train --strategy model-parallel` también reenvía `--layers/--fn` (arreglado 25/06). `--dry-run` imprime el comando sin ejecutarlo (para copiarlo en Verode/Kaggle). Opciones de lista por coma (`--batch-sizes 32,64`, `--layers plot,confusion`).
 - Los scripts de `scripts/` siguen funcionando por separado; `paravit` solo los unifica. Dependencia nueva: `typer`. Rama: `feature/unified-cli`.
 
@@ -550,7 +550,7 @@ uv run python scripts/benchmark.py --model vit_base_patch16_224 --batch-sizes 64
 
 Genera dos artefactos en `logs/{env}/benchmark/`:
 - `benchmark_DDMMYYYY_HHMMSS.log` — informe de texto legible
-- `benchmark_DDMMYYYY_HHMMSS.csv` — CSV estructurado con filas `#meta` (modelo/hardware) y filas de benchmark; consumido por la página Predictor del dashboard
+- `benchmark_DDMMYYYY_HHMMSS.csv` — CSV estructurado con filas `#meta` (modelo/hardware) y filas de benchmark; consumido por la página Predictor de la web
 
 La tabla de estimaciones muestra **train/epoch**, **eval/epoch**, **total/epoch** y **total N epochs** por separado.
 
@@ -599,7 +599,7 @@ checkpoints/
 
 - El builder lee `output.env` del config y deduce `mode`/`model` automáticamente.
 - Los datasets distintos de BigEarthNet añaden su nombre tras el entorno (`logs/local/medmnist_breast/single/{model}/`, y lo mismo en `checkpoints/`).
-- Los runs anteriores a mayo 2026 usan la estructura plana (`logs/{env}/`) — el dashboard los descubre igual vía `rglob`.
+- Los runs anteriores a mayo 2026 usan la estructura plana (`logs/{env}/`) — la web los descubre igual vía `rglob`.
 - Los ficheros se nombran con formato **DDMMYYYY_HHMMSS**.
 - **Checkpoints:** `checkpoint.keep` (`best_last` por defecto, o `all` = un `checkpoint_epoch_NNN.pt` por época mejorada); escritura atómica (`src/training/checkpoints.py`); los runs anteriores a nov. 2026 tienen `checkpoint_epoch_*.pt` directamente en la carpeta del modelo y siguen siendo válidos.
 - **git:** todos los logs y CSVs bajo `logs/` se commitean (los `*.pt` de checkpoints, no).
@@ -669,111 +669,57 @@ La interfaz principal (`uv run paravit.py web`). Diseño, rutas y reglas en [web
 | Capa | Dónde | Qué hace |
 |---|---|---|
 | Frontend | `frontend/` (React, TypeScript, Vite) | Páginas y gráficas. Los tipos salen del esquema de la API (`pnpm gen:api`) |
-| API | `src/api/` (FastAPI) | Sirve los runs como JSON y el frontend construido. `RunStore` (`service.py`) guarda en memoria lo leído, por versión de fichero |
-| Lectura | `src/web/`, `src/analysis/` | Parsers de `logs/`, veredictos y análisis, compartidos con el panel de Streamlit |
+| API | `src/api/` (FastAPI) | Sirve los runs como JSON y el frontend construido. `RunStore` (`service.py`) guarda lo leído por versión de fichero: en memoria y, los runs terminados, en un índice SQLite desechable (`index_store.py`) |
+| Lectura | `src/runs/`, `src/analysis/` | Parsers de `logs/`, veredictos y análisis |
+| Vistas | `src/views/` | Figuras, tablas y formularios de las páginas, sin interfaz |
 | Procesos | `src/jobs/` | Entrenamientos, cola, benchmarks y descargas, siempre como procesos aparte |
 | Catálogos | `src/explore/`, `src/models/cards.py`, `src/data/cards.py` | Redes y datasets, los usados y los que se pueden descargar |
 
 La API no importa torch: lo que lo necesita (perfilar una red) corre en un proceso hijo
 (`profile_worker.py`). Escucha solo en 127.0.0.1; las rutas que escriben pasan por una guardia común
-con token y se apagan con `--read-only`. No hay base de datos: la fuente son los ficheros de `logs/`
-([evaluación de un índice en SQLite](research/web_datos_y_despliegue.md)).
+con token y se apagan con `--read-only`. La fuente son siempre los
+ficheros de `logs/`; el índice solo evita releerlos en cada arranque
+([evaluación](research/web_datos_y_despliegue.md)).
 
-## Dashboard web
+### Lectura de `logs/` y vistas (`src/runs/`, `src/views/`)
 
-> Panel clásico. Convive con la web de arriba y comparte con ella la lectura de los logs.
+Módulos **puros** (sin torch y sin la API) que convierten los ficheros de un run en datos. Los usan la
+API, el informe (`src/reporting/`) y la CLI. `src/views/` usa `src/runs/`, nunca al revés, y ninguna de
+las dos importa `src.api`; `tests/unit/test_layers.py` lo comprueba.
 
+| Módulos | Qué hacen |
+|---|---|
+| **`src/runs/`** | |
+| `run_registry`, `run_meta`, `run_select`, `run_status` | Descubrir los runs de `logs/` (`RunInfo`), su configuración, su métrica principal y su estado |
+| `events_reader` | Lector incremental de `events_*.jsonl` (`EventsFollower`, `RunState`) |
+| `log_parser`, `perclass_parser`, `confusion_matrix_parser`, `eval_parser`, `benchmark_parser` | Un lector por tipo de fichero |
+| `run_summary`, `verdict_adapters`, `run_details`, `log_anomalies`, `seed_agg` | Resumen, veredicto, ajustes, avisos y agregación por semilla |
+| `inspector_data` | Capas, muestras y sistema de un run inspeccionado |
+| `run_prediction`, `run_estimate`, `run_check` | El predictor frente a lo medido |
+| `size_limit` | Tope de tamaño de lo que se lee entero |
+| **`src/views/`** | |
+| `compare_*` | Comparar runs: tabla, frase, por clase y speedup |
+| `arch_figure`, `architecture_view` | La figura formal de la red |
+| `inspector_stats`, `confusion_reading` | Errores de un run: lectura clínica y matriz de confusión |
+| `predictor_*`, `launch_form` | Páginas Predictor y Lanzar |
+| **`src/explore/`** | |
+| `data_paths`, `dataset_*`, `case_images` | Rutas y datos de los datasets de esta máquina |
 
-`src/web/` — interfaz Streamlit profesional para gestionar y analizar el proyecto de principio a fin. **UI en inglés** (post-seminario 3) y **arquitectura modular (SRP)**: `app.py` es un orquestador delgado (~100 líneas: page config + CSS + run activo + `st.navigation`) que registra las 5 páginas y delega en módulos `render(ctx)`. **Tema visual** en `.streamlit/config.toml` (primario azul #1A5276, toolbar mínima) — sin él Streamlit usa su rojo por defecto.
+**Runs en marcha.** `EventsFollower` guarda el desplazamiento en bytes y solo lee lo añadido a
+`events_*.jsonl` (esquema en [eventos.md](eventos.md)); descarta la última línea si no parsea y la
+reintenta. El estado (`running`, `completed`, `early_stopped`, `failed`, `interrupted`, `stalled`) sale
+de `run_end` o, sin él, de que el fichero lleve más de 3 minutos sin cambiar (un entrenamiento vivo
+escribe un `heartbeat` cada 30 s). Los tipos desconocidos o de versión mayor se ignoran.
 
-```
-.streamlit/config.toml      # tema (primaryColor azul, toolbarMode minimal)
-src/web/
-  __init__.py
-  app.py                    # orquestador: page config + CSS + run activo + st.navigation (arriba)
-                            #   + enlaces directos (?run=…&tab=…) + dispatch a tabs/
-  ui/
-    context.py              # DashboardContext (runs, selected_run, run, pages) → ctx
-    run_data.py             # resúmenes de runs (veredicto, mejor valor, test…) cacheados por (ruta, mtime)
-    theme.py                # diseño: register_plotly_template(mode) + inject_css(mode) — modo
-                            #   claro/oscuro (toggle en la sidebar); paleta COLORS/GOOD/WARN/BAD
-    charts.py               # helpers Plotly + estilo: _show, _dl_csv, _metric_fig, _overlay_fig,
-                            #   _base_layout, COLORS, _CLASS_GROUPS (única llamada a st.plotly_chart)
-    helpers.py              # loaders cacheados (_load_df, _get_runs, _class_gallery,
-                            #   _load_val_support, _dataset_meta_path…) + utilidades
-  tabs/
-    runs.py                 # Runs: runs en marcha (veredicto, progreso, Open) + mejor test por dataset +
-                            #   filtros + tabla de runs seleccionable (abre la página Run)
-    run_view/               # Run: selector + resumen (veredicto, 4 cifras, alertas, comparación) +
-                            #   una fila de pestañas (Progress, Errors, Inside the model, Details),
-                            #   cada una con un control segmentado de vistas (sections.py);
-                            #   __init__.py = fragmento con st.fragment(run_every=…) mientras el run vive
-    run/                    # vistas heredadas que Run reutiliza: perclass.py = heatmap clases×(P/R/F1);
-                            #   confusions.py = co-activación; batch.py; curves.py = curva de métrica y caja de test
-    comparison.py           # Compare unificado: multiselect → resumen + speedup vs baseline + radar + energía + overlays
-    benchmark/              # paquete: Estimate (predict.py, analítico) / Benchmark (report.py + ddp.py + study.py) / Estimate vs Benchmark vs Run (validate.py)
-                            #   predict.py = formulario → headline + tabla fórmula tiempo + tabla fórmula memoria
-                            #   + calidad + escalado 1→8 GPU + coste; validate.py = Compare vs runs; report.py + ddp.py + study.py
-    dataset.py              # Dataset: composición del conjunto + importar runs (subir zip / apuntar a carpeta → copia a logs/)
-    inspector/              # vistas de inspección por época (un módulo por vista), dibujadas por Run
-    data_models.py          # utilidades de la importación de runs
-  run_import.py             # import_run_archive (zip) / import_run_folder / _dest_relpath (puro, testeable)
-  events_reader.py          # lector incremental de events_*.jsonl (EventsFollower, RunState) y
-                            # descubrimiento de runs activos; puro (sin Streamlit)
-  run_summary.py            # resumen de un run (estado, veredicto, mejor valor, test, energía); puro
-  runs_table.py             # filas de la tabla de Runs y comparación con el mejor run del dataset; puro
-  run_details.py            # ajustes y comando de un run para la pestaña Details; puro
-  run_registry.py           # descubre runs con rglob (estructura plana y profunda);
-                            # RunInfo con env, mode, model, precision (leída del log), CSV paths y events_path;
-                            # label compacto con tags [ddp]/[amp]/[deep] (defaults implícitos)
-  log_parser.py             # parsea logs --trace simple y --trace deep → DataFrame (fallback)
-  batch_parser.py           # lee batch_metrics_*.csv → DataFrame por batch
-  perclass_parser.py        # lee perclass_metrics_*.csv → DataFrame por clase
-  benchmark_parser.py     # lee benchmark_*.csv → (metadata dict, benchmark DataFrame); bloque #gpu
-  confusion_matrix_parser.py # lee confusion_matrix_*.csv → matriz numpy por epoch
-```
+El panel de Streamlit que hubo hasta diciembre de 2026 se retiró al alcanzar la web la paridad
+([web_v2.md](web_v2.md), §6); su código está en la etiqueta `v1.16.1`.
 
-**Seguimiento en directo (página Run).** Sigue un run en curso a partir de su flujo de eventos (`events_*.jsonl`, esquema
-en [eventos.md](eventos.md)). `EventsFollower` guarda el desplazamiento en bytes y solo lee lo
-añadido; descarta la última línea si no parsea y la reintenta. El estado (`running`, `completed`,
-`early_stopped`, `failed`, `interrupted`, `stalled`) sale de `run_end` o, sin él, de que el fichero
-lleve más de 3 minutos sin cambiar (un entrenamiento vivo escribe un `heartbeat` cada 30 s). Los
-tipos desconocidos o de versión mayor se ignoran. La web sigue siendo de solo lectura.
+### Predicción, evaluación y specs de GPU
 
-**Motor analítico de predicción** (`src/performance_model.py`): **único motor** de predicción del proyecto. Predice tiempo/speedup/memoria/cuello/coste/**energía** **y calidad (F1)** de **cualquier** (estrategia, modelo, GPU, nº GPUs, dataset, batch, precisión) **sin benchmark** (fórmula maestra `T(n,π)`, estimación de `r_c/r_io/π` por specs, modelo de memoria/OOM). **Energía = potencia efectiva × tiempo** (29/06/26): `GpuSpec.train_power_w` calibrada de los logs `--fn energy` (T4 64W, V100 181W desde el 26/11/2026, RTX 3060 Ti 180W; resto = 0.65×TDP, `power_calibrated=False`), potencia independiente de precisión (AMP ahorra por *tiempo*), eval=0.9×train salvo medida propia de la GPU (V100 0,65), `power_working_gpus` (single/heterogéneo=1, ddp/MP=n), MP y pipeline × `0.664 + 0.390·m/(m+p−1)` (fracción ocupada; 0,86 en MP con 2 GPU, calibrado en 2 × T4 el 24/11/2026); `predict()` también estima el tiempo de **eval** → total/epoch. Calibrado contra los datos reales de Kaggle (<10% en compute-bound). Expuesto en la pestaña **Estimate** (tiempo + memoria + **energía** + coste + calidad + puente `rc_measured`). Derivación en `docs/performance_model.md`.
+**Motor analítico de predicción** (`src/performance_model.py`): **único motor** de predicción del proyecto. Predice tiempo/speedup/memoria/cuello/coste/**energía** **y calidad (F1)** de **cualquier** (estrategia, modelo, GPU, nº GPUs, dataset, batch, precisión) **sin benchmark** (fórmula maestra `T(n,π)`, estimación de `r_c/r_io/π` por specs, modelo de memoria/OOM). **Energía = potencia efectiva × tiempo** (29/06/26): `GpuSpec.train_power_w` calibrada de los logs `--fn energy` (T4 64W, V100 181W desde el 26/11/2026, RTX 3060 Ti 180W; resto = 0.65×TDP, `power_calibrated=False`), potencia independiente de precisión (AMP ahorra por *tiempo*), eval=0.9×train salvo medida propia de la GPU (V100 0,65), `power_working_gpus` (single/heterogéneo=1, ddp/MP=n), MP y pipeline × `0.664 + 0.390·m/(m+p−1)` (fracción ocupada; 0,86 en MP con 2 GPU, calibrado en 2 × T4 el 24/11/2026); `predict()` también estima el tiempo de **eval** → total/epoch. Calibrado contra los datos reales de Kaggle (<10% en compute-bound). Expuesto en la página **Predictor** y en `paravit estimate`. Derivación en `docs/performance_model.md`.
 
 **Predicción de calidad honesta (`predict_quality`, 18/06/26):** la F1 esperada ya **no** es una tabla histórica plana que ignoraba el tamaño del dataset (devolvía 0.68 para vit_base aunque fuera el subset de 5000, real ≈ 0.55). Ahora usa la ley de escalado por datos `F1_inf(N) = F1_full − k·log10(N_full/N)`, calibrada con dos puntos reales (vit_base full=0.68 / subset-5000=0.55 → k≈0.078; vit_tiny subset-5000 → 0.27, también medido). Curva de aprendizaje saturante estándar, banda de incertidumbre por confianza, etiquetada honestamente como **empirical prior** (no medición — el estudio de convergencia sigue siendo la vía medida). `PerformancePredictor (src/benchmark/predictor.py)` delega en este motor y le pasa el tamaño real del split. Rama: `feature/unified-prediction-engine`.
 
-**`scripts/eval.py` — evaluación en TEST (arreglado 18/06/26):** estaba **roto** (llamaba a `build_model(dropout=…)`, kwarg inexistente → reventaba; por eso nunca generó un `test_*.csv`). Corregido + endurecido (guard de split vacío, `--metadata`, `--max-batches`). Verificado end-to-end. Su salida (`test_*.csv`: per-clase + fila `# aggregate`) ya **se muestra en la web**: `run_registry` empareja cada `test_<sello>.csv` con el run de ese sello (los que no tienen sello de ningún run quedan sin asignar) y la página **Run** muestra una tarjeta "Held-out test set" (pestaña Details) (F1 macro @0.5 y @umbral óptimo, accuracy, clases con F1=0) — el número honesto final, separado de la validación. Parser: `src/web/eval_parser.py`.
+**`scripts/eval.py` — evaluación en TEST (arreglado 18/06/26):** estaba **roto** (llamaba a `build_model(dropout=…)`, kwarg inexistente → reventaba; por eso nunca generó un `test_*.csv`). Corregido + endurecido (guard de split vacío, `--metadata`, `--max-batches`). Verificado end-to-end. Su salida (`test_*.csv`: per-clase + fila `# aggregate`) ya **se muestra en la web**: `run_registry` empareja cada `test_<sello>.csv` con el run de ese sello (los que no tienen sello de ningún run quedan sin asignar) y la página del run enseña su resultado en test (F1 macro @0.5 y @umbral óptimo, accuracy, clases con F1=0) — el número honesto final, separado de la validación. Parser: `src/runs/eval_parser.py`.
 
 **Specs de GPU** (`src/gpu_specs.py`): deriva núcleos CUDA y Tensor de cada GPU a partir de su compute capability (→ arquitectura → cores/SM) × nº de SMs (V100 5120/640, T4 2560/320, RTX 3060 Ti 4864/152). El `benchmark.py` los registra (bloque CSV `#gpu`) y acepta `--device INDEX`; el predictor analítico los usa para estimar `r_c`.
-
-**Modelos de speedup seleccionables** (`src/estimation_models.py`): leyes analíticas Linear / Amdahl / Gustafson (puras, con fórmula), superponibles sobre la estimación compute/IO-aware del feasibility en **Predictor → Benchmark (DDP)**, con slider de fracción serial *s*.
-
-### Arranque
-
-```bash
-uv run streamlit run src/web/app.py
-# Abre http://localhost:8501
-```
-
-### Estructura (navegación nativa, 5 páginas, selección de run por tabla)
-
-**Navegación:** `st.navigation` arriba (`position="top"`) con **6 páginas** (Runs, Run, Launch, Compare, Predictor, Dataset). **Regla de diseño: una sola fila de pestañas por página y, dentro de cada una, como máximo un control segmentado (nunca pestañas dentro de pestañas).** El **run activo** es estado compartido (`session_state["run_label"]`): se elige clicando una fila de la tabla de Runs (`st.dataframe(on_select)`), con **Open** en un run en marcha o con el selector de la cabecera de Run. Los filtros de Runs sobreviven al cambio de página (`persist_state="session"`). Los enlaces `?run=<sello>&tab=<x>` anteriores a la navegación se traducen a la página nueva en `app.py` (`overview`→Runs, `live`/`inspector`/`run`→Run, `benchmark`→Predictor, `data`→Dataset). La importación de runs vive en la página Dataset.
-
-| Sección (menú) | Contenido |
-|---|---|
-| **Runs** | ¿Qué está pasando y qué ha salido? Runs en marcha (veredicto, barra de épocas, Open) · mejor test por dataset · filtros (dataset, entorno, modelo, estrategia, búsqueda) · tabla de todos los runs con estado, métrica principal, test, duración y veredicto |
-| **Run** | Selector con búsqueda + resumen (veredicto, 4 cifras, alertas, comparación con el mejor run del dataset) + **una fila de pestañas**: Progress (Curves · Pace · System) · Errors (Confusion · Per class · ROC and PR · Calibration · Clinical · Subgroups · Misclassified · Samples) · Inside the model (Architecture · Layers · Grad-CAM · Embeddings · Dynamics) · Details (Settings · Test set · Alerts · Log). Solo se calcula la pestaña abierta |
-| **Compare** | **Sección única**: multiselect (hasta 12 runs, `MAX_RUNS` en `src/web/tabs/comparison/__init__.py`) → resumen · speedup vs baseline (tabla+barras+veredictos+validación feasibility+escalado) · radar · energía · overlays |
-| **Predictor** (antes "Cost model", antes "Estimate/Benchmark", antes "Feasibility"→"Performance") | 3 pestañas, en orden: **Estimate** (antes "Predict"; predictor **analítico**: formulario → headline + **tablas con las fórmulas** de tiempo `max(compute,I/O)+sync`, memoria `weights+grad+Adam+activations+overhead` y **energía `potencia × tiempo`** con los valores puestos + calidad + escalado 1→8 GPU + coste nube; mismo motor que `paravit estimate`) · **Benchmark** (antes "Report"; **medición empírica** generada en terminal con `paravit benchmark`: hardware, throughput, tiempo, escalado distribuido, coste, estudio de convergencia) · **Compare with runs** (antes "Estimate vs Benchmark vs Run"; comparación a **3 fuentes** — analítico / benchmark / run real — con **gráficas de barras agrupadas por métrica** (tiempo, energía, F1) en rojo/verde/azul, selector de fuente por gráfica, scorecard y scatter de calibración; el benchmark solo modela single+DDP, así que para MP/heterogéneo se ocultan sus barras y manda el analítico) |
-| **Dataset** | Composición del conjunto del run activo e importación de runs entrenados en otra máquina (zip o carpeta → copia a `logs/`) |
-
-**Predicción vs realidad** (rediseño de la antigua "Comparar vs training"): elige el run en la barra lateral → auto-empareja su feasibility (mismo modelo/entorno); muestra estimado vs real con semáforo y un veredicto en lenguaje natural (precisa / optimista por I/O / pesimista). Avisa si el run es distribuido (la estimación es single-GPU → la diferencia incluye el speedup).
-
-**Descarga en todas las pestañas:**
-- Gráficas Plotly: ícono de cámara en la barra de herramientas → descarga PNG (escala 2×, client-side)
-- Tablas: botón "Descargar CSV" en cada tabla principal
-
-Descubre runs recursivamente en `logs/` (estructura flat legacy y profunda env/mode/model).
-Compatible con `--trace simple`, `--trace deep` y logs legacy.

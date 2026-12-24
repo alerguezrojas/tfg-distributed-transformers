@@ -1,6 +1,6 @@
 """Instantánea de la línea ``Configuración:`` de cada estrategia, ejecutando los lanzadores reales.
 
-La línea es un contrato con la web (``src/web/``) y con ``src/run_manifest.py``: su texto no puede
+La línea es un contrato con la web (``src/runs/``) y con ``src/run_manifest.py``: su texto no puede
 cambiar al refactorizar los lanzadores. Cada test lanza el script de la estrategia en proceso, en
 CPU, con un dataset sintético registrado y un ViT diminuto, y compara la línea con el texto fijado.
 """

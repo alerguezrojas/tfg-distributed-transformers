@@ -1,4 +1,4 @@
-"""Launching trainings as detached processes (no Streamlit, no torch).
+"""Launching trainings as detached processes (no torch).
 
 ``spec`` describes and validates a job, ``runner`` starts/inspects/stops it, ``hardware`` reads the
 GPUs through ``nvidia-smi`` and ``preflight`` checks that the launch makes sense. Used by

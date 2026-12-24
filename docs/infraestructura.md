@@ -93,7 +93,7 @@ uv pip install torch torchvision \
     --index-url https://download.pytorch.org/whl/cu118 --force-reinstall
 ```
 
-Dependencias principales: `torch`, `timm`, `torchvision`, `torchinfo`, `tqdm`, `rasterio`, `pandas`, `pyarrow`, `pyyaml`, `matplotlib`, `nvidia-ml-py`, `streamlit`, `streamlit-option-menu`, `plotly`
+Dependencias principales: `torch`, `timm`, `torchvision`, `torchinfo`, `tqdm`, `rasterio`, `pandas`, `pyarrow`, `pyyaml`, `matplotlib`, `nvidia-ml-py`, `plotly`
 
 ## Lanzamiento en VERODE
 
@@ -233,8 +233,8 @@ uv run python scripts/train_single_gpu.py --config configs/train_v3.yaml --trace
 torchrun --nproc_per_node=1 scripts/train_ddp.py \
   --model vit_tiny_patch16_224 --epochs 1 --config configs/train.yaml --trace simple
 
-# Dashboard web (7 secciones)
-uv run streamlit run src/web/app.py
+# Web (API y frontend construido)
+uv run paravit.py web
 
 # Ver log en tiempo real (ajusta la ruta al modelo concreto)
 tail -f logs/local/single/vit_base_patch16_224/train_*.log   # logs/{env}/[{dataset}/]{mode}/{modelo}/

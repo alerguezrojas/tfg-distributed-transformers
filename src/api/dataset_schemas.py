@@ -125,6 +125,22 @@ class DatasetRuns(BaseModel):
     best: list[DatasetRunRow]
 
 
+class SplitCopies(BaseModel):
+    split: str
+    n: int
+    copies: int = Field(description="Samples with a copy anywhere in the dataset.")
+    in_train: int | None = Field(description="Samples with a copy in train (null for train itself).")
+
+
+class DatasetCopies(BaseModel):
+    """Samples repeated, or nearly, in the dataset (``paravit copies``, docs/datasets/copias.md)."""
+
+    reading: str = Field(description="What it means for the test metric, in the language of the request.")
+    groups: int
+    different_label: int = Field(description="Groups of copies whose samples do not all have the same label.")
+    splits: list[SplitCopies]
+
+
 class DatasetView(BaseModel):
     """The page of one dataset."""
 
@@ -143,4 +159,5 @@ class DatasetView(BaseModel):
     data: DatasetData
     distribution: DatasetDistribution
     examples: DatasetExamples
+    copies: DatasetCopies | None = Field(description="Null when they have not been searched in this dataset.")
     runs: DatasetRuns

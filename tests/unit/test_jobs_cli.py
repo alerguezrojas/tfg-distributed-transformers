@@ -4,7 +4,7 @@ import time
 
 from typer.testing import CliRunner
 
-from src import cli
+from src import cli, cli_jobs, commands
 from src.jobs import runner
 
 CONFIG = "configs/train.yaml"
@@ -13,7 +13,7 @@ OK = [sys.executable, "-c", "print('hola')"]
 
 def test_train_without_detach_is_unchanged(monkeypatch):
     seen = []
-    monkeypatch.setattr(cli, "_run", lambda cmd, dry: seen.append(cmd))
+    monkeypatch.setattr(cli, "run_command", lambda cmd, dry: seen.append(cmd))
     result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--dry-run"])
     assert result.exit_code == 0
     assert seen[0][1].endswith(".py")
@@ -40,7 +40,7 @@ def test_detach_rejects_invalid_spec():
 def test_detach_then_jobs_commands(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "JOBS_DIR", tmp_path)
     monkeypatch.setattr(runner, "LOGS_DIR", tmp_path / "no-logs")      # not the real logs/
-    monkeypatch.setattr(cli, "build_train_cmd", lambda *a, **k: list(OK))
+    monkeypatch.setattr(commands, "build_train_cmd", lambda *a, **k: list(OK))
     cli_runner = CliRunner()
     result = cli_runner.invoke(cli.app, ["train", "--config", CONFIG, "--detach"])
     assert result.exit_code == 0
@@ -58,7 +58,7 @@ def test_detach_then_jobs_commands(monkeypatch, tmp_path):
 
 def test_gpus_is_applied_in_the_foreground(monkeypatch):
     seen = []
-    monkeypatch.setattr(cli, "_run", lambda cmd, dry, env=None: seen.append(env))
+    monkeypatch.setattr(cli, "run_command", lambda cmd, dry, env=None: seen.append(env))
     result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--gpus", "1"])
     assert result.exit_code == 0
     assert seen == [{"CUDA_VISIBLE_DEVICES": "1", "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}]
@@ -127,6 +127,24 @@ def test_train_queue_dry_run_and_invalid_spec_queue_nothing(monkeypatch, tmp_pat
     assert job_queue.pending() == []
 
 
+def test_train_sweep_queues_one_per_value(monkeypatch, tmp_path):
+    job_queue, started = _queue_env(monkeypatch, tmp_path)
+    c = CliRunner()
+    base = ["train", "--config", CONFIG, "--sweep", "training.lr=1e-4,0.0003"]
+    assert c.invoke(cli.app, base).exit_code != 0                        # needs --queue
+    dry = c.invoke(cli.app, [*base, "--queue", "--dry-run"])
+    assert dry.exit_code == 0 and job_queue.pending() == []
+    assert c.invoke(cli.app, ["train", "--config", CONFIG, "--queue", "--sweep", "training.lr=1"]).exit_code != 0
+    done = c.invoke(cli.app, [*base, "--queue"])
+    assert done.exit_code == 0 and started == [1], done.output
+    assert [e["spec"]["overrides"] for e in job_queue.pending()] == [["training.lr=0.0001"], ["training.lr=0.0003"]]
+    listed = c.invoke(cli.app, ["jobs", "sweeps"])
+    assert "0.0003" in listed.output and "waiting" in listed.output
+    sweep_id = job_queue.pending()[0]["sweep"]["id"]
+    assert "2 training(s)" in c.invoke(cli.app, ["jobs", "sweeps", "--cancel", sweep_id]).output
+    assert job_queue.pending() == [] and c.invoke(cli.app, ["jobs", "sweeps", "--cancel", "x"]).exit_code == 1
+
+
 def test_jobs_queue_lists_removes_pauses_and_resumes(monkeypatch, tmp_path):
     job_queue, started = _queue_env(monkeypatch, tmp_path)
     c = CliRunner()
@@ -149,11 +167,11 @@ def test_jobs_queue_lists_removes_pauses_and_resumes(monkeypatch, tmp_path):
 def test_queue_errors_name_the_queue_option_not_detach():
     import typer
     import pytest
-    opts = {**cli._NOT_DETACHABLE, "queue": True, "detach": False, "resume": "x"}
+    opts = {**cli_jobs._NOT_DETACHABLE, "queue": True, "detach": False, "resume": "x"}
     with pytest.raises(typer.BadParameter, match="^--queue does not support --resume"):
-        cli._detach_train(opts)
+        cli_jobs.detach_train(opts)
     with pytest.raises(typer.BadParameter, match="^--detach does not support --resume"):
-        cli._detach_train({**opts, "queue": False, "detach": True})
+        cli_jobs.detach_train({**opts, "queue": False, "detach": True})
 
 
 def test_jobs_queue_survives_damaged_entries_and_a_missing_fcntl(monkeypatch, tmp_path):

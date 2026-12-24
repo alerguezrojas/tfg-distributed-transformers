@@ -2,7 +2,7 @@
 
 ``python -m src.api.profile_worker model NAME IN_CHANS NUM_CLASSES IMG_SIZE`` prints the model
 card (``ModelSpec``) as JSON, ``... dataset NAME`` prints ``[in_channels, num_classes]``,
-``... catalog`` prints what the registry says of every dataset (classes, task, channels), and
+``... catalog`` prints what the registry says of every dataset (classes, task, channels, whether it reads loose images), and
 ``null`` for what cannot be built. ``profiles.ProfileStore`` runs it and caches the answer.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ def _model(name: str, in_chans: int, num_classes: int, img_size: int):
 
 
 def _dataset(name: str):
-    from src.web.run_estimate import dataset_input
+    from src.runs.run_estimate import dataset_input
     found = dataset_input(name)
     return None if found is None else list(found)
 
@@ -30,7 +30,8 @@ def _catalog():
     for name in available_datasets():
         spec = get_dataset_spec(name)
         out[name] = {"classes": list(spec.classes), "task": spec.task,
-                     "in_channels": spec.in_channels, "ordinal": spec.ordinal}
+                     "in_channels": spec.in_channels, "ordinal": spec.ordinal,
+                     "loose_images": spec.image_reader is not None}
     return out
 
 

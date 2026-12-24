@@ -6,14 +6,14 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
-from src.api import schemas  # noqa: E402
+from src.api import run_schemas  # noqa: E402
 from src.api.app import create_app  # noqa: E402
-from src.api.best import best_by_dataset  # noqa: E402
+from src.api.best import best_by_dataset, standing  # noqa: E402
 from tests.unit.test_api import STAMP, _make_run  # noqa: E402
 
 
 def _row(id_, dataset, best, *, metric="QWK", state="completed", started="2026-11-29T10:00:00", test=None):
-    return schemas.RunRow(
+    return run_schemas.RunRow(
         id=id_, title=f"vit ({id_})", started_at=started, dataset=dataset, env="local", mode="single",
         model="vit_tiny_patch16_224", precision="amp", state=state, state_label=state, tone="ok",
         verdict="", metric_name=metric, best_val=best, test=test)
@@ -102,3 +102,18 @@ def test_a_dataset_without_a_card_keeps_the_most_used_metric_rule():
     top = best_by_dataset([_row("a", "unknown", 0.5, metric="F1"), _row("b", "unknown", 0.6, metric="F1"),
                            _row("c", "unknown", 0.9, metric="AUC")])[0]
     assert (top.metric_name, top.primary, top.run_id, top.n_without_metric) == ("F1", False, "b", 1)
+
+
+def test_the_place_of_a_run_among_the_ones_that_compete():
+    rows = [_row("a", "panda", 0.80), _row("b", "panda", 0.83), _row("c", "panda", 0.80), _row("d", "panda", 0.70),
+            _row("odd", "panda", 0.99, metric="F1"), _row("now", "panda", 0.95, state="running"), _row("x", "bigearthnet", 0.9)]
+    at = lambda i: standing(rows, i)  # noqa: E731
+    assert [(at(i).place, at(i).n_runs, at(i).rival_id) for i in "abcd"] == [(2, 4, "b"), (1, 4, "a"), (2, 4, "b"), (4, 4, "b")]
+    assert (at("b").value, at("b").rival_value, at("b").metric_name) == (0.83, 0.80, "QWK")
+    # Another metric, still training, alone in its dataset, or not there.
+    assert [at(i) for i in ("odd", "now", "x", "nope")] == [None] * 4
+
+
+def test_the_endpoint_of_the_place(tmp_path):
+    client = TestClient(create_app(tmp_path, dist=tmp_path / "none"), base_url="http://127.0.0.1")
+    assert client.get("/api/runs/nope/standing").status_code == 404

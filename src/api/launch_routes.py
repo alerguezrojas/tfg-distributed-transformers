@@ -1,4 +1,4 @@
-"""Rutas de la página Launch: las únicas de la API que escriben (docs/web_v2.md, "Rutas que escriben").
+"""Rutas de la página Launch y la guardia de todas las que escriben (docs/web_v2.md, "Rutas que escriben").
 
 Todo lo que no es un GET pasa por ``write_guard``, la dependencia común de seguridad: modo solo
 lectura, token (cookie), cabecera propia, ``Content-Type: application/json``, ``Origin`` y ``Sec-Fetch-Site``.
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query, Request
 
-from src.api import launch, launch_schemas as ls, live_board, prefill, schemas, write_security
+from src.api import launch, launch_schemas as ls, live_board, live_schemas, prefill, write_security
 from src.api.predictor import Predictor
 from src.api.service import RunStore
 from src.i18n import tr
@@ -84,16 +84,18 @@ def _forbidden(en: str, es: str, status: int = 403) -> HTTPException:
     return HTTPException(status_code=status, detail=tr(en, es))
 
 
-def write_guard(action: str, *, writes: bool = True) -> Callable[[Request], None]:
+def write_guard(action: str, *, writes: bool = True,
+                content_types: tuple[str, ...] = ("application/json",)) -> Callable[[Request], None]:
     """Dependency of every POST. ``action`` is the value the client must send in
     ``X-Paravit-Action``; ``writes`` is False for the checks with no effect (still guarded, they
-    start processes of their own, but allowed in read-only mode)."""
+    start processes of their own, but allowed in read-only mode). ``content_types`` is another one
+    only for the upload of a file."""
 
     def guard(request: Request) -> None:
         state: LaunchState = request.app.state.launch
         if writes and state.read_only:
-            raise _forbidden("The web is in read-only mode (paravit web --read-only): it does not launch or stop jobs.",
-                             "La web está en modo solo lectura (paravit web --read-only): no lanza ni para jobs.")
+            raise _forbidden("The web is in read-only mode (paravit web --read-only): it does not change anything.",
+                             "La web está en modo solo lectura (paravit web --read-only): no cambia nada.")
         if writes and write_locked(request, state):
             raise _forbidden("Writing needs the link that paravit web prints: open the web with it (it sets a cookie).",
                              "Para escribir hay que abrir la web con el enlace que imprime paravit web (pone una cookie).")
@@ -101,9 +103,10 @@ def write_guard(action: str, *, writes: bool = True) -> Callable[[Request], None
             raise HTTPException(status_code=403, detail=tr(
                 "Missing or wrong {h} header.", "Falta la cabecera {h} o no es correcta.", h=ACTION_HEADER))
         content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
-        if content_type != "application/json":
-            raise _forbidden("The content type must be application/json.",
-                             "El tipo de contenido debe ser application/json.", status=415)
+        if content_type not in content_types:
+            expected = ", ".join(content_types)
+            raise HTTPException(status_code=415, detail=tr(
+                "The content type must be {t}.", "El tipo de contenido debe ser {t}.", t=expected))
         origin = request.headers.get("origin")
         if origin is not None and origin != own_origin(request):
             raise _forbidden("Request from another origin.", "Petición desde otro origen.")
@@ -153,9 +156,9 @@ def list_jobs(state: LaunchState = Depends(get_state),
             for j in runner.list_jobs(state.jobs_dir)[:launch.JOBS_SHOWN]]
 
 
-@router.get("/live", response_model=schemas.LiveBoard, summary="What is running now")
+@router.get("/live", response_model=live_schemas.LiveBoard, summary="What is running now")
 def live(state: LaunchState = Depends(get_state),
-         store: RunStore = Depends(get_store)) -> schemas.LiveBoard:
+         store: RunStore = Depends(get_store)) -> live_schemas.LiveBoard:
     """Runs training or gone silent, runs ended in the last hours and web jobs with no run yet,
     for the page Active (polled; see ``src/api/live_board.py``)."""
     return live_board.board(store, state.jobs_dir, state.logs_dir)

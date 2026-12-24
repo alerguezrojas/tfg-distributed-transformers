@@ -5,8 +5,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from src.web.eval_parser import parse_eval_csv
-from src.web.run_registry import discover_runs
+from src.runs.eval_parser import parse_eval_csv
+from src.runs.run_registry import discover_runs
 
 _EVAL_CSV = """class_idx,class_name,f1,precision,recall
 0,Urban fabric,0.4324,0.2857,0.8889

@@ -10,7 +10,6 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from src.training.decorators.batch_monitor import BatchMonitorDecorator
 from src.training.trainer import Trainer
-from src.web.batch_parser import parse_batch_csv
 
 
 def _tiny_loader(n: int = 16, bs: int = 4) -> DataLoader:
@@ -121,54 +120,6 @@ def test_batch_monitor_last_batch_always_logged():
 # ── Parser backward compat ────────────────────────────────────────────────────
 
 
-def test_batch_parser_handles_legacy_csv():
-    """parse_batch_csv tolera CSVs legacy sin batch_loss ni lr."""
-    with tempfile.TemporaryDirectory() as tmp:
-        legacy_path = Path(tmp) / "legacy_batch.csv"
-        legacy_path.write_text("epoch,batch,n_batches,running_loss\n1,1,4,0.5\n1,2,4,0.4\n")
-
-        df = parse_batch_csv(legacy_path)
-        assert "batch_loss" in df.columns
-        assert "lr" in df.columns
-        assert "global_batch" in df.columns
-        assert df["batch_loss"].isna().all(), "batch_loss debe ser NaN en legacy"
-        assert df["lr"].isna().all(), "lr debe ser NaN en legacy"
-
-
-def test_batch_parser_handles_v2_csv():
-    """parse_batch_csv lee el formato v2 (sin f1/acc/prec) rellenando NaN."""
-    with tempfile.TemporaryDirectory() as tmp:
-        v2_path = Path(tmp) / "v2_batch.csv"
-        v2_path.write_text(
-            "epoch,batch,n_batches,running_loss,batch_loss,lr\n"
-            "1,1,4,0.5,0.5,0.001\n"
-            "1,2,4,0.45,0.40,0.001\n"
-        )
-        df = parse_batch_csv(v2_path)
-        assert df["batch_loss"].notna().all()
-        assert df["lr"].notna().all()
-        # Columnas v3 ausentes → NaN
-        assert "batch_f1" in df.columns
-        assert df["batch_f1"].isna().all()
-        assert df["global_batch"].tolist() == [1, 2]
-
-
-def test_batch_parser_handles_v3_csv():
-    """parse_batch_csv lee el formato v3 con f1/acc/prec por batch."""
-    with tempfile.TemporaryDirectory() as tmp:
-        v3_path = Path(tmp) / "v3_batch.csv"
-        v3_path.write_text(
-            "epoch,batch,n_batches,running_loss,batch_loss,lr,batch_f1,batch_acc,batch_prec\n"
-            "1,1,4,0.5,0.5,0.001,0.42,0.88,0.55\n"
-            "1,2,4,0.45,0.40,0.001,0.48,0.90,0.60\n"
-        )
-        df = parse_batch_csv(v3_path)
-        assert df["batch_f1"].notna().all()
-        assert df["batch_acc"].notna().all()
-        assert df["batch_prec"].notna().all()
-        assert df["batch_f1"].tolist() == [0.42, 0.48]
-
-
 def test_batch_monitor_csv_metrics_in_range():
     """Las métricas F1/acc/prec del CSV deben estar en [0,1]."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -178,23 +129,9 @@ def test_batch_monitor_csv_metrics_in_range():
             trainer, log_every=1, output_dir=str(tmp_path), timestamp="rng"
         )
         monitor.train_epoch(_tiny_loader())
-        df = parse_batch_csv(monitor.batch_csv_path)
+        df = pd.read_csv(monitor.batch_csv_path)
         for col in ("batch_f1", "batch_acc", "batch_prec"):
             assert df[col].between(0, 1).all(), f"{col} fuera de [0,1]"
-
-
-def test_batch_parser_global_batch_computation():
-    """global_batch = (epoch - 1) * n_batches + batch."""
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "test.csv"
-        path.write_text(
-            "epoch,batch,n_batches,running_loss,batch_loss,lr\n"
-            "1,1,4,0.5,0.5,0.001\n"
-            "1,4,4,0.4,0.38,0.001\n"
-            "2,1,4,0.35,0.35,0.0009\n"
-        )
-        df = parse_batch_csv(path)
-        assert df["global_batch"].tolist() == [1, 4, 5]
 
 
 # ── Integración end-to-end ────────────────────────────────────────────────────
@@ -212,7 +149,7 @@ def test_full_stack_two_epochs():
         monitor.train_epoch(loader)
         monitor.train_epoch(loader)
 
-        df = parse_batch_csv(monitor.batch_csv_path)
+        df = pd.read_csv(monitor.batch_csv_path)
         assert set(df["epoch"].unique()) == {1, 2}
         assert df["lr"].notna().all()
         # LR del mismo epoch debe ser constante (sin scheduler)

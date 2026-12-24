@@ -103,7 +103,29 @@ def test_random_targets_include_auxiliary_columns():
 
 def _gleason_cfg(aux):
     return {"data": {"name": "panda", "aux_gleason": aux, "root": "/no/existe"},
-            "model": {"img_size": 32}, "training": {"lr": 0.0001}}
+            "model": {"img_size": 32, "pretrained": False}, "training": {"lr": 0.0001}}
+
+
+def test_the_study_starts_from_the_weights_of_the_config(monkeypatch):
+    from src.benchmark import checker as module
+    asked = []
+
+    def build(**kw):
+        asked.append(kw["pretrained"])
+        if len(asked) > 1:
+            raise OSError("no network")
+        return "pretrained model"
+
+    monkeypatch.setattr(module, "build_model", build)
+
+    def study_model(model_cfg):
+        config = {"data": {"name": "medmnist_breast"}, **({"model": model_cfg} if model_cfg else {})}
+        return BenchmarkChecker(_MODEL, [2], [1], ["off"], 100, 50, config=config)._study_model("random model")
+
+    assert study_model({"pretrained": False}) == study_model(None) == ("random model", False)
+    assert asked == []
+    assert study_model({"img_size": 32}) == ("pretrained model", True)       # the default of a training
+    assert study_model({"pretrained": True}) == ("random model", False)      # they could not be downloaded
 
 
 def test_convergence_study_works_with_auxiliary_heads():
@@ -119,7 +141,7 @@ def test_convergence_study_works_with_auxiliary_heads():
 
 
 def test_the_report_keeps_the_input_and_the_memory_options_it_was_measured_with(tmp_path, monkeypatch):
-    from src.web.benchmark_parser import parse_benchmark_csv
+    from src.runs.benchmark_parser import parse_benchmark_csv
     monkeypatch.chdir(tmp_path)
     report, _ = _run({"model": {"img_size": 32}, "training": {"grad_checkpointing": True, "grad_accum_steps": 2}})
     ReportFormatter().write_csv(report)

@@ -1,5 +1,5 @@
-"""The sentences that open the Predictor page (src/web/predictor_summary.py)."""
-from src.web.predictor_summary import (Plan, benchmark_line, prediction_line, short_gpu,
+"""The sentences that open the Predictor page (src/views/predictor_summary.py)."""
+from src.views.predictor_summary import (Plan, benchmark_line, prediction_line, short_gpu,
                                        short_model, typical_error, validation_sentence)
 
 

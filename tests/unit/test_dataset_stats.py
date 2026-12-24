@@ -7,11 +7,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.web.dataset_stats import (
-    CLASS_NAMES,
-    class_distribution_from_parquet,
+from src.explore.dataset_stats import (
     class_distribution_approximate,
-    find_example_patches,
     load_rgb_image,
 )
 
@@ -37,58 +34,6 @@ def _make_parquet_with_ndarray_labels(tmp: Path) -> Path:
 # ── Bug del ndarray ───────────────────────────────────────────────────────────
 
 
-def test_distribution_handles_ndarray_labels():
-    """El bug original: labels como ndarray daba count=0 para todo."""
-    with tempfile.TemporaryDirectory() as tmp:
-        path = _make_parquet_with_ndarray_labels(Path(tmp))
-        df = class_distribution_from_parquet(path)
-
-        assert df is not None, "No debe devolver None con labels ndarray válidas"
-        assert df["train_count"].sum() > 0, "El conteo total NO debe ser 0"
-
-        counts = dict(zip(df["class"], df["train_count"]))
-        # Arable land aparece en 2 patches de train
-        assert counts["Arable land"] == 2
-        # Marine waters aparece en 2 patches de train (00_02, 00_03)
-        assert counts["Marine waters"] == 2
-        # Pastures aparece en 1 patch de train (00_01); el de validation no cuenta
-        assert counts["Pastures"] == 1
-
-
-def test_distribution_only_counts_train_split():
-    """Solo el split train debe contarse."""
-    with tempfile.TemporaryDirectory() as tmp:
-        path = _make_parquet_with_ndarray_labels(Path(tmp))
-        df = class_distribution_from_parquet(path)
-        counts = dict(zip(df["class"], df["train_count"]))
-        # Pastures en validation (00_04) NO debe sumar
-        assert counts["Pastures"] == 1
-
-
-def test_distribution_returns_none_for_missing_file():
-    df = class_distribution_from_parquet(Path("/nonexistent/metadata.parquet"))
-    assert df is None
-
-
-def test_distribution_returns_all_19_classes():
-    with tempfile.TemporaryDirectory() as tmp:
-        path = _make_parquet_with_ndarray_labels(Path(tmp))
-        df = class_distribution_from_parquet(path)
-        assert len(df) == len(CLASS_NAMES) == 19
-
-
-def test_distribution_returns_none_when_all_zero():
-    """Si ninguna etiqueta coincide con CLASS_NAMES → None (fallback)."""
-    with tempfile.TemporaryDirectory() as tmp:
-        df = pd.DataFrame([
-            {"patch_id": "p1", "labels": np.array(["UnknownClass"]), "split": "train"},
-        ])
-        path = Path(tmp) / "meta.parquet"
-        df.to_parquet(path)
-        result = class_distribution_from_parquet(path)
-        assert result is None
-
-
 def test_approximate_distribution_is_fallback():
     df = class_distribution_approximate()
     assert len(df) == 19
@@ -96,26 +41,6 @@ def test_approximate_distribution_is_fallback():
 
 
 # ── find_example_patches ──────────────────────────────────────────────────────
-
-
-def test_find_example_patches():
-    with tempfile.TemporaryDirectory() as tmp:
-        path = _make_parquet_with_ndarray_labels(Path(tmp))
-        patches = find_example_patches(path, "Arable land", n=4)
-        assert len(patches) == 2  # solo 2 patches de train tienen Arable land
-        assert all("S2A" in p for p in patches)
-
-
-def test_find_example_patches_missing_file():
-    patches = find_example_patches(Path("/nonexistent.parquet"), "Arable land")
-    assert patches == []
-
-
-def test_find_example_patches_nonexistent_class():
-    with tempfile.TemporaryDirectory() as tmp:
-        path = _make_parquet_with_ndarray_labels(Path(tmp))
-        patches = find_example_patches(path, "Beaches, dunes, sands", n=4)
-        assert patches == []
 
 
 # ── load_rgb_image ────────────────────────────────────────────────────────────

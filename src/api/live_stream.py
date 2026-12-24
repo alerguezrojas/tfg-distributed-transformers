@@ -19,11 +19,16 @@ in ``Last-Event-ID`` when it reconnects, and the stream resumes there without re
 anything. A first connection sends the whole events file (without payloads) and the last
 ``LOG_TAIL_BYTES`` of the log. Only complete lines are sent: a half-written one waits for the next
 read. The paths come from the discovered run, never from the request.
+
+A run older than the events file may have its per-batch values in ``batch_metrics_*.csv``: a first
+connection sends them as ``batch`` events, so its charts are drawn like the others'.
 """
 from __future__ import annotations
 
 import asyncio
+import csv
 import json
+import math
 import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -33,8 +38,9 @@ from typing import Any
 
 from starlette.concurrency import run_in_threadpool
 
-from src.web.events_reader import DEFAULT_STALLED_AFTER_S, FINAL_STATES, parse_event
-from src.web.log_anomalies import is_anomaly
+from src.log_storage import content_size, open_events, stored
+from src.runs.events_reader import DEFAULT_STALLED_AFTER_S, FINAL_STATES, parse_event
+from src.runs.log_anomalies import is_anomaly
 
 POLL_S = 1.0                 # how often the files are looked at
 PING_S = 15.0                # a comment after this long without an update
@@ -86,12 +92,12 @@ def read_lines(path: Path | None, offset: int,
     limit = limit or CHUNK_BYTES
     restarted = False
     try:
-        size = path.stat().st_size
+        size = content_size(path)
         if size < offset:
             offset, restarted = 0, True
         if size == offset:
             return [], offset, restarted
-        with path.open("rb") as f:
+        with open_events(path) as f:
             f.seek(offset)
             chunk = f.read(limit)
     except OSError:
@@ -148,7 +154,7 @@ def sent_run_end(path: Path | None, offset: int, window: int = 64 << 10) -> dict
     if path is None or offset <= 0:
         return None
     try:
-        with path.open("rb") as f:
+        with open_events(path) as f:
             start = max(0, offset - window)
             f.seek(start)
             chunk = f.read(offset - start)
@@ -183,14 +189,14 @@ def _final_status(events_path: Path | None, log_path: Path | None, run_end: dict
     for path in (events_path, log_path):
         try:
             if path is not None:
-                mtimes.append(path.stat().st_mtime)
+                mtimes.append(stored(path).stat().st_mtime)
         except OSError:
             pass
     if mtimes and now - max(mtimes) <= stalled_after_s:
         return None
     if known_status in FINAL_STATES:
         return known_status
-    has_events = events_path is not None and events_path.is_file()
+    has_events = events_path is not None and stored(events_path).is_file()
     return "stalled" if has_events else "unknown"
 
 
@@ -238,17 +244,42 @@ def _start(events_path: Path | None, log_path: Path | None,
     return cursor, sent_run_end(events_path, cursor.events)
 
 
+def batch_events(csv_path: Path | None) -> list[dict[str, Any]]:
+    """The rows of a ``batch_metrics_*.csv`` as ``batch`` events (older files lack some columns)."""
+    if csv_path is None:
+        return []
+    events = []
+    try:
+        with csv_path.open(newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                try:
+                    v = {k: float(x) for k, x in row.items() if k and x}
+                    where = {k: int(v.pop(k)) for k in ("epoch", "batch", "n_batches")}
+                except (KeyError, TypeError, ValueError):
+                    continue                        # a line cut short
+                events.append({"v": 1, "type": "batch", **where,
+                               "metrics": {k: x for k, x in v.items() if math.isfinite(x)}})
+    except (OSError, UnicodeDecodeError):
+        return []
+    return events
+
+
 async def stream(events_path: Path | None, log_path: Path | None, cursor: Cursor | None,
                  disconnected: Callable[[], Awaitable[bool]], *, known_status: str | None = None,
-                 poll_s: float = POLL_S, ping_s: float = PING_S, max_s: float = MAX_STREAM_S,
+                 batch_csv: Path | None = None, poll_s: float = POLL_S, ping_s: float = PING_S, max_s: float = MAX_STREAM_S,
                  stalled_after_s: float = DEFAULT_STALLED_AFTER_S,
                  clock: Callable[[], float] = time.time) -> AsyncIterator[str]:
     """The SSE messages of one run from ``cursor`` (None: first connection) until it ends, the
     client goes away or ``max_s`` passes. ``known_status`` is the run's state as the Run page
-    gives it, for the end of a run without ``run_end``. The file reads run in a worker thread, so
+    gives it, for the end of a run without ``run_end``; ``batch_csv``, its per-batch table, used only
+    if it has no events. The file reads run in a worker thread, so
     a long backlog does not hold up the rest of the API."""
+    old_batches = await run_in_threadpool(batch_events, batch_csv) \
+        if events_path is None and cursor is None else []
     cursor, run_end = await run_in_threadpool(_start, events_path, log_path, cursor)
     yield f"retry: {RETRY_MS}\n\n"
+    if old_batches:
+        yield _message("update", {"events": old_batches, "log": []}, cursor)
     started = last_sent = clock()
     while True:
         tick = await run_in_threadpool(_read_tick, events_path, log_path, cursor)
@@ -280,8 +311,8 @@ def _more_waiting(events_path: Path | None, ev_offset: int, log_path: Path | Non
     """Whether a file still holds a complete line past its offset (a backlog bigger than one read)."""
     for path, offset in ((events_path, ev_offset), (log_path, log_offset)):
         try:
-            if path is not None and path.stat().st_size - offset > 0:
-                with path.open("rb") as f:
+            if path is not None and content_size(path) - offset > 0:
+                with open_events(path) as f:
                     f.seek(offset)
                     if b"\n" in f.read(CHUNK_BYTES):
                         return True

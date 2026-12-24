@@ -1,12 +1,10 @@
-"""Logic of the Launch page (src/web/launch_form.py): options, JobSpec and estimate. CPU only."""
-import subprocess
-import sys
+"""Logic of the Launch page (src/views/launch_form.py): options, JobSpec and estimate. CPU only."""
 from types import SimpleNamespace
 
 import pytest
 
 from src.jobs.hardware import GpuInfo
-from src.web import launch_form as lf
+from src.views import launch_form as lf
 
 FREE = GpuInfo(0, "NVIDIA GeForce RTX 3060 Ti", 8192, 10, 0)
 BUSY = GpuInfo(1, "NVIDIA GeForce RTX 3060 Ti", 8192, 4765, 87, (123,))
@@ -17,18 +15,6 @@ def _cfg(**kw):
     base = dict(path="configs/train.yaml", dataset="bigearthnet", model=VIT_B,
                 epochs=30, batch_size=32, seed=None, img_size=None)
     return lf.ConfigOption(**{**base, **kw})
-
-
-def test_import_does_not_load_torch():
-    # Every web module (app.py aside: it is the Streamlit script itself), not only Launch: the
-    # web process must never load torch (AGENTS.md).
-    code = ("import sys, pkgutil, importlib, src.web\n"
-            "for m in pkgutil.walk_packages(src.web.__path__, 'src.web.'):\n"
-            "    if not m.name.endswith('.app'):\n"
-            "        importlib.import_module(m.name)\n"
-            "print('torch' in sys.modules, 'timm' in sys.modules)")
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
-    assert out.stdout.split() == ["False", "False"]
 
 
 def test_train_configs_excludes_eval_demo_and_test():

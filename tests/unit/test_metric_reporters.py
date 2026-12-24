@@ -100,5 +100,5 @@ def test_precision_recall_reporter_emits_qwk_and_auc(capsys):
 
 
 def test_qwk_line_does_not_break_log_parser():
-    from src.web.log_parser import _SIMPLE_METRIC
+    from src.runs.log_parser import _SIMPLE_METRIC
     assert _SIMPLE_METRIC.search(f"  {'qwk':<14} val=0.7216") is None

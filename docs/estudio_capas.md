@@ -86,8 +86,8 @@ el ajuste; en ConvNeXt-T (tercera etapa, 0,49 → 0,44) y EfficientNet-B0 (0,53 
 poco, lejos aún del umbral. Ningún
 run se acerca a los umbrales. **Consecuencia:** con estos datos no se pueden calibrar los umbrales
 de la alerta de colapso, porque no hay ningún caso de colapso; se mantienen como regla práctica.
-Calibrarlos necesitaría provocarlo a propósito (por ejemplo, tasa alta sin calentamiento ni LLRD
-en un ViT pequeño de MedMNIST).
+El 24/12/2026 se provocó a propósito, con la tasa alta y sin calentamiento, y de ahí salen los de
+las alertas ([inspeccion.md](inspeccion.md#de-dónde-salen-los-umbrales-de-colapso-24122026)).
 
 ### 4. Las medidas por capa no avisan antes que las curvas
 
@@ -153,7 +153,7 @@ LLRD desde pesos preentrenados; un entrenamiento desde cero o sin LLRD puede com
       en ResNet y repartir el de Swin y ConvNeXt por bloque.
 - [x] Alerta de sobreajuste que tenga en cuenta la métrica de selección (informativa si esa
       métrica sigue mejorando; 01/12/2026).
-- [ ] Provocar un colapso a propósito para calibrar los umbrales de rango y entropía.
+- [x] Provocar un colapso a propósito para calibrar los umbrales de rango y entropía (24/12/2026).
 - [ ] Activaciones muertas o saturadas por capa (nueva medida en el monitor).
 - [x] Inventario del modo deep (`--trace deep`) y su sobrecoste medido ([inspeccion.md](inspeccion.md)).
 

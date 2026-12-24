@@ -1,8 +1,8 @@
 """Notas del speedup: entre máquinas distintas no se compara ni se da el % del ideal."""
 from pathlib import Path
 
-from src.web.compare_speedup import speedup_notes
-from src.web.run_registry import RunInfo
+from src.views.compare_speedup import speedup_notes
+from src.runs.run_registry import RunInfo
 
 
 def _run(ts, env="verode", mode="single", model="swinv2_tiny_window8_256"):

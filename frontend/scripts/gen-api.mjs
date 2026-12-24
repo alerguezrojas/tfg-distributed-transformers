@@ -1,7 +1,7 @@
 // Regenerates the API types from the backend's OpenAPI:
 //   FastAPI app -> src/api/openapi.json -> src/api/schema.d.ts (openapi-typescript).
 // Both files are committed so the frontend builds (CI) without Python. Run it after changing
-// src/api/schemas.py or the routes. Python: $PYTHON, else the repo's .venv, else python3.
+// src/api/*_schemas.py or the routes. Python: $PYTHON, else the repo's .venv, else python3.
 import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";

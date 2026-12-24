@@ -21,14 +21,14 @@ import numpy as np
 from PIL import Image
 
 from src.analysis.io import MonitorSet, load_epoch, load_groups, load_monitor_set
-from src.api import schemas
+from src.api import case_schemas
 from src.api.service import _num
 from src.run_manifest import read_manifest
-from src.web import case_images
-from src.web.dataset_view import inspect_dir_of
+from src.explore import case_images
+from src.explore.dataset_view import inspect_dir_of
 from src.i18n import cat, tr
-from src.web.run_registry import RunInfo
-from src.web.size_limit import too_large_note
+from src.runs.run_registry import RunInfo
+from src.runs.size_limit import too_large_note
 
 THUMB_SIDE = 256            # a monitor thumbnail (64 px) is shown at this size
 MAX_SIDE = 512              # largest side of any image served
@@ -136,15 +136,26 @@ def _no_inspection() -> str:
               "desactivado o sus ficheros no están aquí).")
 
 
+def _ranges(epochs: list[int]) -> str:
+    """``1-3, 6, 11-12``: not every epoch keeps everything (``monitor.embeddings_every``)."""
+    out: list[list[int]] = []
+    for e in sorted(epochs):
+        if out and e == out[-1][1] + 1:
+            out[-1][1] = e
+        else:
+            out.append([e, e])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in out)
+
+
 def _choose(epochs: list[int], epoch: int | None, best: int | None) -> int:
     """``epoch`` if given (it must be in ``epochs``), else the best epoch if it has data, else the
     last. The result is an element of ``epochs``, not the value that came in."""
     if epoch is not None:
         found = [e for e in epochs if e == epoch]
         if not found:
-            raise BadEpoch(tr("Epoch {e} has no stored data (epochs with data: {a}-{b})",
-                              "La época {e} no tiene datos guardados (épocas con datos: {a}-{b})",
-                              e=epoch, a=epochs[0], b=epochs[-1]) if epochs else _no_data(epoch))
+            raise BadEpoch(tr("Epoch {e} has no stored data (epochs with data: {a})",
+                              "La época {e} no tiene datos guardados (épocas con datos: {a})",
+                              e=epoch, a=_ranges(epochs)) if epochs else _no_data(epoch))
         return found[0]
     return best if best in epochs else epochs[-1]
 
@@ -176,18 +187,18 @@ def _scores(probs: np.ndarray, targets: np.ndarray, ordinal: bool, n: int):
     return confusion, exact, within
 
 
-def class_report(run: RunInfo, best_epoch: int | None, epoch: int | None) -> schemas.ClassReport:
+def class_report(run: RunInfo, best_epoch: int | None, epoch: int | None) -> case_schemas.ClassReport:
     directory = inspect_dir_of(run)
     if directory is None:
-        return schemas.ClassReport(available=False, reason=_no_inspection())
+        return case_schemas.ClassReport(available=False, reason=_no_inspection())
     monitor = _monitor(directory)
     classes, ordinal, reason = _single_label(run, monitor)
     if reason:
-        return schemas.ClassReport(available=False, reason=reason, ordinal=ordinal)
+        return case_schemas.ClassReport(available=False, reason=reason, ordinal=ordinal)
     files = _epoch_files(directory)
     epochs = _epochs_with(files, "val_probs")
     if not epochs:
-        return schemas.ClassReport(
+        return case_schemas.ClassReport(
             available=False, ordinal=ordinal, classes=classes,
             reason=tr("No epoch stored the full validation predictions (the monitor skips them when "
                       "the validation set is too large).",
@@ -208,13 +219,13 @@ def class_report(run: RunInfo, best_epoch: int | None, epoch: int | None) -> sch
             _, fe, fw = _scores(f.val_probs, f.val_targets, ordinal, n)
             first = (epochs[0], fe, fw)
     support = confusion.sum(axis=1)
-    return schemas.ClassReport(
+    return case_schemas.ClassReport(
         available=True, epoch=chosen, epochs=epochs,
         classes=classes if len(classes) == n else [str(i) for i in range(n)], ordinal=ordinal,
         confusion=confusion.tolist(), support=[int(v) for v in support],
         recall=[_num(c / s) if s else None for c, s in zip(np.diag(confusion), support)],
         exact=_num(exact), within_one=_num(within),
-        first=schemas.FirstEpochScores(epoch=first[0], exact=first[1], within_one=_num(first[2]))
+        first=case_schemas.FirstEpochScores(epoch=first[0], exact=first[1], within_one=_num(first[2]))
         if first else None)
 
 
@@ -292,25 +303,25 @@ def _consistent(directory: Path, monitor: MonitorSet, bios: list) -> bool:
     return True
 
 
-def case_set(run: RunInfo, state: Any, best_epoch: int | None, epoch: int | None) -> schemas.CaseSet:
+def case_set(run: RunInfo, state: Any, best_epoch: int | None, epoch: int | None) -> case_schemas.CaseSet:
     directory = inspect_dir_of(run)
     if directory is None:
-        return schemas.CaseSet(available=False, reason=_no_inspection())
+        return case_schemas.CaseSet(available=False, reason=_no_inspection())
     monitor = _monitor(directory)
     if monitor is None:
-        return schemas.CaseSet(available=False, reason=tr("monitor_set.npz is missing or too large.",
+        return case_schemas.CaseSet(available=False, reason=tr("monitor_set.npz is missing or too large.",
                                                                 "Falta monitor_set.npz o es demasiado grande."))
     classes, ordinal, reason = _single_label(run, monitor)
     if reason:
-        return schemas.CaseSet(available=False, reason=reason, classes=classes, ordinal=ordinal)
+        return case_schemas.CaseSet(available=False, reason=reason, classes=classes, ordinal=ordinal)
     if monitor.panel is None or len(monitor.panel) == 0:
-        return schemas.CaseSet(available=False, classes=classes, ordinal=ordinal,
+        return case_schemas.CaseSet(available=False, classes=classes, ordinal=ordinal,
                                reason=tr("The monitor stored no Grad-CAM panel for this run.",
                                          "El monitor no guardó ningún panel de Grad-CAM para este run."))
     files = _epoch_files(directory)
     epochs = _epochs_with(files, "probs")
     if not epochs:
-        return schemas.CaseSet(available=False, classes=classes, ordinal=ordinal,
+        return case_schemas.CaseSet(available=False, classes=classes, ordinal=ordinal,
                                reason=tr("No epoch has stored predictions.",
                                          "Ninguna época ha guardado predicciones."))
     chosen = _choose(epochs, epoch, best_epoch)
@@ -323,14 +334,14 @@ def case_set(run: RunInfo, state: Any, best_epoch: int | None, epoch: int | None
     cases = []
     for k in range(len(panel)):
         bio = bios[k] if bios else None
-        cases.append(schemas.Case(
+        cases.append(case_schemas.Case(
             index=k, sample_id=bio.image_id if bio else None, label=int(labels[k]),
             pred=int(probs[k].argmax()), probs=[float(v) for v in probs[k]],
             detail=_gleason(bio.gleason) if bio and bio.gleason else None,
             provider=bio.provider.capitalize() if bio and bio.provider else None,
             has_cam=k < n_cam))
     original = bool(bios and bios[0] and case_images.mosaic_path(root, cfg, bios[0].image_id))
-    return schemas.CaseSet(available=True, epoch=chosen, epochs=epochs, classes=classes,
+    return case_schemas.CaseSet(available=True, epoch=chosen, epochs=epochs, classes=classes,
                            ordinal=ordinal, image_source="dataset" if original else "thumbnail",
                            cases=cases)
 

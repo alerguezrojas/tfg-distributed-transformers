@@ -178,7 +178,7 @@ def test_log_field_and_its_parsers():
 
 
 def test_web_reads_ousm_from_the_log_when_there_is_no_manifest(tmp_path):
-    from src.web.run_meta import resolve_meta
+    from src.runs.run_meta import resolve_meta
     log = tmp_path / "train_21112026_061525.log"
     log.write_text("2026-11-21 06:15:28 [INFO ] Configuración: modelo=vit_small_patch16_224 | "
                    "batch=16/GPU (global=16) | loss=ce | dataset=panda | seed=42 | "

@@ -1,11 +1,10 @@
 """What the web shows about a non-BigEarthNet dataset: only what the run's inspection
 files hold (class mix of the validation set, thumbnails of the fixed panel)."""
-from pathlib import Path
 
 import numpy as np
 
-from src.web.dataset_view import inspect_dir_of, panel_examples, val_class_counts
-from src.web.run_registry import RunInfo
+from src.explore.dataset_view import inspect_dir_of, val_class_counts
+from src.runs.run_registry import RunInfo
 
 
 def _inspect(tmp_path, with_thumbs=True, with_val_targets=True):
@@ -44,15 +43,3 @@ def test_val_class_counts_come_from_the_last_epoch_that_has_them(tmp_path):
 
 def test_val_class_counts_none_without_validation_targets(tmp_path):
     assert val_class_counts(_inspect(tmp_path, with_val_targets=False)) is None
-
-
-def test_panel_examples_are_the_fixed_panel_with_their_dominant_class(tmp_path):
-    ex = panel_examples(_inspect(tmp_path))
-    assert [e.class_name for e in ex] == ["a", "c"]          # positions 1 and 3
-    assert ex[0].thumb.shape == (2, 2, 3)
-    assert len(panel_examples(tmp_path / "inspect_19112026_191255", limit=1)) == 1
-
-
-def test_no_thumbnails_or_no_directory_means_no_examples(tmp_path):
-    assert panel_examples(None) == []
-    assert panel_examples(Path(tmp_path / "missing")) == []

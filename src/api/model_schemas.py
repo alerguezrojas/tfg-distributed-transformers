@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from src.api.schemas import FlowShape
+from src.api.xray_schemas import FlowShape
 
 
 class ModelStage(BaseModel):

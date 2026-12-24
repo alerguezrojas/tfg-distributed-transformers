@@ -41,6 +41,7 @@ pnpm install --frozen-lockfile
    uv run ruff check src scripts tests
    uv run pytest -q                        # solo CPU; usa unos 4,5 GB de RAM
    cd frontend && pnpm typecheck && pnpm lint && pnpm test && pnpm build
+   pnpm test:e2e                           # la web construida, en Google Chrome
    ```
 
 4. Actualicen la documentación afectada y la sección *Unreleased* de [CHANGELOG.md](CHANGELOG.md).

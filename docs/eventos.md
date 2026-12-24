@@ -14,6 +14,9 @@ análisis por muestra y las medidas del predictor. Motivación y alternativas en
   que se pueda leer mientras el run sigue en marcha.
 - Quien lo lea debe descartar una **última línea incompleta** (puede estar a medio escribir) y
   volver a leerla en la siguiente pasada.
+- Un día después de terminar el run se guarda comprimido, `events_<sello>.jsonl.gz`, con el mismo
+  contenido (`paravit compact`, [`src/log_storage.py`](../src/log_storage.py)). Un lector nuevo busca los
+  ficheros con `event_files` y los abre con `open_events`, que aceptan las dos formas.
 - Se escribe siempre que `--trace` no sea `off`, igual que `epoch_metrics_*.csv`.
 
 ## Campos comunes
@@ -110,7 +113,7 @@ vista *Alerts* (pestaña *Details*): `{"type": "alert", "level": "warning"|"crit
 "epoch": int|null, "batch": int|null, "value": float|null, "threshold": float|null, "group":
 str|null}`. Códigos: `nan_loss` (el único `critical`), `loss_divergence`, `overfitting`,
 `grad_explosion`, `update_ratio_out_of_range`, `dataloader_bound`, `gpu_memory_high`,
-`gpu_temp_high`, `throughput_drop`. `group` es el nombre de la capa, `gpu<N>` o `train`/`val`;
+`gpu_temp_high`, `throughput_drop`, `attention_uniform`, `rank_collapse`, `units_off`. `group` es el nombre de la capa, `gpu<N>` o `train`/`val`;
 `value` es `null` si no es finito. Una alerta por (`code`, `group`). Los lectores antiguos la
 ignoran (tipo desconocido).
 

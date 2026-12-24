@@ -4,12 +4,15 @@ import { useOutletContext } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { t, useT } from "../i18n";
 import { CaseViewer } from "../components/overview/CaseViewer";
+import { ChangesSection } from "../components/overview/ChangesSection";
 import { CheckSection } from "../components/overview/CheckSection";
 import { ClassSection } from "../components/overview/ClassSection";
 import type { Kpi } from "../components/overview/KpiStrip";
 import { LearningCards } from "../components/overview/LearningCards";
 import { PredictLink } from "../components/predictor/PredictLink";
 import { RunDetailsSection } from "../components/overview/RunDetailsSection";
+import { Standing } from "../components/overview/Standing";
+import { RunNote } from "../components/overview/RunNote";
 import { NoteList, type Tone } from "../components/ui/primitives";
 import { SectionNav } from "../components/ui/SectionNav";
 import { api, type ClassReport, type RunDetail } from "../lib/api";
@@ -61,6 +64,7 @@ const SECTIONS = [
   ["learned", "secnav.learned"],
   ["case", "secnav.case"],
   ["classes", "secnav.classes"],
+  ["changes", "secnav.changes"],
   ["check", "secnav.check"],
   ["details", "secnav.details"],
 ] as const;
@@ -85,6 +89,7 @@ export function RunOverview() {
           <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
             <div className="flex min-w-0 flex-col gap-1.5">
               <p className="m-0 max-w-[80ch] text-base">{verdict.headline}</p>
+              <Standing run={run} />
               {notes.length > 0 && <NoteList items={notes} className="text-ink-2" />}
             </div>
             <PredictLink runId={run.id} />
@@ -97,6 +102,7 @@ export function RunOverview() {
               </div>
             ))}
           </dl>
+          <RunNote key={run.id} run={run} />
         </header>
 
         <LearningCards detail={detail} kpis={runKpis(detail, report.data)} />
@@ -104,6 +110,8 @@ export function RunOverview() {
         <CaseViewer runId={run.id} />
 
         <ClassSection runId={run.id} />
+
+        <ChangesSection runId={run.id} />
 
         <CheckSection runId={run.id} />
 

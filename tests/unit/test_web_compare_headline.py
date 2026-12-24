@@ -1,15 +1,15 @@
-"""The sentence that opens Compare (src/web/compare_headline.py) and the best of each column."""
+"""The sentence that opens Compare (src/views/compare_headline.py) and the best of each column."""
 from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 
-from src.web.compare_headline import (Entry, Paired, compare_sentence, cost_clause,
+from src.views.compare_headline import (Entry, Paired, compare_sentence, cost_clause,
                                       distinct_labels, paired_difference, series_entries,
                                       top_two)
-from src.web.compare_tables import best_positions
-from src.web.run_meta import QWK as QWK_METRIC
-from src.web.seed_agg import Series
+from src.views.compare_tables import best_positions
+from src.runs.run_meta import QWK as QWK_METRIC
+from src.runs.seed_agg import Series
 
 QWK = "QWK"
 NOT_PAIRED = "No paired test predictions to tell whether the gap is real."

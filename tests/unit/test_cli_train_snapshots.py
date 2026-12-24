@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from src.cli import build_train_cmd
+from src.commands import build_train_cmd
 
 PY = sys.executable
 FULL = dict(model="vit_tiny_patch16_224", epochs=3, trace="off", precision="amp",

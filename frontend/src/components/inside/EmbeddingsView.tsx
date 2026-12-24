@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useT } from "../../i18n";
-import { api } from "../../lib/api";
+import { ApiError, api } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
 import { useLiveMs } from "../../lib/live";
 import { embeddingOption, embeddingRows, type ColourBy } from "../../lib/monitorCharts";
@@ -23,7 +23,14 @@ export function EmbeddingsView({ runId }: { runId: string }) {
   const [epoch, setEpoch] = useState<number | null>(null);
   const q = useQuery({
     queryKey: ["embeddings", runId, epoch, method],
-    queryFn: () => api.embeddings(runId, epoch, method),
+    // While a run trains, the epoch on screen can lose its embeddings (docs/inspeccion.md): then the
+    // one the server picks, not an error.
+    queryFn: () =>
+      api.embeddings(runId, epoch, method).catch((e: unknown) => {
+        if (epoch === null || !(e instanceof ApiError) || e.status !== 400) throw e;
+        setEpoch(null); // so that the next refresh asks for it directly
+        return api.embeddings(runId, null, method);
+      }),
     refetchInterval: live,
     placeholderData: keepPreviousData,
   });

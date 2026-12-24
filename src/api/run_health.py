@@ -1,4 +1,4 @@
-"""Health report of one run, as plain text or JSON (``paravit health``; pure: no Streamlit, no torch).
+"""Health report of one run, as plain text or JSON (``paravit health``; pure: no torch).
 
 Joins what the web already knows about a run: its state and verdict (``src/analysis/verdict.py``
 through :class:`~src.api.service.RunStore`), the best value of the dataset's main metric and the
@@ -20,7 +20,8 @@ from typing import Any
 
 from src.analysis.verdict import SERIOUS_KINDS
 from src.api.service import RunStore
-from src.web.run_registry import RunInfo
+from src.log_storage import is_packed
+from src.runs.run_registry import RunInfo
 
 SCHEMA = 1
 EXIT_OK, EXIT_ERROR, EXIT_CRITICAL, EXIT_FAILED = 0, 1, 3, 4
@@ -142,9 +143,15 @@ def _findings(run: RunInfo, root: Path, alerts: list[dict]) -> list[Finding]:
             code=code, level=level, serious=code in SERIOUS_KINDS, count=len(evs),
             first_epoch=min(epochs) if epochs else None, evidence=evidence,
             page=f"/runs/{run.run_id}/{'training' if code in _TRAINING_CODES else 'inside'}",
-            command=f"jq -c 'select(.type==\"alert\" and .code==\"{code}\")' {events}"))
+            command=_alert_command(code, events)))
     out.sort(key=lambda f: (f.level != CRITICAL, not f.serious, f.first_epoch is None, f.first_epoch or 0, f.code))
     return out
+
+
+def _alert_command(code: str, events: str) -> str:
+    """The shell line that shows those alerts in the events file, packed or not."""
+    query = f"jq -c 'select(.type==\"alert\" and .code==\"{code}\")'"
+    return f"zcat {events} | {query}" if is_packed(events) else f"{query} {events}"
 
 
 def _rel(path: Path, root: Path) -> str:

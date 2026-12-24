@@ -13,7 +13,7 @@ from src.analysis.compare import METRICS  # noqa: E402
 from src.analysis.ensemble import (average, best_per_group, choose_k,  # noqa: E402
                                    greedy_selection, topk_curve)
 from src.analysis.io import save_predictions  # noqa: E402
-from src.cli import build_select_ensemble_cmd  # noqa: E402
+from src.commands import build_select_ensemble_cmd  # noqa: E402
 import select_ensemble as script  # noqa: E402
 
 ACC = METRICS["accuracy"][0]

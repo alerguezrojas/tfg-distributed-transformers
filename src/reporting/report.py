@@ -79,13 +79,13 @@ def epoch_rows(run: RunData) -> list[dict[str, Any]]:
 # ── 1. Summary ─────────────────────────────────────────────────────────────────
 
 def _system_frames(run: RunData):
-    from src.web.inspector_data import system_frames
+    from src.runs.inspector_data import system_frames
     return system_frames(run.systems)
 
 
 def _energy(gpu_df) -> tuple[float | None, int]:
     """(total Wh over the GPUs, number of GPUs counted)."""
-    from src.web.inspector_data import energy_wh
+    from src.runs.inspector_data import energy_wh
     per_gpu = energy_wh(gpu_df)
     return (sum(per_gpu.values()), len(per_gpu)) if per_gpu else (None, 0)
 
@@ -401,7 +401,7 @@ def _subgroup_block() -> list[Any]:
 
 
 def _thumb(mon: an.MonitorSet, i: int, size: int = 128) -> np.ndarray:
-    from src.web.inspector_data import upscale
+    from src.runs.inspector_data import upscale
     return upscale(mon.thumbs[i], size)
 
 
@@ -430,7 +430,7 @@ def _gradcam_block(inp: EvalInputs) -> list[Any]:
     mon, data = inp.monitor, inp.epoch_data
     if data.cam is None or mon.panel is None or mon.thumbs is None or len(mon.panel) == 0:
         return [unavailable("No Grad-CAM panel was saved for this epoch.", CAM_FLAG)]
-    from src.web.inspector_data import cam_overlay
+    from src.runs.inspector_data import cam_overlay
     thr = 0.5 if np.isnan(inp.threshold) else inp.threshold
     p, _ = check_pair(data.probs, mon.targets)
     pred = predict(p, inp.task, thr)
@@ -518,8 +518,10 @@ def _cartography_parts(run: RunData, epochs: list[int], pg: _Page) -> list[Any]:
 
 def _embedding_parts(ev: Evaluation | None, pg: _Page) -> list[Any]:
     if ev is None or ev.inputs.epoch_data.embeddings is None:
-        return [unavailable("No embeddings were saved.",
-                            "Set monitor.embeddings: true (the default) with --monitor.")]
+        return [unavailable("This epoch has no saved embeddings.",
+                            "Use --monitor with monitor.embeddings: true (the default). Only the "
+                            "first, best and last epochs and one every monitor.embeddings_every "
+                            "keep them.")]
     inp = ev.inputs
     mon, data = inp.monitor, inp.epoch_data
     xy = an.project_2d(data.embeddings, "pca")

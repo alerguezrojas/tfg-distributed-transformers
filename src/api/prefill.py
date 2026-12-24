@@ -18,8 +18,8 @@ from src.jobs import hardware, runner
 from src.jobs.spec import OVERRIDE_KEYS, RANGES, ROOT, JobSpec
 from src.run_manifest import read_manifest
 from src.training.strategies import get_strategy
-from src.web import launch_form as lf
-from src.web.run_registry import RunInfo
+from src.views import launch_form as lf
+from src.runs.run_registry import RunInfo
 
 _ONE = {"--config": "config", "--model": "model", "--epochs": "epochs", "--seed": "seed",
         "--batch-size": "batch_size", "--precision": "precision", "--trace": "trace",

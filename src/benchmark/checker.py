@@ -237,6 +237,25 @@ class BenchmarkChecker:
         y = self._task.random_targets(n, self._spec.num_classes)
         return DataLoader(TensorDataset(x, y), batch_size=batch_size, shuffle=True)
 
+    def _study_model(self, model):
+        """La red del estudio y si es preentrenada: el benchmark mide tiempos con pesos aleatorios, pero la loss
+        y el gradiente dependen de con qué pesos vaya a empezar el entrenamiento (``model.pretrained``)."""
+        cfg = self._config.get("model") or {}
+        if not cfg or not cfg.get("pretrained", True):
+            return model, False
+        try:
+            trained = build_model(model_name=self._model_name, pretrained=True,
+                                  num_classes=self._spec.head_outputs(self._config.get("data")),
+                                  in_chans=self._spec.in_channels, img_size=self._img_size,
+                                  pooling=cfg.get("pooling"), dropout=cfg.get("dropout", 0.1),
+                                  freeze_backbone=cfg.get("freeze_backbone", False))
+        except Exception as exc:            # sin red, o un modelo sin pesos publicados
+            print(f"  [aviso] sin pesos preentrenados, el estudio usa pesos aleatorios: {exc}")
+            return model, False
+        if self._train_cfg.get("grad_checkpointing", False):
+            trained.set_grad_checkpointing(True)
+        return trained, True
+
     def _run_convergence_study(self, model):
         from src.training.convergence_study import ConvergenceStudy
 
@@ -251,7 +270,9 @@ class BenchmarkChecker:
             loader = self._build_synthetic_loader(batch_size)
             source = "datos sintéticos (dataset no disponible)"
 
-        print(f"Estudio de convergencia ({self._study_steps} steps, batch={batch_size}, {source})…")
+        model, pretrained = self._study_model(model)
+        weights = "pesos preentrenados" if pretrained else "pesos aleatorios"
+        print(f"Estudio de convergencia ({self._study_steps} steps, batch={batch_size}, {source}, {weights})…")
         study = ConvergenceStudy(self._device, self._model_family(), task=self._task)
         try:
             report = study.run_full_study(
@@ -259,7 +280,8 @@ class BenchmarkChecker:
                 n_train_images=self._dataset_train, n_epochs_target=target_epochs,
                 n_steps=self._study_steps,
             )
-            report.notes += f" Fuente: {source}."
+            report.notes += f" Fuente: {source}, {weights}."
+            report.pretrained = pretrained
             return report
         except Exception as exc:
             print(f"  [aviso] estudio de convergencia falló: {exc}")

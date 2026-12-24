@@ -4,7 +4,7 @@ Solo reutiliza una conexión SSH que abrió el usuario (ControlMaster) o un alia
 ``BatchMode=yes`` (nunca pregunta una contraseña), ``ControlMaster=no`` (nunca abre una maestra) y
 tiempos cortos. No guarda ni pide credenciales; el host y las opciones de SSH vienen de la línea de
 comandos o del entorno, nunca del repositorio. Copia solo lo reciente y solo lo que es log
-(``train_*.log``, ``events_*.jsonl``, ``run_*.json``, CSV), con ``rsync -a --update`` (conserva la
+(``train_*.log``, ``events_*.jsonl`` o su ``.gz``, ``run_*.json``, CSV), con ``rsync -a --update`` (conserva la
 fecha original y no pisa un fichero local más nuevo) y sin ``--delete``. Sin torch.
 
 Los tiempos de un run remoto van con el reloj del clúster; el desfase medido (``date +%s`` remoto
@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from src.jobs import runner
+from src.log_storage import is_packed, stored
 from src.remote import state as remote_state
 
 ENV_HOST = "PARAVIT_SYNC_HOST"
@@ -31,9 +32,9 @@ DEFAULT_SINCE_HOURS = 24.0
 CONNECT_TIMEOUT_S = 10
 LIST_TIMEOUT_S = 60
 RSYNC_TIMEOUT_S = 300
-PATTERNS = ("train_*.log", "events_*.jsonl", "run_*.json", "*.csv")
+PATTERNS = ("train_*.log", "events_*.jsonl", "events_*.jsonl.gz", "run_*.json", "*.csv")
 _HOST_RE = re.compile(r"^[A-Za-z0-9_.@:\[\]-]+$")
-_STAMP_RE = re.compile(r"_(\d{8}_\d{6})\.[A-Za-z0-9]+$")
+_STAMP_RE = re.compile(r"_(\d{8}_\d{6})\.[A-Za-z0-9]+(?:\.gz)?$")
 
 # Mensajes cortos para el estado: nunca llevan el host, el usuario ni la salida de ssh.
 ERRORS = {
@@ -201,6 +202,12 @@ def copy_files(opts: SyncOptions, directory: str, dest: Path, files: list[str]) 
     return out
 
 
+def packed_here(dest: Path, name: str) -> bool:
+    """Whether ``name`` is an events file that ``paravit compact`` already packed here (only complete
+    ones are): it would come again, next to its packed copy."""
+    return Path(name).name.startswith("events_") and is_packed(stored(dest / name))
+
+
 def run_ids(names: Sequence[str]) -> list[str]:
     """Run timestamps (``DDMMYYYY_HHMMSS``) of the files touched, in order of first appearance."""
     seen: dict[str, None] = {}
@@ -250,6 +257,7 @@ def sync_once(name: str, env: str, config: RemoteConfig, opts: SyncOptions, *,
             t0 = now()
             remote_now, files = list_recent(opts, directory)
             state["clock_offset_s"] = round(remote_now - (t0 + now()) / 2)
+            files = [f for f in files if not packed_here(dest, f)]
             if files:
                 copied += copy_files(opts, directory, dest, files)
         state.update(ok=True, last_ok=now())

@@ -194,9 +194,10 @@ package "src.training.convergence_study" #FDFEFE {
   class GradientNoiseResult <<dataclass>> {
     + grad_norm_mean: float
     + grad_norm_std: float
-    + noise_scale: float
-    + suggested_batch_size: int
+    + noise_scale: float | None
+    + suggested_batch_size: int | None
     + cv: float
+    + n_images: int
   }
 
   class StudyReport <<dataclass>> {
@@ -400,14 +401,6 @@ package "src.support" as support #FDFEFE {
     + tensor_cores: int
     + specs_for(name, major, minor, sm_count): GpuSpecs
     + detect_all(): list[GpuSpecs]
-  }
-
-  class SpeedupModel <<dataclass>> {
-    + key: str  ' linear | amdahl | gustafson
-    + label: str
-    + formula: str
-    + fn(n, s): float
-    + speedup_curve(model, n_gpus, s): list[float]
   }
 
   class CloudOption <<dataclass>> {
@@ -669,9 +662,9 @@ package "src.benchmark" #FDFEFE {
 }
 
 ' ════════════════════════════════════════════════════════════════
-' PACKAGE: src.web
+' PACKAGE: src.runs
 ' ════════════════════════════════════════════════════════════════
-package "src.web" #FDFEFE {
+package "src.runs" #FDFEFE {
 
   class RunInfo <<dataclass>> {
     + timestamp: str
@@ -687,46 +680,6 @@ package "src.web" #FDFEFE {
     + label: str  ' compacto, tags [ddp]/[amp]/[deep]
   }
 
-  class BenchmarkComparison <<dataclass>> {
-    + model_name: str
-    + batch_size: int
-    + trace_mode: str
-    + nfs_factor: float
-    + rows: list[ComparisonRow]
-    + to_dataframe(): DataFrame
-  }
-
-  class ComparisonRow <<dataclass>> {
-    + metric: str
-    + formula: str
-    + analytic: float | None   ' performance_model
-    + estimated: float | None  ' benchmark empírico
-    + actual: float | None     ' run real
-    + unit: str
-    + error_pct / analytic_error_pct: float | None
-  }
-
-  note as cmp_note
-    **benchmark_comparison.py** — comparación
-    a 3 fuentes (Estimate vs Benchmark vs Run)
-    build_comparison(meta, feas_df, actual_df,
-      batch_size, strategy, gpu_name, n_gpus,
-      precision, ..., run_n_train, run_n_val)
-    → BenchmarkComparison
-    analítico vía performance_model.predict();
-    benchmark recalculado al tamaño del run desde
-    s/batch; energía real de energy_train_j.
-    Filas tiempo / energía / Best Val F1.
-  end note
-
-  class DashboardContext <<dataclass>> {
-    ' src.web.ui.context — estado compartido (ctx)
-    + runs: list[RunInfo]
-    + selected_run: RunInfo | None
-    + run: DataFrame | None
-    + refresh_interval: int
-  }
-
   note as web_note
     **run_registry.py**
     discover_runs(root) → list[RunInfo]
@@ -738,45 +691,15 @@ package "src.web" #FDFEFE {
 
     **parsers**: log_parser (deep: campos
     por nombre; energía \w*Trainer),
-    batch_parser (v3: f1/acc/prec),
     perclass_parser, benchmark_parser
     (bloques #sizes, #gpu, #precision,
     #precision_cmp, #study_*, #ddp),
-    confusion_matrix_parser,
-    benchmark_comparison (estim. vs real)
+    confusion_matrix_parser
 
     **dataset_stats.py**
-    class_distribution_from_parquet (ndarray)
-    find_example_patches / load_rgb_image
-    helpers._class_gallery (1 patch/clase, 1 lectura)
+    load_rgb_image
 
-    **run_import.py** (puro, testeable)
-    import_run_archive(zip) / import_run_folder
-    _dest_relpath (corta desde logs/, anti-traversal)
-  end note
-
-  note as web_arch_note
-    **app.py** — orquestador (~220 ln, SRP)
-    page config + tema + menú de iconos
-    (streamlit-option-menu) + selector de run
-    activo + toggle claro/oscuro → render(ctx)
-
-    **ui/** (SRP): context (DashboardContext),
-    charts (_show/_dl_csv/_metric_fig/_overlay_fig),
-    helpers (loaders cacheados + utilidades),
-    theme — register_plotly_template(mode) +
-    inject_css(mode): claro/oscuro
-
-    **tabs/** — cada uno expone render(ctx):
-    home (Overview: KPIs + barras/tarta/treemap +
-    run activo + carrusel de fotos + tabla) ·
-    comparison (unificado) · dataset · data_models ·
-    **run/** (paquete: curves · perclass=heatmap+support
-    · confusions=top+matriz · batch · details) ·
-    **benchmark/** (paquete: predict=formulario+tablas
-    de fórmula tiempo/memoria+escalado+coste · validate
-    =Compare vs runs · report · ddp · study)
-    (5 secciones, máx. 1 nivel de pestañas; modo claro/oscuro)
+    La interfaz es src/api (FastAPI) + frontend/ (React)
   end note
 
 }
@@ -788,17 +711,17 @@ package "src.cli" #FDFEFE {
   note as cli_note
     **tfg.py** (lanzador) + **src/cli.py** (Typer)
     Un único punto de entrada en terminal:
-    el terminal HACE, la web MIRA.
+    la web lanza los mismos comandos.
 
     Comandos: train (single/ddp/model-parallel/
     heterogeneous → script correcto) · predict
     (predictor analítico, tabla rich) · benchmark
-    (benchmark real) · eval (test) · runs · dashboard ·
+    (benchmark real) · eval (test) · runs · web ·
     menu (interactivo)
 
-    Builders puros (testeados):
+    Builders puros (src/commands.py, testeados):
     build_train_cmd / build_benchmark_cmd /
-    build_eval_cmd / resolve_dataset_n
+    build_eval_cmd
   end note
 }
 
@@ -908,20 +831,10 @@ Trainer ..> precision_note : autocast / scaler >
 TracingDecorator ..> logger_note : uses >
 web_note ..> RunInfo : creates >
 
-' ── web modular (SRP): orquestador + ui/ + tabs/ ──
-web_arch_note ..> DashboardContext : passes ctx >
-DashboardContext o-- RunInfo
-web_arch_note ..> SpeedupModel : overlays (Report) >
-web_arch_note ..> CloudOption : cloud cost (Report) >
-web_arch_note ..> GpuSpecs : shows cores (Monitor) >
-web_arch_note ..> Prediction : Benchmark → Predict >
 perfmodel_note ..> Prediction : returns >
 perfmodel_note ..> GpuSpecs : specs por GPU >
 perfmodel_note ..> CloudOption : coste (estimate_costs) >
 
-BenchmarkComparison *-- ComparisonRow
-cmp_note ..> BenchmarkComparison : builds >
-cmp_note ..> BenchmarkReport : reads CSV (#sizes) >
 
 ' ════════════════════════════════════════════════════════════════
 ' ESTILOS POR TIPO

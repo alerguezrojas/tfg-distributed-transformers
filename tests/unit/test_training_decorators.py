@@ -210,11 +210,11 @@ def test_budget_line_is_read_as_an_early_stop_by_the_web(tmp_path, capsys):
     _run([1.0] * 10, controller=TracingDecorator, max_hours=3.5)
     out = capsys.readouterr().out
     assert "[Early stopping] Presupuesto de tiempo de 3.5 h: van 3.00 h" in out
-    from src.web.run_meta import read_log_markers
+    from src.runs.run_meta import read_log_markers
     log = tmp_path / "train_01012026_000000.log"
     log.write_text(out, encoding="utf-8")
     assert read_log_markers(log) == (10, 3)
-    from src.web.run_meta import resolve_meta
+    from src.runs.run_meta import resolve_meta
     meta = resolve_meta(manifest=None, run_start=None, log_path=log, dataset="panda")
     assert meta.budget_stop and meta.log_finished       # it ended well, but not its training
 
@@ -223,8 +223,8 @@ def test_budget_line_is_read_as_an_early_stop_by_the_web(tmp_path, capsys):
                                          (None, "early stopped at epoch 1")])
 def test_verdict_tells_the_budget_from_the_patience(reason, said):
     from src.analysis.verdict import verdict
-    from src.web.events_reader import RunState
-    from src.web.verdict_adapters import snapshot_from_state
+    from src.runs.events_reader import RunState
+    from src.runs.verdict_adapters import snapshot_from_state
     state = RunState()
     for ev in ({"type": "run_start", "epochs": 5}, {"type": "epoch_end", "epoch": 1, "val": {"f1": 0.5}},
                {"type": "early_stop", "epoch": 1, **({"reason": reason} if reason else {})},

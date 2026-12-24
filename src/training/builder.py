@@ -669,7 +669,8 @@ class TrainingSessionBuilder:
         predictions = PredictionMonitor(
             base, spec.dataset(data_cfg, "val"), task, spec.classes, sink, log_dir,
             self._timestamp, mon, batch_size=cfg["training"]["batch_size"],
-            num_workers=min(int(data_cfg.get("num_workers", 0)), 4))
+            num_workers=min(int(data_cfg.get("num_workers", 0)), 4),
+            selection=trainer.selection_value)
         trainer.add_listener(predictions)
         if mon["xray"]["enabled"] and mon["xray"]["step"]:
             # One training step per inspected epoch, module by module; the prediction monitor
@@ -707,7 +708,7 @@ class TrainingSessionBuilder:
         """Alert rules over the event stream (``monitor.alerts``, on by default).
 
         Added after the sink so each alert follows the ``epoch_end`` it comes from. It
-        listens to the sink for ``system`` / ``layers`` events, and takes the per-batch NaN
+        listens to the sink for ``system``, ``layers``, ``activations`` and ``xray`` events, and takes the per-batch NaN
         and gradient-norm checks only if the run has batch hooks anyway (batch monitor or
         layer statistics): it never forces per-batch work, otherwise the epoch loss is
         checked."""

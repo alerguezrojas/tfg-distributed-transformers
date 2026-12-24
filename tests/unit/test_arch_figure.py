@@ -1,4 +1,4 @@
-"""arch_figure: spec -> SVG (src/web/arch_figure.py). Valid XML, the numbers of the spec, no emoji,
+"""arch_figure: spec -> SVG (src/views/arch_figure.py). Valid XML, the numbers of the spec, no emoji,
 colour only when a metric is given."""
 import re
 import xml.etree.ElementTree as ET
@@ -7,7 +7,7 @@ import pytest
 import timm
 
 from src.models.arch_spec import arch_spec
-from src.web.arch_figure import render_svg, viridis
+from src.views.arch_figure import render_svg, viridis
 
 _NS = "{http://www.w3.org/2000/svg}"
 # Ranges of emoji and pictographs (the arrows and × of the figure are not among them).
@@ -204,7 +204,7 @@ def test_block_detail_says_which_block_its_values_are(specs):
 
 
 def test_palette_changes_the_scale_and_defaults_to_viridis(specs):
-    from src.web.arch_figure import PALETTES, ramp
+    from src.views.arch_figure import PALETTES, ramp
 
     spec = specs["vit"]
     values = _values(spec)

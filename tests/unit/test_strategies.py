@@ -1,7 +1,8 @@
 """Registro de estrategias (StrategySpec), opciones comunes del lanzador y líneas de configuración."""
 import pytest
 
-from src.cli import STRATEGIES, build_train_cmd
+from src.cli import STRATEGIES
+from src.commands import build_train_cmd
 from src.training.launch import build_parser, check_options
 from src.training.strategies import (
     LaunchContext, StrategySpec, available_strategies, get_strategy, register_strategy)
@@ -197,7 +198,7 @@ def test_model_parallel_line_names_devices_and_split():
 
 
 def test_pipeline_strategy_builds_the_command_with_micro_batches():
-    from src.cli import build_train_cmd
+    from src.commands import build_train_cmd
     cmd = build_train_cmd("gpipe", "configs/train_model_parallel_kaggle.yaml", micro_batches=8)
     assert cmd[1].endswith("scripts/train_pipeline.py")
     assert cmd[-2:] == ["--micro-batches", "8"]
@@ -264,7 +265,7 @@ def test_fsdp_has_no_deep_trace():
 
 def test_jobspec_and_web_reject_deep_for_fsdp():
     from src.jobs.spec import JobSpec
-    from src.web import launch_form as lf
+    from src.views import launch_form as lf
     assert lf.trace_choices("fsdp") == ("simple",)
     assert not lf.monitor_supported("fsdp")
     assert lf.monitor_supported("ddp")

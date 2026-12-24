@@ -1,9 +1,10 @@
-"""Run verdict (src/analysis/verdict.py) and its adapters (src/web/verdict_adapters.py)."""
+"""Run verdict (src/analysis/verdict.py) and its adapters (src/runs/verdict_adapters.py)."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from src.analysis.verdict import (
@@ -12,10 +13,10 @@ from src.analysis.verdict import (
 )
 from src.analysis.verdict import _rise_start, _with_rise_from
 from src.run_manifest import read_manifest
-from src.web.events_reader import RunState
-from src.web.run_meta import resolve_meta
-from src.web.run_meta import QWK
-from src.web.verdict_adapters import snapshot_from_csv, snapshot_from_frame, snapshot_from_state
+from src.runs.events_reader import RunState
+from src.runs.run_meta import resolve_meta
+from src.runs.run_meta import QWK
+from src.runs.verdict_adapters import snapshot_from_frame, snapshot_from_state
 
 NOW = datetime(2026, 11, 30, 15, 0, 0)
 _LOGS = Path(__file__).resolve().parents[2] / "logs/verode/panda/single/vit_base_patch16_224.augreg2_in21k_ft_in1k"
@@ -235,7 +236,8 @@ def test_snapshot_from_state_run_end():
 def test_real_run_from_logs():
     manifest = read_manifest(_LOGS / f"run_{_RUN}.json")
     meta = resolve_meta(manifest=manifest, run_start=None, log_path=None, dataset="panda")
-    snap = snapshot_from_csv(_LOGS / f"epoch_metrics_{_RUN}.csv", meta)
+    frame = pd.read_csv(_LOGS / f"epoch_metrics_{_RUN}.csv")
+    snap = snapshot_from_frame(frame, meta)
     v = verdict(snap, NOW)
     assert v.state is State.FINISHED
     assert v.best_epoch == 14
@@ -426,3 +428,13 @@ def test_repeated_alert_over_several_epochs_says_where_it_starts_and_ends():
     assert out == ["Update/weight ratio out of range from epoch 1 to 6 (5 times)"]
     same = [_alert("update_ratio_out_of_range", 1)] * 2
     assert group_alerts(same) == ["Update/weight ratio out of range at epoch 1 (2 times)"]
+
+
+def test_a_collapsed_attention_is_serious_and_counted_by_blocks():
+    alerts = [_alert("attention_uniform", 1, group=f"blocks.{i}") for i in (9, 10, 11, 11)]
+    snap = _snap([0.6, 0.5], alerts=[*alerts, _alert("units_off", 2, group="blocks.9.mlp.act")])
+    assert verdict(snap, NOW).state is State.RUNNING_PROBLEM
+    assert problem_levels(snap) == ["serious", "info"]
+    assert group_alerts(snap.alerts) == [
+        "The attention became uniform in 3 parts of the network, from epoch 1",
+        "Almost all the neurons are silent in 1 part of the network, from epoch 2"]

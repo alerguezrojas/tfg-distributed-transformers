@@ -24,16 +24,16 @@ from src.api.profiles import ProfileStore
 from src.performance_model import expected_best_f1, gpu_spec
 from src.run_manifest import read_config_line, read_manifest
 from src.i18n import get_lang, use_lang
-from src.web.benchmark_parser import parse_benchmark_csv
-from src.web.run_estimate import RunEstimate, RunEstimateInputs, estimate_run, inputs_from_run
-from src.web.run_prediction import (
+from src.runs.benchmark_parser import parse_benchmark_csv
+from src.runs.run_estimate import RunEstimate, RunEstimateInputs, estimate_run, inputs_from_run
+from src.runs.run_prediction import (
     PRIOR_DATASET, is_linear_probe, machine_gpu, real_energy_per_epoch, run_batch, run_sizes, select_benchmark,
 )
-from src.web.run_check import (
+from src.runs.run_check import (
     architecture,
     CheckRow, Measured, check_rows, counts_every_gpu, error_pct, match_benchmark, run_measures,
 )
-from src.web.run_registry import RunInfo, discover_benchmark_csvs
+from src.runs.run_registry import RunInfo, discover_benchmark_csvs
 
 #: The one setup whose own measurement set a constant of the predictor (MFU, section 4 of
 #: docs/performance_model.md): single-GPU fp32 ViT-B on a T4.

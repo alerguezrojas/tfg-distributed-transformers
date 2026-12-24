@@ -128,5 +128,8 @@ Lectura:
 El primer baseline del 17/10/2026 (un run por dataset, checkpoint elegido por F1@0,5) dio
 valores coherentes con esta tabla: AUC 0.889 / 0.931 / 0.993 / 0.772.
 
+**Cuidado con BreastMNIST y DermaMNIST:** comparten imágenes entre train y test (en BreastMNIST, al menos el 37 % del
+test), así que sus métricas salen mejor de lo debido ([`copias.md`](copias.md)).
+
 Artefactos: `logs/local/medmnist_{breast,derma,path,chest}/single/vit_tiny_patch16_224/` (log,
 CSVs por época, clase, batch y matriz de confusión y `test_<timestamp>.csv` de cada run).

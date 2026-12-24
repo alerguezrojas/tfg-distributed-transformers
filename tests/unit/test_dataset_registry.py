@@ -43,7 +43,7 @@ class TestBigEarthNetSpec:
         assert spec.class_counts is not None
 
     def test_web_and_dataset_share_class_names(self):
-        from src.web.dataset_stats import CLASS_NAMES
+        from src.explore.dataset_stats import CLASS_NAMES
         assert tuple(CLASS_NAMES) == get_dataset_spec("bigearthnet").classes
 
 

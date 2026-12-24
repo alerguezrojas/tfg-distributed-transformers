@@ -20,6 +20,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from src.log_storage import first_line
+
 #: Version of the manifest schema (docs/eventos.md). Adding keys keeps it.
 MANIFEST_VERSION = 1
 
@@ -185,12 +187,9 @@ def read_run_start(events_path: str | Path | None) -> dict | None:
     if events_path is None:
         return None
     try:
-        with open(events_path, encoding="utf-8") as f:
-            for line in f:
-                ev = json.loads(line)
-                if isinstance(ev, dict) and ev.get("type") == "run_start":
-                    return ev
-                break
+        ev = json.loads(first_line(events_path))
+        if isinstance(ev, dict) and ev.get("type") == "run_start":
+            return ev
     except (OSError, ValueError):
         pass
     return None

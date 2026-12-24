@@ -1,5 +1,5 @@
-"""Datos de la API: reutiliza la lógica de ``src/web`` (sin Streamlit) y la deja en el formato
-de ``schemas.py``. Solo lee ``logs/``.
+"""Datos de la API: reutiliza la lógica de ``src/runs`` y ``src/views`` y la deja en el formato
+de ``*_schemas.py``. Solo lee ``logs/``.
 
 Un run se identifica por su sello de tiempo (``DDMMYYYY_HHMMSS``): es la clave con la que
 ``discover_runs`` ya los indexa y es seguro en una URL. El id nunca se usa para construir rutas:
@@ -7,14 +7,15 @@ se busca en el registro de runs ya descubierto (sin coincidencia, no existe).
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 import statistics
 import threading
 import time
-from collections import OrderedDict
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections import OrderedDict, deque
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -22,29 +23,38 @@ from typing import Any
 import numpy as np
 
 from src.analysis.inspection_cost import RunMeasure
-from src.api import schemas
+from src.api import run_schemas
+from src.api.index_store import (
+    IndexStore, dump_measure, dump_summary, load_measure, load_summary,
+)
 from src.data.cards import card_of
+from src.log_storage import stored
 from src.run_manifest import read_manifest
-from src.web.architecture_view import as_layer_events, drawable_nodes, short
-from src.web.compare_tables import METRIC_LABELS
-from src.web.eval_parser import parse_eval_csv
-from src.web.events_reader import RunState
-from src.web.inspector_data import layer_matrix
-from src.web.log_parser import load_epoch_frame
-from src.web.run_details import command_of, run_settings
-from src.web.run_meta import F1, MetricInfo, has_values, long_name_text, metric_info, resolve_metric
-from src.web.run_registry import RunInfo, discover_runs, timestamp_sort_key
-from src.web.run_select import gpu_count
-from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
+from src.run_notes import NotesFile
+from src.views.architecture_view import as_layer_events, drawable_nodes, short
+from src.views.compare_tables import METRIC_LABELS
+from src.runs.eval_parser import parse_eval_csv
+from src.runs.events_reader import FINAL_STATES, RunState
+from src.runs.inspector_data import layer_matrix
+from src.runs.log_parser import load_epoch_frame
+from src.runs.run_details import command_of, run_settings
+from src.runs.run_meta import (
+    F1, MetricInfo, has_values, load_run_meta, long_name_text, metric_info, resolve_metric,
+)
+from src.runs.run_registry import RunInfo, discover_runs, timestamp_sort_key
+from src.runs.run_select import gpu_count
+from src.runs.size_limit import max_bytes
+from src.runs.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
 from src.i18n import LANGS, get_lang, tr, use_lang
 
 _RUN_ID = re.compile(r"\d{8}_\d{6}(?:-[0-9a-f]{4})?")
 _RECENT_S = 24 * 3600        # a run written to in the last day can still change state
 _BUCKET_S = 30               # resolution of the "no writes for a while" check
 _MAX_CACHED = 512
+_MAX_STATES = 16             # events of a run in memory: several MB each, only of the runs being looked at
 _MAX_COLUMNS = 300           # time resolution of a heatmap: longer series are thinned
 
-# Labels of the run states (the Streamlit web keeps its own, with colours, in ui/theme.py).
+# Labels of the run states (their colours are the frontend's).
 _STATE_LABELS = {
     "running": ("Running", "En curso"), "completed": ("Finished", "Terminado"),
     "early_stopped": ("Early stopped", "Parada temprana"), "failed": ("Failed", "Fallido"),
@@ -155,7 +165,7 @@ def valid_run_id(run_id: str) -> bool:
 def _version(path: Path | None) -> tuple[float, int]:
     """(mtime, size) of a file, to tell whether it changed since a result was cached."""
     try:
-        st = path.stat() if path is not None else None
+        st = stored(path).stat() if path is not None else None
     except OSError:
         st = None
     return (st.st_mtime, st.st_size) if st is not None else (0.0, 0)
@@ -165,13 +175,13 @@ def _count(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
 
-def live_progress(state: RunState | None, running: bool) -> schemas.LiveProgress | None:
+def live_progress(state: RunState | None, running: bool) -> run_schemas.LiveProgress | None:
     """Epoch and batch in progress, for a run that is still training."""
     if not running or state is None:
         return None
     last: dict[str, Any] = state.batches[-1] if state.batches else {}
     same_epoch = last.get("epoch") == state.current_epoch
-    return schemas.LiveProgress(
+    return run_schemas.LiveProgress(
         epoch=state.current_epoch, epochs=state.planned_epochs,
         batch=_count(last.get("batch")) if same_epoch else None,
         n_batches=_count(last.get("n_batches")) if same_epoch else None)
@@ -216,7 +226,7 @@ _EVENT_ALIAS = {"accuracy": "acc", "precision": "prec", "recall": "rec"}
 _EVENT_SKIP = {"loss", "optimal_threshold", "f1_at_optimal_threshold"}
 
 
-def _event_metrics(run: RunInfo, epochs: list[int], state: RunState | None) -> list[schemas.MetricSeries]:
+def _event_metrics(run: RunInfo, epochs: list[int], state: RunState | None) -> list[run_schemas.MetricSeries]:
     """``val_metrics`` of a run that only has events: same keys (``val_<name>``), labels and order
     (the main metric first, as :func:`resolve_metric` would pick it) as the CSV version."""
     if state is None:
@@ -236,7 +246,7 @@ def _event_metrics(run: RunInfo, epochs: list[int], state: RunState | None) -> l
     main = run.main_metric.column if run.main_metric.column in keys else F1.column
     keys.sort(key=lambda k: k != main)
     raw = {"val_" + _EVENT_ALIAS.get(n, n): n for val in by_epoch.values() for n in val}
-    return [schemas.MetricSeries(
+    return [run_schemas.MetricSeries(
         key=k, label=METRIC_LABELS.get(k, k[4:].replace("_", " ").capitalize()),
         higher_is_better=True,
         values=[_num(by_epoch[e].get(raw[k])) if e in by_epoch else None for e in epochs])
@@ -290,10 +300,13 @@ def thin_curve(values: Sequence[float], most: int = CURVE_POINTS) -> list[float]
 
 
 class RunStore:
-    """Runs of one project root, with the registry and the per-run results cached."""
+    """Runs of one project root, with the registry and the per-run results cached: in memory and,
+    with an ``index``, also between starts (finished runs only)."""
 
-    def __init__(self, root: Path, registry_ttl_s: float = 5.0) -> None:
+    def __init__(self, root: Path, registry_ttl_s: float = 5.0, index: IndexStore | None = None) -> None:
         self.root = Path(root)
+        self._index = index
+        self.notes = NotesFile(self.root / "logs")
         self._ttl = registry_ttl_s
         self._runs: dict[str, RunInfo] = {}
         self._loaded_at = -math.inf
@@ -301,7 +314,11 @@ class RunStore:
         self._summaries.most = 4096         # small, and the list needs all of them, in each language
         self._reading = threading.RLock()   # one reader at a time: the warm-up and the page do not repeat a run
         self._states = _Lru()
+        self._states.most = _MAX_STATES
+        self._latest = _Lru()
+        self._latest.most = 4096
         self._measures = _Lru()
+        self._measures.most = 4096          # like the summaries: the Launch page needs all of them
 
     # ── registry ───────────────────────────────────────────────────────────────
 
@@ -311,6 +328,10 @@ class RunStore:
             self._runs = {r.run_id: r for r in discover_runs(self.root)}
             self._loaded_at = now
         return list(self._runs.values())
+
+    def forget_list(self) -> None:
+        """Runs were just added: the next question looks at the disk again."""
+        self._loaded_at = -math.inf
 
     def get(self, run_id: str) -> RunInfo | None:
         """The run with that id, or None. The id is only looked up, never turned into a path."""
@@ -323,9 +344,9 @@ class RunStore:
 
     def state(self, run: RunInfo) -> RunState | None:
         """The run's events folded into a state (cached per file version)."""
-        path = run.events_path
-        if path is None:
+        if run.events_path is None:
             return None
+        path = stored(run.events_path)          # packed since the runs were listed
         try:
             st = path.stat()
         except OSError:
@@ -343,6 +364,25 @@ class RunStore:
             if not state.too_large:          # its note is a sentence, in the language of the request
                 self._states.put(key, (version, state))
         return state
+
+    def latest(self, run: RunInfo) -> RunState | None:
+        """The end of :meth:`state`: its last epoch, batch and sample, and every alert, without the
+        rest. It is small, so that of every run stays in memory: the page of what is running asks for
+        all the recent ones every few seconds."""
+        key, version = str(run.events_path), _version(run.events_path)
+        found = self._latest.get(key)
+        if found and found[0] == version:
+            return found[1]
+        state = self.state(run)
+        if state is None or state.too_large:
+            return state
+        end = RunState(
+            run_start=state.run_start, epoch_ends=state.epoch_ends[-1:], batches=deque(list(state.batches)[-1:]),
+            current_epoch=state.current_epoch, planned_epochs=state.planned_epochs,
+            systems=deque(list(state.systems)[-1:]), alerts=state.alerts, run_end=state.run_end,
+            last_event_time=state.last_event_time, mtime=state.mtime, n_events=state.n_events)
+        self._latest.put(key, (version, end))
+        return end
 
     def frame(self, run: RunInfo):
         """The run's epoch table (the CSV, else the parsed log), read again on every call."""
@@ -362,29 +402,89 @@ class RunStore:
         with self._reading:
             found = self._summaries.get(key)
             if found is None:
-                test = held_out_metric(run, parse_eval_csv)
-                found = self._summaries.put(key, summarize(run, self.frame(run), self.state(run), test, now))
+                version = self._index_version(run)      # before reading: a later write does not match it
+                found = self._indexed(f"summary:{get_lang()}", run, version, load_summary)
+                if found is None:
+                    found = self._summarize(run, version, now)
+                self._summaries.put(key, found)
         return found
+
+    def _summarize(self, run: RunInfo, version: str, now: float) -> RunSummary:
+        """The summary in the language of the request. A finished run goes to the index in every
+        language, since the files are read only once for all of them."""
+        test = held_out_metric(run, parse_eval_csv)
+        frame, state = self.frame(run), self.state(run)
+        out = summarize(run, frame, state, test, now)
+        if self._index is not None and out.state in FINAL_STATES and self._current(run):
+            asked = get_lang()
+            for lang in LANGS:
+                with use_lang(lang):
+                    s = out if lang == asked else summarize(run, frame, state, test, now)
+                    self._index.put(f"summary:{lang}", self.run_key(run), version, dump_summary(s))
+        return out
+
+    # ── index ──────────────────────────────────────────────────────────────────
+
+    def run_key(self, run: RunInfo) -> str:
+        return run.log_path.relative_to(self.root).as_posix()
+
+    def _index_version(self, run: RunInfo) -> str:
+        """Name, date and size of every file the run's results come from, and the limit to read them."""
+        paths = [run.log_path, run.events_path, run.epoch_csv_path, run.manifest_path, *run.test_csv_paths]
+        out: list[Any] = [max_bytes()]
+        for path in paths:
+            path = stored(path) if path is not None else None
+            try:
+                st = path.stat() if path is not None else None
+            except OSError:
+                st = None
+            out.append([path.name, st.st_mtime_ns, st.st_size] if path is not None and st is not None else None)
+        return json.dumps(out)
+
+    @staticmethod
+    def _current(run: RunInfo) -> bool:
+        """Whether the run's metadata, read when the runs were listed, is still what its files say.
+        Asked after taking the version: old metadata must not be stored under a newer version."""
+        return load_run_meta(run) == run.meta
+
+    def _indexed(self, kind: str, run: RunInfo, version: str, load: Callable[[Any], Any]) -> Any:
+        """What the index holds for ``run``, or None (no index, another version, or unreadable)."""
+        if self._index is None:
+            return None
+        value = self._index.get(kind, self.run_key(run), version)
+        if value is IndexStore.MISSING:
+            return None
+        try:
+            return load(value)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return None
 
     def warm(self) -> threading.Thread:
         """Read every run in the background, in each language: the first visit to the list then finds
-        it done (hundreds of runs take several seconds). A run that cannot be read is left for the
-        request that asks for it, which reports the error."""
+        it done (hundreds of runs take several seconds the first time; with the index, an instant).
+        A run that cannot be read is left for the request that asks for it, which reports the error."""
         def read() -> None:
-            for lang in reversed(LANGS):
-                with use_lang(lang):
-                    for run in self.runs():
+            runs = self.runs()
+            for run in runs:
+                for lang in reversed(LANGS):
+                    with use_lang(lang):
                         try:
                             self.summary(run)
                         except Exception:  # noqa: BLE001 - see the docstring
                             continue
+                try:
+                    self.measure(run)
+                except Exception:  # noqa: BLE001 - see the docstring
+                    continue
+            if self._index is not None:
+                self._index.keep_only(self.run_key(r) for r in runs)
         thread = threading.Thread(target=read, name="paravit-warm", daemon=True)
         thread.start()
         return thread
 
     # ── responses ──────────────────────────────────────────────────────────────
 
-    def row(self, run: RunInfo, s: RunSummary | None = None) -> schemas.RunRow:
+    def row(self, run: RunInfo, s: RunSummary | None = None) -> run_schemas.RunRow:
         s = s or self.summary(run)
         v = s.verdict
         note, level = (v.problems[0], v.levels[0] if v.levels else "info") if v.problems else ("", "")
@@ -392,7 +492,8 @@ class RunStore:
             note, level = v.headline, "serious"
         if run.dup_tag and not note:
             note, level = duplicate_note(), "info"
-        return schemas.RunRow(
+        own = self.notes.get(self.run_key(run))
+        return run_schemas.RunRow(
             id=run.run_id, title=f"{run.short_name()} ({run.started})",
             started_at=_started_at(run), dataset=run.dataset, env=run.env, mode=run.mode,
             model=run.model, precision=run.precision, state=s.state,
@@ -401,12 +502,13 @@ class RunStore:
             metric_name=s.metric_name,
             best_val=_num(s.best), test=_num(s.test), duration_s=_num(s.duration_s),
             energy_kwh=_num(s.energy_kwh), epochs_done=s.epochs_done,
-            planned_epochs=s.planned_epochs, curve=thin_curve(s.curve))
+            planned_epochs=s.planned_epochs, curve=thin_curve(s.curve),
+            tags=list(own.tags), user_note=own.text)
 
-    def rows(self) -> list[schemas.RunRow]:
+    def rows(self) -> list[run_schemas.RunRow]:
         return [self.row(r) for r in self.runs()]
 
-    def ranking_rows(self) -> list[schemas.RunRow]:
+    def ranking_rows(self) -> list[run_schemas.RunRow]:
         """The rows to rank runs by (``best.py``): those of a dataset whose card fixes a main metric
         carry that metric in ``metric_name``, ``best_val`` and ``test`` instead of the one the run
         selected its best epoch with. A run that did not record it keeps its own figures: ``best.py``
@@ -464,17 +566,28 @@ class RunStore:
         return epochs[top], test
 
     def measures(self) -> list[RunMeasure]:
-        """What each finished run says about the cost of recording (``src/analysis/inspection_cost.py``),
-        cached per file version. Runs still in progress are left out: their epochs are not all there."""
-        out = []
-        for run in self.runs():
-            paths = [run.events_path, run.log_path, run.epoch_csv_path]
-            key = (run.run_id, *(_version(p) for p in paths))
-            if key not in self._measures:
-                self._measures.put(key, self._measure(run))
-            if self._measures[key] is not None:
-                out.append(self._measures[key])
-        return out
+        """What each finished run says about the cost of recording (``src/analysis/inspection_cost.py``).
+        Runs still in progress are left out: their epochs are not all there."""
+        return [m for run in self.runs() if (m := self.measure(run)) is not None]
+
+    def measure(self, run: RunInfo) -> RunMeasure | None:
+        """The run's :class:`RunMeasure` (cached per file version), None when it says nothing."""
+        key = (run.run_id, *(_version(p) for p in (run.events_path, run.log_path, run.epoch_csv_path)))
+        if key in self._measures:
+            return self._measures[key]
+        with self._reading:
+            if key in self._measures:
+                return self._measures[key]
+            version = self._index_version(run)
+            found = self._indexed("measure", run, version, load_measure)
+            if found is not None:
+                # The id is not only the run's: it gets a tag when another run has the same timestamp.
+                found = replace(found, run_id=run.run_id)
+            else:
+                found = self._measure(run)
+                if found is not None and self._index is not None and self._current(run):
+                    self._index.put("measure", self.run_key(run), version, dump_measure(found))
+            return self._measures.put(key, found)
 
     def _measure(self, run: RunInfo) -> RunMeasure | None:
         s = self.summary(run)
@@ -500,24 +613,24 @@ class RunStore:
         snap = snapshot(run, self.frame(run), self.state(run), s.state, time.time())
         return [e.epoch for e in snap.epochs]
 
-    def detail(self, run: RunInfo) -> schemas.RunDetail:
+    def detail(self, run: RunInfo) -> run_schemas.RunDetail:
         s = self.summary(run)
         state = self.state(run)
         snap = snapshot(run, self.frame(run), state, s.state, time.time())
         v = s.verdict
         commit, dirty = _code_version(run, state.run_start if state else None)
-        return schemas.RunDetail(
+        return run_schemas.RunDetail(
             run=self.row(run, s),
-            verdict=schemas.VerdictOut(
+            verdict=run_schemas.VerdictOut(
                 headline=v.headline, tone=v.tone, problems=list(v.problems),
                 problem_levels=list(v.levels),
                 best_epoch=v.best_epoch, best_metric=_num(v.best_metric),
                 loss_rise_from=v.loss_rise_from),
             metric_name=s.metric_name, metric_long_name=_long_name(s.metric_name, run),
             command=command_of(run),
-            settings=[schemas.Setting(name=n, value=val)
+            settings=[run_schemas.Setting(name=n, value=val)
                       for n, val in run_settings(run, state.run_start if state else None)],
-            curves=[schemas.EpochCurvePoint(
+            curves=[run_schemas.EpochCurvePoint(
                 epoch=e.epoch, train_loss=_num(e.train_loss), val_loss=_num(e.val_loss),
                 val_metric=_num(e.metric), epoch_time_s=_num(e.epoch_time_s))
                 for e in snap.epochs],
@@ -530,7 +643,7 @@ class RunStore:
             live=live_progress(state, s.state == "running"))
 
     def _val_metrics(self, run: RunInfo, epochs: list[int],
-                     state: RunState | None = None) -> list[schemas.MetricSeries]:
+                     state: RunState | None = None) -> list[run_schemas.MetricSeries]:
         """Every ``val_*`` column of the epoch CSV but ``val_loss``, the main metric first, with
         one value per epoch of ``curves`` (looked up by epoch number). Without a CSV (runs traced
         with ``--trace deep``) the same series come from the ``epoch_end`` events."""
@@ -546,19 +659,19 @@ class RunStore:
         out = []
         for key in keys:
             by_epoch = {int(e): _num(v) for e, v in rows[key].items() if _num(e) is not None}
-            out.append(schemas.MetricSeries(
+            out.append(run_schemas.MetricSeries(
                 key=key, label=METRIC_LABELS.get(key, key[4:].replace("_", " ").capitalize()),
                 higher_is_better=True, values=[by_epoch.get(e) for e in epochs]))
         return out
 
-    def layers(self, run: RunInfo) -> schemas.RunLayers:
+    def layers(self, run: RunInfo) -> run_schemas.RunLayers:
         state = self.state(run)
         metrics = [] if state is None else [
             hm for m in LAYER_METRICS if (hm := _heatmap(m, state)) is not None]
-        return schemas.RunLayers(run_id=run.run_id, metrics=metrics)
+        return run_schemas.RunLayers(run_id=run.run_id, metrics=metrics)
 
 
-def _heatmap(m: LayerMetric, state: RunState) -> schemas.LayerHeatmap | None:
+def _heatmap(m: LayerMetric, state: RunState) -> run_schemas.LayerHeatmap | None:
     """``m`` as a layer x time matrix, or None when the run has no values for it."""
     if m.source == "layers":
         events: list[dict] = list(state.layers)
@@ -570,7 +683,7 @@ def _heatmap(m: LayerMetric, state: RunState) -> schemas.LayerHeatmap | None:
     x, groups, z = layer_matrix(events, m.key, _batches_per_epoch(state), _MAX_COLUMNS)
     if not groups or not np.isfinite(z).any():
         return None
-    return schemas.LayerHeatmap(
+    return run_schemas.LayerHeatmap(
         key=m.key, label=m.label, source=m.source, log=m.log, unit_range=m.unit_range,
         how_to_read=m.how_to_read, x=[_num(v) or 0.0 for v in x], y=[short(g) for g in groups],
         z=[[_num(v) for v in row] for row in z])
