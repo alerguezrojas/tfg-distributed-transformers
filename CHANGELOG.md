@@ -12,7 +12,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   ([`docs/diseno_nube.md`](docs/diseno_nube.md)). La red en 3D sigue en su pestaña.
 - **Buscar datasets en Hugging Face** (*Dataset* → *Explorar*): por texto o por tema, con sus fotos. Al abrir uno se ve
   si tiene clases para entrenar, cuántas imágenes hay de cada una, su tamaño y su licencia, sin descargarlo ni tener
-  cuenta. Todavía no se descargan desde la web.
+  cuenta.
+- **Entrenar con un dataset de Hugging Face** sin escribir código: *Descargar* lo deja listo, con su config, y su página
+  dice de dónde sale y qué conviene saber antes de creerse sus métricas. Si su autor no publica validación o test, se
+  sacan de train; si repiten demasiadas imágenes de train, se rehacen sin repetidas. En el terminal,
+  `paravit download hub <autor>/<nombre>` ([`docs/datasets/huggingface.md`](docs/datasets/huggingface.md)).
 - **El catálogo de timm por familias** (*Modelos* → *Explorar*): 93 familias con una frase, sus descargas, su mejor
   acierto y un dibujo de la red bloque a bloque (rejilla y atención), medido al construirla. Se filtran por si tienen
   atención y al pulsar una se ven sus redes ([cómo se lee](docs/modelos/README.md#explorar-y-descargar-redes-de-timm)).

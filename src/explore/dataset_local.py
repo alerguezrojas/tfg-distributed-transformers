@@ -1,11 +1,12 @@
 """What the web can count and show of a dataset that IS on this machine (puro: sin torch).
 
-Three layouts cover every registered dataset:
+Four layouts cover every registered dataset:
 
 * BigEarthNet: ``metadata.parquet`` (labels and split of each patch) and the GeoTIFFs of the bands,
 * the PANDA family (PANDA, SICAPv2, Arvaniti): ``train.csv`` + ``splits.csv`` and one JPEG mosaic
   per sample,
-* MedMNIST: one ``<flag>.npz`` per subset with the images and labels of the three splits.
+* MedMNIST: one ``<flag>.npz`` per subset with the images and labels of the three splits,
+* the ones brought from Hugging Face: a folder each (``src/data/hf_store.py``).
 
 ``counts`` reads only labels and splits (no image); ``examples`` picks one sample per class and
 ``render`` makes its JPEG. Every path is built from the dataset's root and a name that comes from
@@ -22,6 +23,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
+from src.data import hf_store
 from src.data.cards import card_of
 from src.explore.dataset_stats import CLASS_NAMES, _canon_label, class_gallery_index, load_rgb_image
 
@@ -79,6 +81,8 @@ def key_file(name: str, layout: Layout) -> Path | None:
         return layout.root / "splits.csv" if layout.root else None
     if name.startswith("medmnist_"):
         return layout.root / f"{medmnist_flag(name)}.npz" if layout.root else None
+    if hf_store.is_hub(name):
+        return layout.root / name / hf_store.META if layout.root else None
     return None
 
 
@@ -102,6 +106,9 @@ def split_sizes(name: str, layout: Layout) -> dict[str, int] | None:
         elif name in PANDA_FAMILY:
             col = pd.read_csv(layout.root / "splits.csv")["split"].value_counts()
             found = {str(k): int(v) for k, v in col.items()}
+        elif hf_store.is_hub(name):
+            meta = hf_store.read_meta(name, layout.root)
+            found = dict(meta.splits) if meta else {}
         else:
             with np.load(key_file(name, layout)) as data:
                 found = {s: int(len(data[f"{s}_labels"])) for s in SPLIT_ORDER if f"{s}_labels" in data.files}
@@ -189,6 +196,20 @@ def _medmnist(name: str, npz: Path, classes: tuple[str, ...], task: str,
     return Counts(names, tuple(out)) if out else None
 
 
+def _hub(folder: Path, classes: tuple[str, ...], task: str) -> Counts | None:
+    try:
+        index = hf_store.read_index(folder)
+    except (OSError, ValueError, KeyError):
+        return None
+    out = []
+    for split in SPLIT_ORDER:
+        n = len(index.rows(split))
+        if n:
+            found = tuple(int(c) for c in hf_store.class_counts(index, split, len(classes)))
+            out.append(SplitCounts(split, n, found, sum(found) / n if task == "multilabel" else None))
+    return Counts(classes, tuple(out)) if out else None
+
+
 def counts(name: str, layout: Layout, classes: tuple[str, ...], task: str,
            negative: str | None = None) -> Counts | None:
     """Samples per class and split, read from the metadata of this machine (None: not readable).
@@ -204,6 +225,8 @@ def counts(name: str, layout: Layout, classes: tuple[str, ...], task: str,
     if name.startswith("medmnist_"):
         return _medmnist(name, key_file(name, layout), classes, task, negative,
                          card_of(name).positive_label)
+    if hf_store.is_hub(name):
+        return _hub(layout.root / name, classes, task)
     return None
 
 
@@ -262,6 +285,18 @@ def _medmnist_examples(npz: Path, classes: tuple[str, ...], task: str,
     return [Example(int(p[0]), jpeg=_jpeg(images[int(p[0])])) if len(p) else None for p in picks]
 
 
+def _hub_examples(folder: Path, n_classes: int) -> list[Example | None]:
+    """The first train image of each class."""
+    try:
+        index = hf_store.read_index(folder)
+    except (OSError, ValueError, KeyError):
+        return [None] * n_classes
+    rows = index.rows("train")
+    labels = index.labels[rows]
+    picks = [np.flatnonzero(labels[:, k] if labels.ndim == 2 else labels == k) for k in range(n_classes)]
+    return [Example(int(rows[p[0]])) if len(p) else None for p in picks]
+
+
 def _bigearthnet_examples(parquet: Path) -> list[Example | None]:
     _, items = class_gallery_index(parquet)
     by_class = {c: Example(pid, None, tuple(labs)) for c, _, _, pid, labs in items}
@@ -281,6 +316,8 @@ def examples(name: str, layout: Layout, classes: tuple[str, ...], task: str,
         return _panda_examples(name, layout.root, len(classes))
     if name.startswith("medmnist_"):
         return _medmnist_examples(key_file(name, layout), classes, task, card_of(name).positive_label)
+    if hf_store.is_hub(name):
+        return _hub_examples(layout.root / name, n_entries)
     return [None] * n_entries
 
 
@@ -316,6 +353,10 @@ def render(name: str, layout: Layout, example: Example) -> bytes | None:
         elif name in PANDA_FAMILY:
             path = _mosaic(layout.root / _MOSAICS[name], str(example.ref))
             arr = np.asarray(Image.open(path).convert("RGB")) if path.is_file() else None
+        elif hf_store.is_hub(name) and layout.root:
+            folder = layout.root / name
+            with Image.open(io.BytesIO(hf_store.read_image(folder, hf_store.read_index(folder), int(example.ref)))) as img:
+                arr = np.asarray(img.convert("RGB"))
         else:
             arr = None
         return None if arr is None else _jpeg(arr)

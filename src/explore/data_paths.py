@@ -11,7 +11,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from src.machine import MACHINES_DIR, MachineProfile, available_profiles, load_profile, select_machine
+from src.machine import MACHINES_DIR, MachineProfile, available_profiles, load_profile, root_key, select_machine
 
 DATASET = "bigearthnet"
 METADATA_FILE = "metadata.parquet"
@@ -41,13 +41,8 @@ def _profiles(environ, machines_dir: Path) -> list[MachineProfile]:
     return out
 
 
-#: One ``data_roots.medmnist`` entry serves every ``medmnist_<subset>`` (as in ``src/machine.py``).
+#: One ``data_roots.medmnist`` entry serves every ``medmnist_<subset>``.
 FAMILY_KEY = "medmnist"
-
-
-def root_key(dataset: str) -> str:
-    """The ``data_roots`` key that places ``dataset`` (its own name, or the family's)."""
-    return FAMILY_KEY if dataset.startswith(FAMILY_KEY + "_") else dataset
 
 
 def _entry(profile: MachineProfile, dataset: str) -> dict | None:

@@ -1,8 +1,9 @@
-"""Descarga una red de timm o un dataset de MedMNIST: ``python -m src.explore.fetch model|dataset NOMBRE``.
+"""Descarga una red de timm, un dataset de MedMNIST o uno de Hugging Face: ``python -m src.explore.fetch
+model|dataset|hub NOMBRE``.
 
 Es el proceso que lanza la web (``src/jobs/downloads.py``) y también ``paravit download``. Solo acepta
-nombres del catálogo, comprueba el espacio libre antes de empezar y la suma publicada al terminar
-(SHA-256 los pesos, MD5 los datasets). Escribe una línea ``progress <hechos> <total>`` por segundo, que es
+nombres del catálogo (o, de Hugging Face, ``autor/nombre[:columna]``), comprueba el espacio libre antes de empezar y la suma publicada al terminar
+(SHA-256 los pesos y lo de Hugging Face, MD5 MedMNIST). Escribe una línea ``progress <hechos> <total>`` por segundo, que es
 lo que lee la web.
 """
 from __future__ import annotations
@@ -16,10 +17,11 @@ import sys
 import time
 from pathlib import Path
 
-from src.explore import catalog, local
+from src.data import hf_store
+from src.explore import catalog, hub, hub_fetch, local
 from src.i18n import LANGS, fmt_int, set_lang, tr
 
-KINDS = ("model", "dataset")
+KINDS = ("model", "dataset", "hub")
 MARGIN = 500_000_000                 # bytes left free after the download
 PROGRESS = "progress"
 _STALL_S = 60
@@ -30,8 +32,17 @@ class Refused(RuntimeError):
     """The download does not start (unknown name, no folder, no space)."""
 
 
+def hub_plan(name: str) -> hub_fetch.Plan:
+    try:
+        return hub_fetch.plan(name)
+    except (hub_fetch.CannotTrain, hub.HubError) as err:
+        raise Refused(str(err)) from err
+
+
 def size_of(kind: str, name: str) -> int:
-    """Bytes of a catalogued download. Raises ``Refused`` for anything else."""
+    """Bytes of a download. Raises ``Refused`` if it is not one of the catalogue."""
+    if kind == "hub":
+        return hub_plan(name).bytes
     if kind == "model" and name in catalog.models():
         return catalog.models()[name].bytes
     if kind == "dataset" and name in local.DATASET_BYTES:
@@ -42,10 +53,12 @@ def size_of(kind: str, name: str) -> int:
 def target_folder(kind: str, name: str) -> Path:
     if kind == "model":
         return local.hub_cache()
-    folder = local.dataset_folder(name)
+    folder = hf_store.root_folder() if kind == "hub" else local.dataset_folder(name)
     if folder is None:
-        raise Refused(tr("this machine has no folder for MedMNIST: set data_roots.medmnist in its profile (configs/machines/)",
-                         "esta máquina no tiene carpeta para MedMNIST: indiquen data_roots.medmnist en su perfil (configs/machines/)"))
+        family, key = ("Hugging Face", hf_store.FAMILY_KEY) if kind == "hub" else ("MedMNIST", "medmnist")
+        raise Refused(tr("this machine has no folder for {f}: set data_roots.{k} in its profile (configs/machines/)",
+                         "esta máquina no tiene carpeta para {f}: hay que indicar data_roots.{k} en su perfil (configs/machines/)",
+                         f=family, k=key))
     if not folder.is_dir() and not folder.parent.is_dir():      # a disk that is not mounted
         raise Refused(tr("{f} does not exist: is its disk mounted?", "{f} no existe: ¿está montado su disco?", f=folder.parent))
     return folder
@@ -55,9 +68,14 @@ def check(kind: str, name: str) -> tuple[int, Path]:
     """``(bytes, folder)`` if it can start; raises ``Refused`` with the reason if not."""
     size, folder = size_of(kind, name), target_folder(kind, name)
     free = local.free_bytes(folder)
-    if free < size + MARGIN:
+    room = size
+    if kind == "hub":
+        p = hub_plan(name)
+        left = folder / f".{p.name}.part"        # of a download cut by force: the new one removes it
+        room, free = p.room, free + sum(f.stat().st_size for f in left.glob("*"))
+    if free < room + MARGIN:
         raise Refused(tr("it needs {s} GB and {f} has {g} GB free", "hacen falta {s} GB y en {f} quedan {g} GB libres",
-                         s=fmt_int((size + MARGIN) / 1e9, 1), f=folder, g=fmt_int(free / 1e9, 1)))
+                         s=fmt_int((room + MARGIN) / 1e9, 1), f=folder, g=fmt_int(free / 1e9, 1)))
     return size, folder
 
 
@@ -139,6 +157,11 @@ def fetch(kind: str, name: str, report: Reporter | None = None) -> Path:
     size, folder = check(kind, name)
     if kind == "model":
         path = _weights(name, size, report)
+    elif kind == "hub":
+        try:
+            path = hub_fetch.fetch(hub_plan(name), folder, report)
+        except (hub_fetch.CannotTrain, hub.HubError) as err:
+            raise Refused(str(err)) from err
     else:
         from src.data.medmnist import SUBSETS, download
         path = download(SUBSETS[name], folder, progress=report)
@@ -147,7 +170,7 @@ def fetch(kind: str, name: str, report: Reporter | None = None) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Download weights of timm or a MedMNIST dataset")
+    parser = argparse.ArgumentParser(description="Download weights of timm, a MedMNIST dataset or one of Hugging Face")
     parser.add_argument("kind", choices=KINDS)
     parser.add_argument("name")
     parser.add_argument("--lang", choices=LANGS, default="en", help="language of the messages")

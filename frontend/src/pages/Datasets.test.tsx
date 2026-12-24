@@ -294,4 +294,14 @@ describe("palette", () => {
     await userEvent.click(within(dialog).getByRole("option", { name: /ChestMNIST/ }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/datasets/medmnist_chest"));
   });
+
+  it("a dataset brought from Hugging Face says where it comes from and what to know of it", async () => {
+    const origin = { id: "ana/flowers", column: "label", config: "configs/hf_ana_flowers.local.yaml", downloaded: "24/12/2026", revision: "0123456789abcdef", url: "https://huggingface.co/datasets/ana/flowers", notes: ["40 of the 100 images of test are also in train."] };
+    mockApi({ "/api/runs": [], "/api/datasets": datasetRows(), "/api/datasets/hf_ana_flowers": pandaView({ name: "hf_ana_flowers", ordinal: false, origin }) });
+    renderAt("/datasets/hf_ana_flowers");
+    expect(await screen.findByRole("heading", { name: "Brought from Hugging Face" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^ana\/flowers/ })).toHaveAttribute("href", origin.url);
+    expect(screen.getByText(/Downloaded on 24\/12\/2026, revision 0123456/)).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "What to know before believing its metrics" })).getAllByRole("listitem")).toHaveLength(1);
+  });
 });

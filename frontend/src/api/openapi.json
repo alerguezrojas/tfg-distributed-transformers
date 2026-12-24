@@ -4287,6 +4287,57 @@
         "title": "DatasetLink",
         "type": "object"
       },
+      "DatasetOrigin": {
+        "description": "Where a dataset brought from Hugging Face comes from.",
+        "properties": {
+          "column": {
+            "description": "Column that is the class.",
+            "title": "Column",
+            "type": "string"
+          },
+          "config": {
+            "description": "Config that trains on it.",
+            "title": "Config",
+            "type": "string"
+          },
+          "downloaded": {
+            "title": "Downloaded",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "notes": {
+            "description": "What has to be known before believing its metrics.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "revision": {
+            "description": "Commit of the files that were downloaded.",
+            "title": "Revision",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "revision",
+          "column",
+          "downloaded",
+          "config",
+          "notes"
+        ],
+        "title": "DatasetOrigin",
+        "type": "object"
+      },
       "DatasetPreset": {
         "properties": {
           "id": {
@@ -4694,6 +4745,17 @@
             "title": "Ordinal",
             "type": "boolean"
           },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it does not come from Hugging Face."
+          },
           "runs": {
             "$ref": "#/components/schemas/DatasetRuns"
           },
@@ -4730,6 +4792,7 @@
           "distribution",
           "examples",
           "copies",
+          "origin",
           "runs"
         ],
         "title": "DatasetView",
@@ -5081,13 +5144,15 @@
           "kind": {
             "enum": [
               "model",
-              "dataset"
+              "dataset",
+              "hub"
             ],
             "title": "Kind",
             "type": "string"
           },
           "name": {
-            "maxLength": 120,
+            "description": "For hub, `owner/name:column`.",
+            "maxLength": 300,
             "title": "Name",
             "type": "string"
           }
@@ -7670,6 +7735,68 @@
           "images"
         ],
         "title": "HubSplit",
+        "type": "object"
+      },
+      "HubTraining": {
+        "description": "Whether a dataset of Hugging Face can be brought to train with it, and how it goes.",
+        "properties": {
+          "config": {
+            "description": "Config that trains on it.",
+            "title": "Config",
+            "type": "string"
+          },
+          "download": {
+            "$ref": "#/components/schemas/DownloadState"
+          },
+          "grouped_by": {
+            "default": "",
+            "description": "Column whose images stay together in those splits.",
+            "title": "Grouped By",
+            "type": "string"
+          },
+          "made": {
+            "default": [],
+            "description": "Splits its author does not publish: a tenth of train each.",
+            "items": {
+              "enum": [
+                "val",
+                "test"
+              ],
+              "type": "string"
+            },
+            "title": "Made",
+            "type": "array"
+          },
+          "name": {
+            "description": "Its name here; '' if it cannot be brought.",
+            "title": "Name",
+            "type": "string"
+          },
+          "partial": {
+            "default": false,
+            "description": "Hugging Face only prepares the first part of it.",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "target": {
+            "description": "`name` of the download (kind hub).",
+            "title": "Target",
+            "type": "string"
+          },
+          "why_not": {
+            "default": "",
+            "description": "Why it cannot be brought, in the language of the request; '' if it can.",
+            "title": "Why Not",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "name",
+          "config",
+          "download"
+        ],
+        "title": "HubTraining",
         "type": "object"
       },
       "ImportResult": {
@@ -17458,7 +17585,7 @@
     },
     "/api/downloads": {
       "post": {
-        "description": "Starts it as a detached process. Only names of the catalogue; it checks the free space first.",
+        "description": "Starts it as a detached process. Only names of the catalogue or datasets of Hugging Face; it checks the free space first.",
         "operationId": "start_download_api_downloads_post",
         "requestBody": {
           "content": {
@@ -17767,6 +17894,65 @@
           }
         },
         "summary": "Search datasets on Hugging Face",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/hub/training": {
+      "get": {
+        "description": "Whether it can be brought to this machine to train with it, what its splits will be and how the download goes.",
+        "operationId": "hub_training_api_explore_hub_training_get",
+        "parameters": [
+          {
+            "description": "``owner/name``",
+            "in": "query",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "description": "``owner/name``",
+              "maxLength": 200,
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Column of the class; '' for its usual one.",
+            "in": "query",
+            "name": "column",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Column of the class; '' for its usual one.",
+              "maxLength": 100,
+              "title": "Column",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubTraining"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Train with a dataset of Hugging Face",
         "tags": [
           "explore"
         ]

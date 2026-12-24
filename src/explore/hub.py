@@ -44,8 +44,9 @@ MAX_RANGE = 30               # a column of numbers with more values is a measure
 MAX_NAMED_RANGE = 1000
 
 #: ``owner/name``, or a bare name (the oldest datasets have no owner).
-DATASET_ID = r"[A-Za-z0-9][\w.\-]{0,95}(?:/[A-Za-z0-9_][\w.\-]{0,95})?"
-_ID = re.compile(DATASET_ID)
+DATASET_ID = r"[A-Za-z0-9][\w.\-]{0,95}(?:/\w[\w.\-]{0,95})?"
+_ID = re.compile(DATASET_ID, re.ASCII)
+_ASKED = ("tags", "description", "downloads", "likes", "gated", "lastModified", "private", "disabled")
 _CLASSIFICATION = "task_categories:image-classification"
 _IMAGES = "modality:image"
 _ADULT = "not-for-all-audiences"
@@ -111,7 +112,7 @@ def download(url: str, limit: int) -> bytes:
 
 def _json(base: str, path: str, **query: Any) -> Any:
     try:
-        return json.loads(download(f"{base}{path}?{urllib.parse.urlencode(query)}", MAX_JSON))
+        return json.loads(download(f"{base}{path}?{urllib.parse.urlencode(query, doseq=True)}", MAX_JSON))
     except ValueError as err:
         raise HubError(tr("Hugging Face sent something that cannot be read.",
                           "Hugging Face envió algo que no se puede leer.")) from err
@@ -214,7 +215,7 @@ def _describe(text: str) -> str:
     lines = [x for x in lines if x and not re.match(r"(dataset card for|more information needed|dataset (summary|description)|summary$|overview$)", x, re.I)]
     if len(lines) > 1 and len(lines[0]) < 80 and not lines[0].endswith((".", ":")):
         lines = lines[1:]                    # the title
-    return re.sub(r"\s*See the full description on the dataset page:.*$", "", " ".join(lines)).strip()
+    return " ".join(lines).partition("See the full description on the dataset page:")[0].strip()
 
 
 def _found(d: dict[str, Any]) -> Found:
@@ -334,10 +335,10 @@ def _labels(features: dict[str, Any], stats: dict[str, dict[str, Any]]) -> tuple
         if known and len(known[1]) >= 2:
             multi, names = known
             out.append(Label(column, multi, tuple(names), tuple(counts.get(n, 0) for n in names) if counts and not multi else None, True))
-        elif not known and counts and stat.get("column_type") == "string_label" and len(counts) >= 2:
+        elif not known and not column.startswith("__") and counts and stat.get("column_type") == "string_label" and len(counts) >= 2:
             names = sorted(counts)
             out.append(Label(column, False, tuple(names), tuple(counts[n] for n in names), False))
-        elif not known and (numbers := _numbers(column, stat)):
+        elif not known and not column.startswith("__") and (numbers := _numbers(column, stat)):
             out.append(Label(column, False, *numbers, False))
     return tuple(sorted(out, key=_rank))
 
@@ -392,12 +393,36 @@ def about(dataset: str) -> Found:
     check_id(dataset)
 
     def ask() -> Found:
-        got = _json(HUB, "/api/datasets/" + urllib.parse.quote(dataset))
+        got = _json(HUB, "/api/datasets/" + urllib.parse.quote(dataset), **{"expand[]": _ASKED})      # not its list of files
         if not _usable(got):
             raise HubError(tr("This dataset is not open.", "Este dataset no está abierto."), 404)
         return _found(got)
 
     return _answers.of(("about", dataset), ask)
+
+
+# ── Its files ─────────────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Parquet:
+    """One of the files Hugging Face prepares of every dataset it can open."""
+
+    split: str
+    url: str
+    size: int
+
+
+def files(dataset: str) -> tuple[tuple[Parquet, ...], bool]:
+    """``(files of the part looked at, whether they hold only the first part of it)``."""
+    config = inside(dataset).config
+
+    def ask() -> tuple[tuple[Parquet, ...], bool]:
+        got = _json(VIEWER, "/parquet", dataset=dataset, config=config)
+        found = tuple(Parquet(str(f["split"]), f["url"], int(f["size"])) for f in got.get("parquet_files") or []
+                      if f.get("config") == config and trusted(str(f.get("url"))))
+        return found, bool(got.get("partial"))
+
+    return _answers.of(("files", dataset), ask)
 
 
 # ── Pictures ──────────────────────────────────────────────────────────────────

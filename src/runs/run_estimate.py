@@ -217,8 +217,8 @@ def inputs_from_run(*, model: str, dataset: str, mode: str, precision: str | Non
         gpu, source = fallback_gpu if fallback_gpu else (None, "")
     disk = disk_of(dataset)
     if disk == "ram":
-        notes.append(tr("dataset held in memory: no disk floor",
-                        "dataset cargado en memoria: sin suelo de disco"))
+        notes.append(tr("dataset in memory or in one packed file: no disk floor",
+                        "dataset en memoria o en un solo fichero: sin suelo de disco"))
     return RunEstimateInputs(
         model=model, dataset=dataset, strategy=strategy, precision=precision or "fp32",
         img_size=img_size, in_chans=in_chans, num_classes=num_classes, n_train=n_train,

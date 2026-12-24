@@ -4,6 +4,7 @@ import { BestRuns } from "../components/dataset/BestRuns";
 import { Copies } from "../components/dataset/Copies";
 import { Distribution } from "../components/dataset/Distribution";
 import { Examples } from "../components/dataset/Examples";
+import { Origin } from "../components/dataset/Origin";
 import { FactSheet } from "../components/dataset/FactSheet";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
@@ -19,6 +20,7 @@ import { datasetName } from "../lib/names";
 /** The sections of the page, for the "On this page" bar. */
 const SECTIONS = [
   ["summary", "secnav.summary"],
+  ["origin", "secnav.origin"],
   ["distribution", "secnav.distribution"],
   ["examples", "secnav.examples"],
   ["copies", "secnav.copies"],
@@ -67,7 +69,7 @@ function Body({ view, split, onSplit }: { view: DatasetView; split: string | nul
   return (
     <>
       <header id="summary" className="flex flex-col gap-1.5">
-        <PageTitle>{datasetName(view.name)}</PageTitle>
+        <PageTitle>{view.origin?.id ?? datasetName(view.name)}</PageTitle>
         <p className="m-0 max-w-3xl text-base text-ink-2">{view.headline}</p>
         {view.external && <p className="m-0 text-ui text-ink-2">{t("ds.external")}</p>}
         {!view.data.present && <StateText tone="warn">{t("ds.notHere")}</StateText>}
@@ -78,6 +80,7 @@ function Body({ view, split, onSplit }: { view: DatasetView; split: string | nul
         <p className="m-0 -mt-6 max-w-3xl text-ui text-ink-2">{t("ds.classes.ordered", { names: view.classes.join(", ") })}</p>
       )}
 
+      {view.origin && <Origin origin={view.origin} />}
       <Distribution view={view} split={split} onSplit={onSplit} />
       <Examples view={view} />
       {view.copies && <Copies copies={view.copies} />}

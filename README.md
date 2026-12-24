@@ -48,7 +48,8 @@ el predictor se pueden explorar sin GPU y sin descargar ningún dataset.
 - **Comparación con rigor:** varias semillas por configuración, *bootstrap* emparejado sobre las
   predicciones de test y partición fija entre modelos.
 - **Explorar y descargar:** redes de timm por familias y datasets de MedMNIST, desde la web o con
-  `paravit download`; y un buscador de datasets de Hugging Face para verlos por dentro.
+  `paravit download`; y un buscador de datasets de Hugging Face para verlos por dentro y
+  [entrenar con ellos](docs/datasets/huggingface.md) sin escribir código.
 - **Lo esperado y lo medido:** cada run se enfrenta a su predicción y, si lo hay, a un benchmark de
   la misma configuración.
 - **Local, clúster o Kaggle:** lanzamiento en segundo plano, integración con

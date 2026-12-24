@@ -107,6 +107,8 @@ def config_option(path: Path, root: Path | None = None) -> ConfigOption | None:
 def is_launchable(path: Path) -> bool:
     """Training configs only: evaluation, demo and test configs are left out."""
     stem = path.stem.lower()
+    if stem.startswith("hf_"):               # written by the download of a dataset, whose name can say anything
+        return True
     return not (stem.startswith(_EXCLUDED_PREFIX) or any(w in stem for w in _EXCLUDED_WORDS))
 
 
