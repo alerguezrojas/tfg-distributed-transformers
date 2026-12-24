@@ -363,6 +363,9 @@ sin *warmup*) con el *learning rate* forzado hasta estropearlos:
 | Swin-T, 0,03 | 0,522 | **ninguno** | comprobar |
 
 El batch 51 es lo antes que puede avisar midiendo cada 10 batches: la primera medida y cinco seguidas.
+Esos runs de prueba no se guardan en el repositorio; se repiten en menos de un minuto (ViT-Ti, 3060 Ti) con
+`python scripts/train_single_gpu.py --config configs/medmnist_derma_local.yaml --monitor --xray --epochs 2
+--batch-size 32 --set training.warmup_epochs=0 --set training.lr=0.01`.
 
 - **Hay que perder el foco, no carecer de él.** Los ViT, DeiT3 y Swin entrenados desde cero empiezan
   con atención uniforme y pueden seguir así tres épocas; con ruido bajan hasta 0,965. Por eso
