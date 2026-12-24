@@ -2389,6 +2389,206 @@
         "title": "ClassifyInfo",
         "type": "object"
       },
+      "CloudEpoch": {
+        "properties": {
+          "correct": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Correct",
+            "type": "array"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "kept": {
+            "description": "Fraction of the variance of this epoch that the three axes keep.",
+            "title": "Kept",
+            "type": "number"
+          },
+          "mixed": {
+            "description": "The classes most mixed with another (one label per image).",
+            "items": {
+              "$ref": "#/components/schemas/CloudMix"
+            },
+            "title": "Mixed",
+            "type": "array"
+          },
+          "pred": {
+            "description": "Predicted class of each image, index in `groups`.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pred",
+            "type": "array"
+          },
+          "score": {
+            "description": "Mean of `share`; the mean of the classes when each image has one.",
+            "title": "Score",
+            "type": "number"
+          },
+          "share": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[sample]`: labels each image has in common with its neighbours, from 0 to 1, on the whole vector."
+          },
+          "xyz": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[sample][3]`: position on the axes common to every epoch."
+          }
+        },
+        "required": [
+          "epoch",
+          "xyz",
+          "kept",
+          "share",
+          "score",
+          "pred",
+          "correct",
+          "mixed"
+        ],
+        "title": "CloudEpoch",
+        "type": "object"
+      },
+      "CloudMix": {
+        "description": "A class with more neighbours of another one than chance would give.",
+        "properties": {
+          "chance": {
+            "description": "What `share` would be with random neighbours: how big the other class is.",
+            "title": "Chance",
+            "type": "number"
+          },
+          "group": {
+            "description": "Index in `groups`.",
+            "title": "Group",
+            "type": "integer"
+          },
+          "other": {
+            "description": "The other class that is around it most above chance, index in `groups`.",
+            "title": "Other",
+            "type": "integer"
+          },
+          "share": {
+            "description": "Fraction of its neighbours that are of the other class.",
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "group",
+          "other",
+          "share",
+          "chance"
+        ],
+        "title": "CloudMix",
+        "type": "object"
+      },
+      "CloudView": {
+        "description": "The monitored images as points that move during training (docs/diseno_nube.md).",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What `score` would be with random neighbours.",
+            "title": "Chance"
+          },
+          "epochs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CloudEpoch"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "groups": {
+            "default": [],
+            "description": "The classes of the dataset, then `multiple` and `none`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "k": {
+            "default": 0,
+            "description": "Neighbours of each image that are looked at.",
+            "title": "K",
+            "type": "integer"
+          },
+          "labels": {
+            "default": [],
+            "description": "True class(es) of each point, index in `groups`; empty for an image without any.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "ordered": {
+            "default": false,
+            "description": "The classes are the degrees of a scale.",
+            "title": "Ordered",
+            "type": "boolean"
+          },
+          "pos": {
+            "default": [],
+            "description": "Position of each point in the monitor set.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pos",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "CloudView",
+        "type": "object"
+      },
       "CompareColumn": {
         "properties": {
           "best": {
@@ -12297,6 +12497,12 @@
             "description": "GPUs the run really used (world size, `single` = 1...); null when its logs do not say. Compare with `devices` to tell visible from used.",
             "title": "Gpus Used"
           },
+          "has_cloud": {
+            "default": false,
+            "description": "The run saved embeddings (see /cloud).",
+            "title": "Has Cloud",
+            "type": "boolean"
+          },
           "has_flow": {
             "default": false,
             "description": "The run recorded the network in motion (see /flow).",
@@ -19461,6 +19667,49 @@
         "summary": "Classify one image",
         "tags": [
           "classify"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/cloud": {
+      "get": {
+        "description": "Every epoch with embeddings on the same three axes (the principal ones of the last), and how\nmuch each image has in common with its nearest ones. Without them: 200 with ``available: false``.",
+        "operationId": "get_cloud_api_runs__run_id__cloud_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloudView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The monitored images as a cloud that moves during training",
+        "tags": [
+          "runs"
         ]
       }
     },

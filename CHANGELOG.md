@@ -4,6 +4,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Cómo aprende** (*Dentro del modelo*, en los runs con `--monitor`): las imágenes de validación como una nube en 3D
+  que se mueve durante el entrenamiento. Dice cuántos vecinos de cada imagen son de su clase, qué clases se mezclan y
+  qué imágenes están entre las de otras. Al pulsar un punto se ve su foto y su camino
+  ([`docs/diseno_nube.md`](docs/diseno_nube.md)). La red en 3D sigue en su pestaña.
+
 ### Cambiado
 
 - **Tema e idioma** se eligen con dos interruptores deslizantes en el menú: claro, el del sistema u oscuro, e inglés o

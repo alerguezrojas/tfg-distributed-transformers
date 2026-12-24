@@ -697,8 +697,10 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   `IntersectionObserver` en la banda central de la ventana. El banco guarda `metric`, `epoch` y
   `block` (base 1) en la URL; la ficha del bloque pide `/attention?sample=` de la última muestra de
   esa época.
+- **Inside: Cómo aprende** (`components/inside/Cloud3D`; `lib/cloud3d/`; `GET /runs/{id}/cloud` en
+  `src/api/cloud.py`): la entrada de Inside si `RunDetail.has_cloud`. Todo en [diseno_nube.md](diseno_nube.md).
 - **Inside: Red en 3D** (`components/inside/Net3D`, `NetPanels`; motor en `lib/net3d/`; API en
-  `src/api/flow.py`): la entrada de Inside si `RunDetail.has_flow`. Todo en
+  `src/api/flow.py`): `?mode=net`, si `RunDetail.has_flow`; la entrada de Inside si no hay nube. Todo en
   [diseno_red3d.md](diseno_red3d.md), §4 y §6.
 - **Inside: X-ray** (`components/inside/XrayView`, `XraySamplePanel`, `XrayStepPanel`, `XrayParts`;
   lógica en `lib/xray.ts`; API en `src/api/xray.py`): tercer modo de `RunInside` (`?mode=xray`), solo

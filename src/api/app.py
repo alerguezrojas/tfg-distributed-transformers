@@ -27,7 +27,7 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import Scope
 
 from src.api import (
-    benchmark_routes, case_schemas, cases, classify, classify_routes, compare, compare_schemas, comparison_routes,
+    benchmark_routes, case_schemas, cases, classify, classify_routes, cloud, cloud_schemas, compare, compare_schemas, comparison_routes,
     dataset_routes, datasets, disk, error_routes, explore, explore_routes, flow, import_routes, inside, inside_schemas,
     launch_routes, live_stream, model_catalog, model_routes, monitor_views, note_routes, predictor,
     predictor_routes, queue_routes, replay, report_routes, run_schemas, sweep_routes, training, training_schemas,
@@ -310,6 +310,14 @@ def get_embeddings(run_id: str, epoch: int | None = Query(default=None, ge=0),
         return monitor_views.embedding_view(run, store.summary(run).verdict.best_epoch, epoch, method)
     except cases.BadEpoch as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/runs/{run_id}/cloud", response_model=cloud_schemas.CloudView,
+            summary="The monitored images as a cloud that moves during training")
+def get_cloud(run_id: str, store: RunStore = Depends(get_store)) -> cloud_schemas.CloudView:
+    """Every epoch with embeddings on the same three axes (the principal ones of the last), and how
+    much each image has in common with its nearest ones. Without them: 200 with ``available: false``."""
+    return cloud.view(_run_or_404(store, run_id))
 
 
 @router.get("/runs/{run_id}/dynamics", response_model=case_schemas.DynamicsView,

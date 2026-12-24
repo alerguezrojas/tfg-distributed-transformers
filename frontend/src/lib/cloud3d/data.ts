@@ -1,0 +1,131 @@
+import type { CloudView } from "../api";
+import { rampAt, themeFor } from "../charts";
+import { decode } from "../net3d/data";
+
+export type CloudColour = "true" | "pred" | "outcome";
+
+export interface CloudFrame {
+  epoch: number;
+  xyz: Float32Array;
+  /** Labels each image has in common with its neighbours, 0-1. */
+  share: Float32Array;
+  score: number;
+  kept: number;
+  pred: number[];
+  correct: boolean[];
+  mixed: { group: number; other: number; share: number; chance: number }[];
+}
+
+export interface Cloud {
+  n: number;
+  frames: CloudFrame[];
+  groups: string[];
+  /** True classes of each image. */
+  labels: number[][];
+  /** One true class per image: what the colour and the neighbours go by. */
+  single: boolean;
+  /** One class that an image has or not. */
+  binary: boolean;
+  ordered: boolean;
+}
+
+export function readCloud(v: CloudView): Cloud {
+  return {
+    n: v.pos!.length,
+    groups: v.groups!,
+    labels: v.labels!,
+    single: v.task !== "multilabel",
+    binary: v.task === "binary",
+    ordered: !!v.ordered,
+    frames: v.epochs!.map((e) => ({ ...e, xyz: decode(e.xyz).data, share: decode(e.share).data })),
+  };
+}
+
+/** The true class of an image as an index in ``groups`` (the last one is "none", the one before "multiple"). */
+export const groupOf = (c: Pick<Cloud, "labels" | "groups">, i: number): number => {
+  const mine = c.labels[i]!;
+  return mine.length === 1 ? mine[0]! : c.groups.length - (mine.length ? 2 : 1);
+};
+
+/** The canvas is dark in both themes. Fourteen classes have their own colour: the series of the charts and eight more. */
+const DARK = themeFor(true);
+const SERIES = [...DARK.series, "#f2d24b", "#7fdcc8", "#d2a8ff", "#e8e6e1", "#b0855a", "#8fa3bf", "#ff9ecb", "#5f8f3e"];
+const RIGHT = "#5aa9e6";
+const WRONG = "#ff7a59";
+
+/** Light steps on a dark ground, from the lowest degree of a scale to the highest. */
+const SCALE = ["#7d6cf0", "#3f97d6", "#2fb8a0", "#9ad35a", "#fde047"];
+
+export function groupColour(c: Pick<Cloud, "groups" | "ordered">, g: number): string {
+  const classes = c.groups.length - 2;
+  if (g >= classes) return DARK.train;
+  return c.ordered && classes > 2 ? rampAt(SCALE, g / (classes - 1)) : SERIES[g % SERIES.length]!;
+}
+
+export interface LegendRow {
+  key: number;
+  colour: string;
+  count: number;
+}
+
+/** What the colours mean, with how many images there are of each. ``outcome``: 1 right, 0 wrong. */
+export function legend(c: Cloud, frame: CloudFrame, by: CloudColour): LegendRow[] {
+  const count = new Map<number, number>();
+  const add = (k: number) => count.set(k, (count.get(k) ?? 0) + 1);
+  for (let i = 0; i < c.n; i++) {
+    if (by === "outcome") add(frame.correct[i] ? 1 : 0);
+    else if (by === "pred") add(frame.pred[i]!);
+    else if (c.single) add(groupOf(c, i));
+    else c.labels[i]!.forEach(add);
+  }
+  if (by === "outcome") return [1, 0].map((key) => ({ key, colour: key ? RIGHT : WRONG, count: count.get(key) ?? 0 }));
+  // A class the model predicts only at some epochs keeps its row in all of them: it may be the chosen one.
+  if (by === "pred") c.frames.forEach((f) => f.pred.forEach((k) => count.has(k) || count.set(k, 0)));
+  const keys = [...count.keys()];
+  // With several labels per image the frequent ones come first; a class keeps its place otherwise.
+  keys.sort((a, b) => (c.single ? a - b : count.get(b)! - count.get(a)!));
+  return keys.map((key) => ({ key, colour: c.single ? groupColour(c, key) : DARK.accent, count: count.get(key)! }));
+}
+
+/** The row asked for in the address, if there is such a row. */
+export function chosenRow(rows: LegendRow[], asked: string | null): number | null {
+  return rows.find((r) => String(r.key) === asked)?.key ?? null;
+}
+
+const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255) as [number, number, number];
+
+/** RGB of every point and whether it stands out: the row chosen in the legend, or all of them. */
+export function paint(c: Cloud, frame: CloudFrame, by: CloudColour, only: number | null): { colours: Float32Array; lit: Uint8Array } {
+  const colours = new Float32Array(c.n * 3);
+  const lit = new Uint8Array(c.n);
+  const made = new Map<string, [number, number, number]>();
+  for (let i = 0; i < c.n; i++) {
+    const has = by === "outcome" ? [frame.correct[i] ? 1 : 0] : by === "pred" ? [frame.pred[i]!] : c.single ? [groupOf(c, i)] : c.labels[i]!;
+    lit[i] = only === null || has.includes(only) ? 1 : 0;
+    const hex = by === "outcome" ? (has[0] ? RIGHT : WRONG) : c.single ? groupColour(c, has[0]!) : only === null ? DARK.train : DARK.accent;
+    if (!made.has(hex)) made.set(hex, rgb(hex));
+    colours.set(made.get(hex)!, i * 3);
+  }
+  return { colours, lit };
+}
+
+/** The images that live among those of other classes, the most constant first: the mean over all the epochs
+ * breaks the ties of the one on screen. */
+export function strangers(c: Cloud, now: number, top: number): number[] {
+  if (!c.single) return [];
+  const mean = (i: number) => c.frames.reduce((a, f) => a + f.share[i]!, 0) / c.frames.length;
+  const here = c.frames[now]!.share;
+  return Array.from({ length: c.n }, (_, i) => i)
+    .filter((i) => here[i]! < 0.15)                        // 0 or 1 of ten: a float32 0.1 is over 0.1
+    .map((i) => ({ i, m: mean(i) }))
+    .sort((a, b) => a.m - b.m || a.i - b.i)
+    .slice(0, top)
+    .map((s) => s.i);
+}
+
+/** Half the width of the box in which nearly every point of every epoch fits. */
+export function reach(frames: Pick<CloudFrame, "xyz">[]): number {
+  const far = frames.flatMap((f) => Array.from({ length: f.xyz.length / 3 }, (_, i) => Math.max(...[0, 1, 2].map((k) => Math.abs(f.xyz[i * 3 + k]!)))));
+  far.sort((a, b) => a - b);
+  return far[Math.floor(0.995 * (far.length - 1))] || 1;
+}
