@@ -83,6 +83,7 @@ describe("Launch page", () => {
     expect(await screen.findByText("Time per epoch")).toBeInTheDocument();
     expect(screen.getByText("9.4 of 14.9 GB free")).toBeInTheDocument();
     expect(screen.getByText("190 Wh")).toBeInTheDocument();
+    expect(screen.getByText(/^likely: 2.* to 4/)).toBeInTheDocument();
     expect(screen.getByText(/Typical error: time about 15 %, memory about 4 %/)).toBeInTheDocument();
     expect(screen.getByLabelText("Command")).toHaveTextContent("CUDA_VISIBLE_DEVICES=0 python -m src.cli train --strategy single");
     expect(screen.getByText("The dataset folder exists.")).toBeInTheDocument();

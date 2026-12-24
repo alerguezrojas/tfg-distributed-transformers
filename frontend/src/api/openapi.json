@@ -5837,6 +5837,28 @@
             "title": "Time Error",
             "type": "string"
           },
+          "total_range_s": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where total_s will probably fall; none where the runs do not back a range.",
+            "title": "Total Range S"
+          },
           "total_s": {
             "title": "Total S",
             "type": "number"
@@ -10399,6 +10421,17 @@
             ],
             "title": "Gpu Vram Gb"
           },
+          "range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None where the runs do not back one."
+          },
           "recommended_batch": {
             "title": "Recommended Batch",
             "type": "integer"
@@ -14879,6 +14912,53 @@
           "proc_rss_mb"
         ],
         "title": "SystemHost",
+        "type": "object"
+      },
+      "TimeRange": {
+        "description": "Where the time will probably fall, from what the predictor got wrong on the runs already\ntrained (``src/prediction_range.py``). Deep inspection, ``color_jitter`` and\n``grad_checkpointing`` are not counted.",
+        "properties": {
+          "coverage": {
+            "description": "Share of them that it is made to hold.",
+            "title": "Coverage",
+            "type": "number"
+          },
+          "epoch_high_s": {
+            "title": "Epoch High S",
+            "type": "number"
+          },
+          "epoch_low_s": {
+            "title": "Epoch Low S",
+            "type": "number"
+          },
+          "new_dataset_coverage": {
+            "description": "Share held of a dataset left out when making it.",
+            "title": "New Dataset Coverage",
+            "type": "number"
+          },
+          "setups": {
+            "description": "Different setups already trained that the range comes from.",
+            "title": "Setups",
+            "type": "integer"
+          },
+          "total_high_s": {
+            "title": "Total High S",
+            "type": "number"
+          },
+          "total_low_s": {
+            "title": "Total Low S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "epoch_low_s",
+          "epoch_high_s",
+          "total_low_s",
+          "total_high_s",
+          "setups",
+          "coverage",
+          "new_dataset_coverage"
+        ],
+        "title": "TimeRange",
         "type": "object"
       },
       "TopConfusion": {

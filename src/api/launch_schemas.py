@@ -164,6 +164,8 @@ class EstimateView(_Out):
     n_gpus: int
     epoch_s: float
     total_s: float
+    total_range_s: tuple[float, float] | None = Field(
+        default=None, description="Where total_s will probably fall; none where the runs do not back a range.")
     vram_gb: float
     free_gb: float | None
     capacity_gb: float

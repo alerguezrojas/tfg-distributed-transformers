@@ -25,7 +25,7 @@ function Estimate({ e, epochs }: { e: EstimateView; epochs: number | null }) {
     <div className="flex flex-col gap-3">
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
         <Figure label={t("launch.est.epoch")} value={fmtDuration(e.epoch_s)} />
-        <Figure label={epochs ? t("launch.est.totalN", { n: fmtInt(epochs) }) : t("launch.est.total")} value={fmtDuration(e.total_s)} />
+        <Figure label={epochs ? t("launch.est.totalN", { n: fmtInt(epochs) }) : t("launch.est.total")} value={fmtDuration(e.total_s)} sub={e.total_range_s ? t("launch.est.range", { low: fmtDuration(e.total_range_s[0]), high: fmtDuration(e.total_range_s[1]) }) : undefined} />
         <Figure label={t("launch.est.memory")} value={memory} sub={e.fits ? t("launch.est.fits") : t("launch.est.noFit")} />
         <Figure label={t("launch.est.energy")} value={`${fmtInt(e.energy_wh)} Wh`} />
       </dl>

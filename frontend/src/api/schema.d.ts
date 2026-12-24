@@ -4320,6 +4320,14 @@ export interface components {
             skipped: string;
             /** Time Error */
             time_error: string;
+            /**
+             * Total Range S
+             * @description Where total_s will probably fall; none where the runs do not back a range.
+             */
+            total_range_s?: [
+                number,
+                number
+            ] | null;
             /** Total S */
             total_s: number;
             /** Vram Gb */
@@ -6203,6 +6211,8 @@ export interface components {
             fits: boolean;
             /** Gpu Vram Gb */
             gpu_vram_gb?: number | null;
+            /** @description None where the runs do not back one. */
+            range?: components["schemas"]["TimeRange"] | null;
             /** Recommended Batch */
             recommended_batch: number;
             /**
@@ -8087,6 +8097,37 @@ export interface components {
             ram_used_pct: (number | null)[];
             /** T S */
             t_s: number[];
+        };
+        /**
+         * TimeRange
+         * @description Where the time will probably fall, from what the predictor got wrong on the runs already
+         *     trained (``src/prediction_range.py``). Deep inspection, ``color_jitter`` and
+         *     ``grad_checkpointing`` are not counted.
+         */
+        TimeRange: {
+            /**
+             * Coverage
+             * @description Share of them that it is made to hold.
+             */
+            coverage: number;
+            /** Epoch High S */
+            epoch_high_s: number;
+            /** Epoch Low S */
+            epoch_low_s: number;
+            /**
+             * New Dataset Coverage
+             * @description Share held of a dataset left out when making it.
+             */
+            new_dataset_coverage: number;
+            /**
+             * Setups
+             * @description Different setups already trained that the range comes from.
+             */
+            setups: number;
+            /** Total High S */
+            total_high_s: number;
+            /** Total Low S */
+            total_low_s: number;
         };
         /** TopConfusion */
         TopConfusion: {
