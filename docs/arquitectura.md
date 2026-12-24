@@ -198,8 +198,8 @@ Con el flujo de eventos activo, el builder suscribe también un `AlertMonitor`
 (`src/training/alerts.py`, contrato en [inspeccion.md](inspeccion.md#alertas)) **después** del
 sink, de modo que cada alerta sigue al `epoch_end` que la origina. Las reglas son funciones puras
 (`check_*`, sin torch); el monitor las alimenta con los resultados de época, el *batch hook* (solo
-si el `Trainer` ya tiene alguno) y los eventos `system` y `layers`, a los que accede con
-`JsonlEventSink.subscribe` sin acoplar el muestreador ni el monitor de capas. Emite un evento
+si el `Trainer` ya tiene alguno) y los eventos `system`, `layers`, `activations` y `xray`, a los que accede con
+`JsonlEventSink.subscribe` sin acoplar el muestreador ni los monitores. Emite un evento
 `alert` por hallazgo nuevo y lo re-arma cuando la condición desaparece. Es un observador más:
 no puede detener el entrenamiento ni cambiar sus números.
 

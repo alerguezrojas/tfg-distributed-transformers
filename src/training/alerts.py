@@ -6,7 +6,7 @@ Two layers (contract: ``docs/inspeccion.md``):
   returns a :class:`Finding` when the condition holds, ``None`` otherwise.
 * :class:`AlertMonitor`: a :class:`~src.training.events.TrainingListener` that feeds the
   rules from the epoch results, the batch hook and the events other producers emit
-  (``system``, ``layers``: it subscribes to the sink) and writes an ``alert`` event for
+  (``system``, ``layers``, ``activations``, ``xray``: it subscribes to the sink) and writes an ``alert`` event for
   each new finding. An alert is emitted once per ``(code, group)`` and re-armed only after
   the condition has cleared.
 
@@ -39,6 +39,10 @@ ALERT_DEFAULTS: dict = {
     "gpu_mem_pct": 95.0,
     "gpu_temp_c": 85.0,
     "throughput_drop_factor": 0.5,   # epoch samples/s < k × median of the previous ones
+    "attention_uniform_min": 0.99,   # block attention entropy above this: looks everywhere alike
+    "rank_collapse_max": 2.0,        # effective rank below this: all tokens say the same
+    "collapse_patience": 5,          # consecutive `activations` samples of either
+    "units_off_max": 0.95,           # share of silent channels of an activation (x-ray)
 }
 
 #: Samples of history a median-based rule needs before it can fire.
@@ -46,6 +50,10 @@ _MIN_GRAD_HISTORY = 5
 #: ``group`` of the ``grad_explosion`` alerts about the whole model's gradient norm.
 TOTAL_GROUP = "total"
 _MIN_THROUGHPUT_HISTORY = 2
+#: Entropy a block must have been under to say that it *lost* its focus. A network trained from
+#: scratch starts with uniform attention, and that is normal: in the nine such runs of
+#: ``logs/verode/medmnist_derma`` (18/12/2026) it dips to 0.965 by noise and comes back.
+_FOCUSED_BELOW = 0.90
 
 
 class Finding(NamedTuple):
@@ -161,6 +169,48 @@ def check_update_ratio(name: str, ratios: list, lo: float = 1e-7, hi: float = 1e
                    f"[{lo:g}, {hi:g}] for {patience} samples in a row.", ratio, bound, name)
 
 
+def check_attention_uniform(name: str, entropies: list, focused: bool, limit: float = 0.99,
+                            patience: int = 5) -> Finding | None:
+    """Warning: a block whose attention used to choose (``focused``) spreads it evenly over
+    all the tokens (normalised entropy, mean of its heads, above ``limit``) in each of the
+    last ``patience`` samples."""
+    if not focused or patience < 1 or len(entropies) < patience:
+        return None
+    last = entropies[-patience:]
+    if not all(_finite(e) and e > limit for e in last):
+        return None
+    return Finding("attention_uniform", "warning",
+                   f"Attention of {name} became uniform (entropy {last[-1]:.3f} of 1 for "
+                   f"{patience} samples in a row): it no longer tells tokens apart. The "
+                   "learning rate may be too high.", last[-1], limit, name)
+
+
+def check_rank_collapse(name: str, ranks: list, limit: float = 2.0,
+                        patience: int = 5) -> Finding | None:
+    """Warning: the effective rank of a block's output was below ``limit`` in each of the last
+    ``patience`` samples: its tokens carry nearly the same representation (1 = identical)."""
+    if patience < 1 or len(ranks) < patience:
+        return None
+    last = ranks[-patience:]
+    if not all(_finite(r) and r < limit for r in last):
+        return None
+    return Finding("rank_collapse", "warning",
+                   f"The tokens of {name} became nearly identical (effective rank "
+                   f"{last[-1]:.2f} for {patience} samples in a row, 1 is the minimum). The "
+                   "learning rate may be too high.", last[-1], limit, name)
+
+
+def check_units_off(name: str, share, limit: float = 0.95) -> Finding | None:
+    """Warning: more than ``limit`` of the channels of an activation module stayed at or below
+    0 for every token of the x-rayed step. Healthy pretrained networks reach 0.83."""
+    if _finite(share) and share > limit:
+        return Finding("units_off", "warning",
+                       f"{share:.1%} of the neurons of {name} never fired in the x-rayed step "
+                       f"(limit {limit:.0%}): the layer barely contributes.",
+                       share, limit, name)
+    return None
+
+
 def check_dataloader_bound(frac, threshold: float = 0.3) -> Finding | None:
     """Warning: the epoch spent more than ``threshold`` of its time waiting for data."""
     if _finite(frac) and frac > threshold:
@@ -216,9 +266,11 @@ class AlertMonitor(TrainingListener):
 
     Feeds: ``on_epoch_end`` (losses, ``data_wait_frac``, ``samples_per_s``), ``on_batch``
     (a batch hook, only worth registering when the Trainer already computes per-batch
-    metrics) and ``on_event`` (the sink calls it for ``system`` and ``layers`` events, so
-    the sampler and the layer monitor know nothing about alerts). ``grad_explosion`` and
-    ``update_ratio_out_of_range`` are only evaluated if ``layers`` events exist.
+    metrics) and ``on_event`` (the sink calls it for ``system``, ``layers``, ``activations``
+    and ``xray`` events, so the sampler and the layer monitors know nothing about alerts).
+    ``grad_explosion`` and ``update_ratio_out_of_range`` are only evaluated if ``layers``
+    events exist; ``attention_uniform`` and ``rank_collapse``, if ``activations`` events do;
+    ``units_off``, with ``--xray``.
     """
 
     def __init__(self, sink, config: dict | None = None, grad_norm_source=None):
@@ -233,6 +285,9 @@ class AlertMonitor(TrainingListener):
         self._throughput: list[float] = []
         self._grads: dict[str, deque] = {}
         self._ratios: dict[str, deque] = {}
+        self._entropies: dict[str, deque] = {}
+        self._ranks: dict[str, deque] = {}
+        self._focused: set[str] = set()     # blocks whose attention has told tokens apart
         self._last_best: int | None = None      # epoch of the latest new best (is_best)
         self._loss_finite: bool | None = None   # of the latest batch (None: no batch hook)
         self._warned = False
@@ -338,13 +393,12 @@ class AlertMonitor(TrainingListener):
 
     def on_event(self, event_type: str, fields: dict) -> None:
         """Called by the sink after each ``emit``; ignores everything but the feeds."""
-        if event_type not in ("system", "layers"):
+        feed = {"system": self._system, "layers": self._layers,
+                "activations": self._activations, "xray": self._xray}.get(event_type)
+        if feed is None:
             return
         try:
-            if event_type == "system":
-                self._system(fields)
-            else:
-                self._layers(fields)
+            feed(fields)
         except Exception as exc:  # noqa: BLE001
             self._warn(f"{event_type} rules failed", exc)
 
@@ -388,3 +442,41 @@ class AlertMonitor(TrainingListener):
             self._update("grad_explosion", [f for f in grads if f], epoch, batch,
                          scope=lambda group: group != TOTAL_GROUP)
             self._update("update_ratio_out_of_range", [f for f in ratios if f], epoch, batch)
+
+    def _recent(self, store: dict[str, deque], name: str, value) -> list:
+        """Append ``value`` to the last ``collapse_patience`` samples of a block."""
+        hist = store.setdefault(name, deque(maxlen=max(1, int(self._cfg["collapse_patience"]))))
+        hist.append(value)
+        return list(hist)
+
+    def _entropy_finding(self, name: str, heads: list) -> Finding | None:
+        """Mean over the heads: a single head near 0 or 1 is routine in healthy networks."""
+        finite = [h for h in heads if _finite(h)]
+        value = statistics.fmean(finite) if finite else None
+        limit = self._cfg["attention_uniform_min"]
+        if value is not None and value < _FOCUSED_BELOW:
+            self._focused.add(name)
+        return check_attention_uniform(name, self._recent(self._entropies, name, value),
+                                       name in self._focused, limit,
+                                       max(1, int(self._cfg["collapse_patience"])))
+
+    def _activations(self, fields: dict) -> None:
+        epoch, batch = fields.get("epoch"), fields.get("batch")
+        with self._lock:
+            uniform = [self._entropy_finding(a.get("id"), a.get("entropy") or [])
+                       for a in fields.get("attention") or []]
+            ranks = [check_rank_collapse(m.get("id"),
+                                         self._recent(self._ranks, m.get("id"), m["eff_rank"]),
+                                         self._cfg["rank_collapse_max"],
+                                         max(1, int(self._cfg["collapse_patience"])))
+                     for m in fields.get("modules") or [] if "eff_rank" in m]
+            self._update("attention_uniform", [f for f in uniform if f], epoch, batch)
+            self._update("rank_collapse", [f for f in ranks if f], epoch, batch)
+
+    def _xray(self, fields: dict) -> None:
+        if "units" not in fields:       # the epoch's step was not captured: nothing to judge
+            return
+        found = [check_units_off(u.get("id"), u.get("units_off"), self._cfg["units_off_max"])
+                 for u in fields["units"]]
+        with self._lock:
+            self._update("units_off", [f for f in found if f], fields.get("epoch"))

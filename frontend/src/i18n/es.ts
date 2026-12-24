@@ -671,7 +671,7 @@ export const es: Record<MessageKey, string> = {
   "alerts.colMessage": "Mensaje",
   "alerts.noMatch": "Ninguna alerta coincide con el filtro.",
   "alerts.shown": "{n} de {total} mostradas, de la más antigua a la más reciente. Se conservan las {kept} alertas más recientes.",
-  "alerts.how": "El trainer emite una alerta cuando salta una regla de salud: una pérdida NaN o que diverge, sobreajuste, gradientes que explotan, un ratio actualización/peso fuera de rango, un DataLoader sin datos o una GPU caliente o llena. El resumen agrupa las repeticiones en una frase por tipo, igual que el veredicto del run. Las alertas críticas son las que suelen requerir una acción.",
+  "alerts.how": "El trainer emite una alerta cuando salta una regla de salud: una pérdida NaN o que diverge, sobreajuste, gradientes que explotan, un ratio actualización/peso fuera de rango, bloques cuya atención se vuelve uniforme o cuyos tokens se vuelven casi iguales, capas con casi todas las neuronas apagadas, un DataLoader sin datos o una GPU caliente o llena. El resumen agrupa las repeticiones en una frase por tipo, igual que el veredicto del run. Las alertas críticas son las que suelen requerir una acción.",
 
   // Errors page and shared pieces
   "err.title": "Errores",

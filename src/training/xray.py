@@ -389,7 +389,8 @@ class StepXRay(TrainingListener):
         self._warned = False
         self._epoch = 0
         self._reset()
-        self.results: dict[int, tuple[Path, float]] = {}   # epoch → (file, seconds)
+        # epoch → (file, seconds, silent channels per activation module)
+        self.results: dict[int, tuple[Path, float, list[dict]]] = {}
 
     def _reset(self) -> None:
         self._rec: dict[str, dict] = {}
@@ -645,8 +646,8 @@ class StepXRay(TrainingListener):
             self._pending = False
             t0 = time.time()
             try:
-                path = self._write(epoch, batch_idx)
-                self.results[epoch] = (path, time.time() - t0)
+                path, off = self._write(epoch, batch_idx)
+                self.results[epoch] = (path, time.time() - t0, off)
             except Exception as exc:  # noqa: BLE001
                 self._disabled = True
                 self._warn_once(f"x-ray of the step failed ({exc!r})")
@@ -666,7 +667,8 @@ class StepXRay(TrainingListener):
     # ── file ─────────────────────────────────────────────────────────────────
 
     @torch.no_grad()
-    def _write(self, epoch: int, batch: int) -> Path:
+    def _write(self, epoch: int, batch: int) -> tuple[Path, list[dict]]:
+        """Write the file; return it with the share of silent channels of each activation module."""
         self._sync()
         t_end = self._t_end if self._t_end is not None else self._clock.mark()
         # Unscale only when that backward really went through the Trainer's GradScaler.
@@ -688,7 +690,9 @@ class StepXRay(TrainingListener):
         self._dir.mkdir(parents=True, exist_ok=True)
         path = self._dir / f"step_{epoch:03d}.npz"
         np.savez_compressed(path, **arrays)
-        return path
+        off = [{"id": n, "units_off": round(float(v), 4)}
+               for n, v in zip(names, cols["units_off"]) if np.isfinite(v)]
+        return path, off
 
     def _warn_time(self, message: str) -> None:
         if not self._warned_time:

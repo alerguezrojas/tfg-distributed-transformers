@@ -427,6 +427,8 @@ _ALERT_KEYS: dict[str, tuple[type, float | None]] = {
     "update_ratio_min": (float, 0), "update_ratio_max": (float, 0),
     "update_ratio_patience": (int, 1), "data_wait_frac": (float, 0),
     "gpu_mem_pct": (float, 0), "gpu_temp_c": (float, 0), "throughput_drop_factor": (float, 0),
+    "attention_uniform_min": (float, 0), "rank_collapse_max": (float, 0),
+    "collapse_patience": (int, 1), "units_off_max": (float, 0),
 }
 
 

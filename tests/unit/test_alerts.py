@@ -200,6 +200,80 @@ def test_layer_alerts_need_layer_events():
     assert [x["code"] for x in sink.alerts()] == ["grad_explosion", "update_ratio_out_of_range"]
 
 
+def _acts(entropy, rank=20.0, batch=1, block="blocks.0"):
+    return {"epoch": 1, "batch": batch, "attention": [{"id": block, "entropy": entropy}],
+            "modules": [{"id": block, "act_rms": 1.0, "eff_rank": rank},
+                        {"id": f"{block}.attn", "act_rms": 1.0}]}
+
+
+def test_attention_that_becomes_uniform_is_told_once_per_block():
+    sink = Sink()
+    mon = AlertMonitor(sink)
+    mon.on_event("activations", _acts([0.5, 0.7]))              # it told tokens apart
+    for i in range(4):
+        mon.on_event("activations", _acts([0.995, 1.0], batch=10 * i))
+    assert not sink.alerts()                                    # four samples: not yet
+    for i in range(4, 8):
+        mon.on_event("activations", _acts([0.995, 1.0], batch=10 * i))
+    (a,) = sink.alerts()
+    assert (a["code"], a["group"], a["batch"]) == ("attention_uniform", "blocks.0", 40)
+    assert a["value"] == pytest.approx(0.9975)
+    mon.on_event("activations", _acts([0.5, 0.5]))              # it recovers: re-armed
+    for i in range(5):
+        mon.on_event("activations", _acts([1.0, 1.0], batch=100 + i))
+    assert len(sink.alerts()) == 2
+
+
+def test_uniform_attention_from_the_start_is_normal():
+    """A network trained from scratch starts uniform and dips by noise (0.965 in a real run)."""
+    sink = Sink()
+    mon = AlertMonitor(sink)
+    for i, e in enumerate([1.0] * 6 + [0.965] + [0.999] * 8):
+        mon.on_event("activations", _acts([e, e], batch=i))
+    assert not sink.alerts()
+
+
+def test_one_uniform_head_or_a_missing_value_is_not_a_collapse():
+    sink = Sink()
+    mon = AlertMonitor(sink)
+    mon.on_event("activations", _acts([0.5, 0.5]))
+    for i in range(6):
+        mon.on_event("activations", _acts([1.0, 0.4], batch=i))
+    for i in range(4):
+        mon.on_event("activations", _acts([1.0, 1.0], batch=10 + i))
+    mon.on_event("activations", _acts([], batch=20))            # breaks the streak
+    mon.on_event("activations", _acts([1.0, 1.0], batch=21))
+    assert not sink.alerts()
+
+
+def test_rank_collapse_needs_patience_and_its_limit_can_change():
+    sink = Sink()
+    mon = AlertMonitor(sink)
+    for i in range(10):                                         # healthy ConvNeXt: 2.35
+        mon.on_event("activations", _acts([0.5], rank=2.35, batch=i))
+    assert not sink.alerts()
+    for i in range(5):
+        mon.on_event("activations", _acts([0.5], rank=1.4, batch=20 + i))
+    (a,) = sink.alerts()
+    assert (a["code"], a["group"], a["batch"]) == ("rank_collapse", "blocks.0", 24)
+    strict = Sink()
+    mon = AlertMonitor(strict, {"rank_collapse_max": 3.0, "collapse_patience": 1})
+    mon.on_event("activations", _acts([0.5], rank=2.35))
+    assert [x["code"] for x in strict.alerts()] == ["rank_collapse"]
+
+
+def test_silent_neurons_come_from_the_xray():
+    sink = Sink()
+    mon = AlertMonitor(sink)
+    act = "blocks.0.mlp.act"
+    mon.on_event("xray", {"epoch": 1, "units": [{"id": act, "units_off": 0.83}]})   # healthy
+    mon.on_event("xray", {"epoch": 2, "units": [{"id": act, "units_off": 0.96}]})
+    mon.on_event("xray", {"epoch": 3})                          # no step captured: still active
+    mon.on_event("xray", {"epoch": 4, "units": [{"id": act, "units_off": 0.97}]})
+    (a,) = sink.alerts()
+    assert (a["code"], a["group"], a["epoch"]) == ("units_off", act, 2)
+
+
 def test_a_failing_sink_only_warns():
     class Broken(Sink):
         def emit(self, *a, **k):
