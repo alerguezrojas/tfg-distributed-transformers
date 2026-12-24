@@ -345,11 +345,24 @@ Reglas de emisión:
 
 ### De dónde salen los umbrales de colapso (24/12/2026)
 
-De los eventos de 53 runs guardados (15 500 medidas; ViT, DeiT3, Swin, ConvNeXt, ResNet y
+De los eventos de 53 runs guardados (15 469 medidas; ViT, DeiT3, Swin, ConvNeXt, ResNet y
 HistoEncoder, ajuste fino y desde cero) y de entrenamientos cortos de DermaMNIST (2 épocas, batch 32,
 sin *warmup*) con el *learning rate* forzado hasta estropearlos:
 
-@@TABLA@@
+| Red, *learning rate* | AUC | Aviso | Papel |
+|---|---|---|---|
+| 53 runs guardados | normal | ninguno | fijar umbrales |
+| ViT-Ti, 0,0001 y 0,003 | 0,931 y 0,920 | ninguno | fijar umbrales |
+| ViT-Ti, 0,03 | 0,665 | atención en 9 bloques desde el batch 51; rango en 1, época 2 | fijar umbrales |
+| ViT-Ti (otra semilla), 0,0003 | 0,945 | ninguno | comprobar |
+| ViT-S, 0,0003 | 0,949 | ninguno | comprobar |
+| ViT-Ti, 0,01 | 0,917 | atención en 8 bloques desde el batch 51; neuronas apagadas | comprobar |
+| ViT-Ti (otra semilla), 0,03 | 0,776 | atención en 8 bloques desde el batch 51 | comprobar |
+| ViT-S, 0,03 | 0,700 | atención en 1 bloque desde el batch 51 | comprobar |
+| DeiT3-S, 0,03 | 0,638 | atención en 7 bloques desde el batch 51; neuronas apagadas | comprobar |
+| Swin-T, 0,03 | 0,522 | **ninguno** | comprobar |
+
+El batch 51 es lo antes que puede avisar midiendo cada 10 batches: la primera medida y cinco seguidas.
 
 - **Hay que perder el foco, no carecer de él.** Los ViT, DeiT3 y Swin entrenados desde cero empiezan
   con atención uniforme y pueden seguir así tres épocas; con ruido bajan hasta 0,965. Por eso
@@ -360,8 +373,10 @@ sin *warmup*) con el *learning rate* forzado hasta estropearlos:
 - **El rango se mira en valor absoluto**, no como fracción: la fracción baja a 0,016 en redes sanas.
 - **Neuronas apagadas:** en redes preentrenadas sanas hay capas con el 83 % (ConvNeXt-T, ViT-B), así
   que un límite intuitivo del 50 % avisaría casi siempre.
-- **Límites:** los colapsos son todos de DermaMNIST y por *learning rate* alto. `rank_collapse` se apoya en un
-  solo caso y `units_off` en pocos; se revisan si aparece un colapso de otro origen.
+- **Límites:** en Swin `attention_uniform` no sirve: en el run estropeado la atención dejó de depender de la
+  imagen, pero el sesgo de posición y la máscara de las ventanas la dejaron fija entre 0,57 y 0,96, sin
+  llegar a ser uniforme. Los colapsos son todos de DermaMNIST y por *learning rate* alto; `rank_collapse`
+  se apoya en un solo caso y `units_off` en dos de cinco. Que no haya aviso no prueba que la red esté bien.
 
 ## Veredicto de un run
 
