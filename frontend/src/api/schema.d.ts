@@ -4212,11 +4212,6 @@ export interface components {
         ErrorGroupRow: {
             /** Gpu */
             gpu: string;
-            /**
-             * Kind
-             * @description calibration (in-sample) | validation (out-of-sample)
-             */
-            kind: string;
             /** Mean Signed Pct */
             mean_signed_pct: number;
             /** Median Abs Pct */
@@ -6265,6 +6260,12 @@ export interface components {
             train_total_s: number;
             /** Vram Gb */
             vram_gb: number;
+            /**
+             * Warning
+             * @description Why the run will take clearly longer than this, or empty.
+             * @default
+             */
+            warning: string;
         };
         /** PredictorGpu */
         PredictorGpu: {
@@ -6279,7 +6280,7 @@ export interface components {
             power_calibrated: boolean;
             /**
              * Throughput Fit
-             * @description measured | transferred | none: whether the AMP throughput fit was measured on this GPU or moved from another by the datasheets.
+             * @description measured | transferred | none: whether the throughput fit was measured on this GPU or moved from another by the datasheets.
              */
             throughput_fit: string;
             /** Vram Gb */
@@ -6994,12 +6995,6 @@ export interface components {
              */
             gpu?: string | null;
             /**
-             * Kind
-             * @description calibration (in-sample) | validation (out-of-sample)
-             * @default
-             */
-            kind: string;
-            /**
              * No Benchmark
              * @description Why no benchmark report can be compared.
              * @default
@@ -7157,12 +7152,6 @@ export interface components {
             gpu?: string | null;
             /** Img Size */
             img_size?: number | null;
-            /**
-             * Kind
-             * @description calibration (in-sample) | validation (out-of-sample)
-             * @default
-             */
-            kind: string;
             /** N Gpus */
             n_gpus?: number | null;
             /**
@@ -7284,11 +7273,6 @@ export interface components {
             gpu_known: boolean;
             /** Img Size */
             img_size: number;
-            /**
-             * Kind
-             * @description calibration (in-sample) | validation (out-of-sample)
-             */
-            kind: string;
             /** Measured S */
             measured_s?: number | null;
             /** Measured Wh */

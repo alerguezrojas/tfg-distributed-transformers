@@ -29,7 +29,7 @@ SPLIT_GPUS = 2            # ModelParallelViT splits the network in two
 
 # Why a batch was chosen. A larger one was compared and gains almost nothing; it is the largest one
 # compared and the smaller ones are slower; a larger one does not fit; a larger one leaves too few
-# steps; this GPU has no throughput that depends on the batch, so it is the largest compared; or the
+# steps; no throughput that depends on the batch for this network and GPU, so it is the largest compared; or the
 # speed was given, and is the same for all of them.
 SATURATED, FASTEST, LARGEST, FEW_STEPS, BLIND, GIVEN = (
     "saturated", "fastest", "largest", "few_steps", "blind", "given")

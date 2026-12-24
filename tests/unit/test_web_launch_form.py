@@ -110,7 +110,7 @@ def test_estimate_with_fake_hardware():
     est = lf.estimate(spec, free_gb=lf.free_gb_of(FREE), **_kw())
     assert not est.skipped and est.fits
     assert est.total_s == pytest.approx(3 * est.epoch_s, rel=0.05)
-    assert est.calibrated and est.time_error == "about 8 %" and lf.memory_advice(est, "amp") == ""
+    assert est.calibrated and est.time_error == "about 11 %" and lf.memory_advice(est, "amp") == ""
     tight = lf.estimate(spec, free_gb=1.0, **_kw())
     assert not tight.fits and tight.max_batch < 16
     advice = lf.memory_advice(tight, "amp")
@@ -152,9 +152,12 @@ def test_estimate_skips_without_inputs_or_unknown_gpu():
 
 
 def test_error_text_distinguishes_calibrated_extrapolated_and_flops_only():
-    assert lf.time_error_text("RTX 3060 Ti", "amp", "three-term") == ("about 8 %", True)
+    assert lf.time_error_text("RTX 3060 Ti", "amp", "three-term") == ("about 11 %", True)
     assert lf.time_error_text("A100 40GB", "amp", "three-term")[1] is False
-    assert lf.time_error_text("RTX 3060 Ti", "fp32", "mfu")[1] is False
+    assert lf.time_error_text("RTX 3060 Ti", "bf16", "mfu")[1] is False
+    assert lf.time_error_text("RTX 3060 Ti", "fp32", "three-term", "convnext_tiny") == ("up to 3 times slower", True)
+    assert lf.time_error_text("RTX 3060 Ti", "amp", "three-term", "convnext_tiny")[0] == "about 11 %"
+    assert lf.time_error_text("V100-PCIE", "fp32", "three-term") == ("about 14 %", True)
 
 
 def test_sizes_come_from_the_config_then_from_runs_of_the_same_config(tmp_path):

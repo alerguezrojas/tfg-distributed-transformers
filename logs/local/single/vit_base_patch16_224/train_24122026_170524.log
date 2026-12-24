@@ -1,0 +1,33 @@
+2026-12-24 17:05:27 [INFO ] Configuración: modelo=vit_base_patch16_224 | batch=16/GPU (global=16) | epochs=3 | lr=0.0001 | precision=fp32 | loss=bce | train=5000 | val=1500 | dataset=bigearthnet | seed=42 | freeze_backbone=false | backbone=timm
+2026-12-24 17:05:27 [INFO ] Iniciando entrenamiento — 3 epochs
+2026-12-24 17:05:27 [INFO ] 
+── Epoch 001/003 ────────────────────────────
+2026-12-24 17:06:49 [INFO ]   loss           train=0.4101  val=0.2799
+2026-12-24 17:06:49 [INFO ]   f1             train=0.1674  val=0.2283
+2026-12-24 17:06:49 [INFO ]   accuracy       train=0.8685  val=0.8875
+2026-12-24 17:06:49 [INFO ]   precision      val=0.4280
+2026-12-24 17:06:49 [INFO ]   recall         val=0.1897
+2026-12-24 17:06:49 [INFO ]   auc            val=0.7797
+2026-12-24 17:06:50 [INFO ] [Epoch 001] Checkpoint guardado
+2026-12-24 17:06:51 [INFO ]   ETA: 0h 02m  (75s/epoch, best_f1=0.2283)  (threshold óptimo=0.25, F1=0.3539)
+2026-12-24 17:06:51 [INFO ] 
+── Epoch 002/003 ────────────────────────────
+2026-12-24 17:08:13 [INFO ]   loss           train=0.3684  val=0.2479
+2026-12-24 17:08:13 [INFO ]   f1             train=0.3110  val=0.3935
+2026-12-24 17:08:13 [INFO ]   accuracy       train=0.8961  val=0.9044
+2026-12-24 17:08:13 [INFO ]   precision      val=0.5115
+2026-12-24 17:08:13 [INFO ]   recall         val=0.3424
+2026-12-24 17:08:13 [INFO ]   auc            val=0.8583
+2026-12-24 17:08:15 [INFO ] [Epoch 002] Checkpoint guardado
+2026-12-24 17:08:16 [INFO ]   ETA: 0h 01m  (75s/epoch, best_f1=0.3935)  (threshold óptimo=0.25, F1=0.4513)
+2026-12-24 17:08:16 [INFO ] 
+── Epoch 003/003 ────────────────────────────
+2026-12-24 17:09:39 [INFO ]   loss           train=0.3342  val=0.2247
+2026-12-24 17:09:39 [INFO ]   f1             train=0.4491  val=0.4276
+2026-12-24 17:09:39 [INFO ]   accuracy       train=0.9208  val=0.9161
+2026-12-24 17:09:39 [INFO ]   precision      val=0.5904
+2026-12-24 17:09:39 [INFO ]   recall         val=0.3768
+2026-12-24 17:09:39 [INFO ]   auc            val=0.9081
+2026-12-24 17:09:40 [INFO ] [Epoch 003] Checkpoint guardado
+2026-12-24 17:09:42 [INFO ]   ETA: 0h 00m  (75s/epoch, best_f1=0.4276)  (threshold óptimo=0.25, F1=0.5281)
+2026-12-24 17:09:42 [INFO ] Entrenamiento completado — mejor Val F1: 0.4276

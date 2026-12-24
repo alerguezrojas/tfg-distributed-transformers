@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from src.api import predictor  # noqa: E402
 from src.api.app import create_app  # noqa: E402
 from src.api.predictor_runs import (  # noqa: E402
-    IN_SAMPLE, OUT_OF_SAMPLE, RunEngine, error_groups, kind_of, typical_abs_error,
+    RunEngine, error_groups, typical_abs_error,
 )
 from src.api.profiles import PENDING, ProfileStore, table_spec  # noqa: E402
 from src.performance_model import MODEL_TABLE, predict  # noqa: E402
@@ -293,7 +293,6 @@ def test_a_run_is_set_against_its_own_setup(client):
                 epochs=1, val_size=2500, model=MODEL_TABLE[MODEL])
     assert row["predicted_s"] == pytest.approx(p.time_per_epoch_total_s)
     assert row["error_pct"] == pytest.approx((row["predicted_s"] - 100.0) / 100.0 * 100.0)
-    assert row["kind"] == "validation (out-of-sample)"
 
 
 def test_what_a_run_does_not_record_is_not_guessed(client):
@@ -323,31 +322,20 @@ def test_the_trust_sentence_counts_the_runs_on_that_gpu(client):
     assert other["n_runs"] == 0 and "not checked" in other["sentence"]
 
 
-def test_only_the_setup_that_pinned_the_mfu_is_in_sample():
-    assert kind_of("single", "fp32", "vit_base_patch16_224", "Tesla T4") == IN_SAMPLE
-    assert kind_of("single", "fp32", "vit_base_patch16_224.augreg", "Tesla T4") == IN_SAMPLE
-    for other in (("ddp", "fp32", "vit_base_patch16_224", "Tesla T4"),
-                  ("single", "amp", "vit_base_patch16_224", "Tesla T4"),
-                  ("single", "fp32", "vit_small_patch16_224", "Tesla T4"),
-                  ("single", "fp32", "vit_base_patch16_224", "Tesla V100")):
-        assert kind_of(*other) == OUT_OF_SAMPLE
-
-
-def test_errors_are_grouped_by_gpu_and_kind(client):
+def test_errors_are_grouped_by_gpu(client):
     from src.api.predictor_runs import RunPrediction
 
-    def rec(error, gpu="Tesla T4", kind=OUT_OF_SAMPLE):
+    def rec(error, gpu="Tesla T4"):
         return RunPrediction(run_id="x", gpu=gpu, gpu_known=True, n_gpus=1, batch_per_gpu=8,
                              img_size=224, n_train=1, predicted_s=1.0, measured_s=1.0,
-                             error_pct=error, predicted_wh=None, measured_wh=None, kind=kind,
+                             error_pct=error, predicted_wh=None, measured_wh=None,
                              throughput="")
-    groups = error_groups([rec(10.0), rec(-30.0), rec(50.0), rec(5.0, kind=IN_SAMPLE),
-                           rec(None), rec(8.0, gpu="Tesla V100")])
-    by = {(g.gpu, g.kind): g for g in groups}
-    t4 = by[("Tesla T4", OUT_OF_SAMPLE)]
+    groups = error_groups([rec(10.0), rec(-30.0), rec(50.0), rec(None), rec(8.0, gpu="Tesla V100")])
+    by = {g.gpu: g for g in groups}
+    t4 = by["Tesla T4"]
     assert (t4.n, t4.median_abs_pct, t4.within_pct) == (3, 30.0, pytest.approx(1 / 3))
     assert t4.mean_signed_pct == pytest.approx(10.0)
-    assert by[("Tesla T4", IN_SAMPLE)].n == 1 and by[("Tesla V100", OUT_OF_SAMPLE)].n == 1
+    assert by["Tesla V100"].n == 1
     assert typical_abs_error([]) is None and typical_abs_error([-4.0, 10.0]) == 7.0
 
 
@@ -416,7 +404,7 @@ def test_the_live_estimate_is_the_predictors_answer_for_the_runs_setup(client):
     assert est["train_samples_per_s"] == pytest.approx(5000 / (p.t_compute_s + p.t_sync_s))
     assert est["vram_gb"] == pytest.approx(p.vram_per_gpu_gb)
     assert est["energy_epoch_wh"] == pytest.approx(p.energy_per_epoch_wh)
-    assert est["bottleneck"] == p.bottleneck and est["kind"] == OUT_OF_SAMPLE
+    assert est["bottleneck"] == p.bottleneck
     # The same number the comparison against real runs uses for that run.
     run = client.app.state.store.get(f"{DAY}_100000")
     assert est["epoch_s"] == pytest.approx(client.app.state.predictor.engine.predict_run(run, []).predicted_s)
@@ -475,18 +463,33 @@ def test_the_live_estimate_says_what_the_run_did_not_record(client):
     assert client.get("/api/runs/01012026_000000/estimate").status_code == 404
 
 
-@pytest.mark.parametrize("precision", ["amp", "fp32"])
-def test_the_estimate_has_a_range_only_where_the_runs_back_one(client, precision):
+@pytest.mark.parametrize("precision,low,high,setups", [("amp", 0.92, 1.39, 70), ("fp32", 0.84, 1.19, 28), ("bf16", 0, 0, 0)])
+def test_the_estimate_has_a_range_only_where_the_runs_back_one(client, precision, low, high, setups):
     answer = client.get("/api/predictor/estimate", params={
         "model": MODEL, "gpu": "Tesla T4", "strategy": "single", "n_gpus": 1, "precision": precision,
         "img_size": 512, "train": 7433}).json()["answer"]
     around = answer["range"]
-    if precision == "fp32":
+    if not setups:
         assert around is None
         return
-    assert around["epoch_low_s"] == pytest.approx(0.92 * answer["epoch_s"])
-    assert around["total_high_s"] == pytest.approx(1.39 * answer["total_s"])
-    assert around["setups"] == 70
+    assert around["epoch_low_s"] == pytest.approx(low * answer["epoch_s"])
+    assert around["total_high_s"] == pytest.approx(high * answer["total_s"])
+    assert around["setups"] == setups
+
+
+def test_the_estimate_warns_when_the_run_will_take_clearly_longer(client, monkeypatch):
+    # As if the network of the test were a ConvNeXt, which would have to be profiled.
+    from src.api import predictor
+    monkeypatch.setattr(predictor, "slow_in_fp32", lambda model, precision: model == MODEL and precision == "fp32")
+
+    def answer(**over):
+        return client.get("/api/predictor/estimate", params={
+            "model": MODEL, "gpu": "Tesla T4", "strategy": "single", "precision": "fp32", "train": 7433,
+            **over}).json()["answer"]
+    slow = answer()
+    assert "ConvNeXt" in slow["warning"]
+    assert answer(precision="amp")["warning"] == ""
+    assert answer(rc=100)["warning"] == ""                       # a measured speed already counts it
 
 
 # ── Profiles ───────────────────────────────────────────────────────────────────────────────

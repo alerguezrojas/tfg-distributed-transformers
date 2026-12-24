@@ -274,7 +274,6 @@ export function LivePrediction({ runId, state }: { runId: string; state: Console
   if (state.timeline.some((it) => it.kind === "inspect")) notes.push({ level: "info", text: t("console.cmp.inspection") });
   if ((state.header?.worldSize ?? 1) > 1) notes.push({ level: "info", text: t("console.cmp.perRank") });
   if (SPLIT.has(state.header?.mode ?? "")) notes.push({ level: "info", text: t("console.cmp.splitMemory") });
-  notes.push({ level: "info", text: t(est.kind === "calibration" ? "console.cmp.inSample" : "console.cmp.outOfSample") });
   return (
     <div className="flex flex-col gap-4">
       <p className="m-0 text-ui text-ink-2">

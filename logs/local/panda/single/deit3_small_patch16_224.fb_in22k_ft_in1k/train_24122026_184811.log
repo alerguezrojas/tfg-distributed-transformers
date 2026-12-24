@@ -1,0 +1,36 @@
+2026-12-24 18:48:13 [INFO ] Configuración: modelo=deit3_small_patch16_224.fb_in22k_ft_in1k | batch=8/GPU (global=8) | epochs=3 | lr=0.0001 | precision=fp32 | loss=ce | train=7433 | val=1593 | dataset=panda | seed=42 | freeze_backbone=false | backbone=timm
+2026-12-24 18:48:13 [INFO ] Iniciando entrenamiento — 3 epochs
+2026-12-24 18:48:13 [INFO ] 
+── Epoch 001/003 ────────────────────────────
+2026-12-24 18:53:19 [INFO ]   loss           train=1.4884  val=1.2579
+2026-12-24 18:53:19 [INFO ]   f1             train=0.3276  val=0.4021
+2026-12-24 18:53:19 [INFO ]   accuracy       train=0.4066  val=0.4922
+2026-12-24 18:53:19 [INFO ]   precision      val=0.4300
+2026-12-24 18:53:19 [INFO ]   recall         val=0.4078
+2026-12-24 18:53:19 [INFO ]   qwk            val=0.6189
+2026-12-24 18:53:19 [INFO ]   auc            val=0.8084
+2026-12-24 18:53:19 [INFO ] [Epoch 001] Checkpoint guardado
+2026-12-24 18:53:20 [INFO ]   ETA: 0h 10m  (288s/epoch, best_qwk=0.6189)
+2026-12-24 18:53:20 [INFO ] 
+── Epoch 002/003 ────────────────────────────
+2026-12-24 18:58:24 [INFO ]   loss           train=1.2521  val=1.0976
+2026-12-24 18:58:24 [INFO ]   f1             train=0.4413  val=0.4704
+2026-12-24 18:58:24 [INFO ]   accuracy       train=0.5107  val=0.5637
+2026-12-24 18:58:24 [INFO ]   precision      val=0.5517
+2026-12-24 18:58:24 [INFO ]   recall         val=0.4962
+2026-12-24 18:58:24 [INFO ]   qwk            val=0.7593
+2026-12-24 18:58:24 [INFO ]   auc            val=0.8617
+2026-12-24 18:58:24 [INFO ] [Epoch 002] Checkpoint guardado
+2026-12-24 18:58:25 [INFO ]   ETA: 0h 05m  (286s/epoch, best_qwk=0.7593)
+2026-12-24 18:58:25 [INFO ] 
+── Epoch 003/003 ────────────────────────────
+2026-12-24 19:03:29 [INFO ]   loss           train=1.0528  val=1.0375
+2026-12-24 19:03:29 [INFO ]   f1             train=0.5292  val=0.5329
+2026-12-24 19:03:29 [INFO ]   accuracy       train=0.5903  val=0.5995
+2026-12-24 19:03:29 [INFO ]   precision      val=0.5550
+2026-12-24 19:03:29 [INFO ]   recall         val=0.5328
+2026-12-24 19:03:29 [INFO ]   qwk            val=0.7734
+2026-12-24 19:03:29 [INFO ]   auc            val=0.8736
+2026-12-24 19:03:30 [INFO ] [Epoch 003] Checkpoint guardado
+2026-12-24 19:03:30 [INFO ]   ETA: 0h 00m  (286s/epoch, best_qwk=0.7734)
+2026-12-24 19:03:30 [INFO ] Entrenamiento completado — mejor Val QWK: 0.7734

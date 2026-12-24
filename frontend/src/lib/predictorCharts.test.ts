@@ -64,12 +64,11 @@ describe("benchmark", () => {
 
 describe("predicted against measured", () => {
   const names = new Map([["a", "Run A"]]);
-  it("puts runs with both numbers on log axes with the diagonal, and tells calibration from validation", () => {
-    const rows = [prediction("a"), prediction("b", { kind: "calibration (in-sample)" }), prediction("c", { predicted_s: null, measured_s: 90, error_pct: null })];
+  it("puts runs with both numbers on log axes with the diagonal", () => {
+    const rows = [prediction("a"), prediction("b"), prediction("c", { predicted_s: null, measured_s: 90, error_pct: null })];
     const s = series(scatterOption(rows, names, LIGHT));
-    expect(s.map((x) => x.name)).toEqual(["Perfect prediction", "Validation", "Calibration"]);
-    expect(s[1]!.data).toHaveLength(1);
-    expect(s[2]!.data).toHaveLength(1);
+    expect(s.map((x) => x.name)).toEqual(["Perfect prediction", "Run"]);
+    expect(s[1]!.data).toHaveLength(2);
     const o = scatterOption(rows, names, LIGHT) as { xAxis: { type: string; min: number; max: number } };
     expect(o.xAxis.type).toBe("log");
     expect(o.xAxis.min).toBeLessThanOrEqual(100);
@@ -78,7 +77,7 @@ describe("predicted against measured", () => {
 
   it("lists every run, with the reason a run has no error", () => {
     const t = runsTable([prediction("a"), prediction("z", { gpu: null, predicted_s: null, error_pct: null })], names);
-    expect(t.rows[0]).toEqual(["Run A", "Tesla T4", "120.0", "+20 %", "-", "-", "100.0", "validation (out-of-sample)"]);
+    expect(t.rows[0]).toEqual(["Run A", "Tesla T4", "120.0", "+20 %", "-", "-", "100.0"]);
     expect(t.rows[1]![0]).toBe("z");
     expect(t.rows[1]!.slice(2, 7)).toEqual(["-", "-", "-", "-", "100.0"]);
   });
