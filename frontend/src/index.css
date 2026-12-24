@@ -511,7 +511,6 @@ pre {
   will-change: transform;
 }
 .net3d-class {
-  max-width: 158px;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #eceef0;
@@ -528,7 +527,7 @@ pre {
   white-space: nowrap;
   color: #a9b0b7;
 }
-.net3d-tight small {
+.net3d-label.net3d-tight small {
   display: none;
 }
 .net3d-piece {

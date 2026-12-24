@@ -55,8 +55,7 @@ cambió el código).
    **Rango probable del tiempo (24/12, en la 1.18.0):** el predictor dice entre qué valores quedará el
    tiempo (×0,92 a ×1,39 en precisión mixta y con las GPU ya medidas), comprobado con redes y datasets dejados fuera
    ([`performance_model.md`](performance_model.md), §11).
-   **Siguiente:** más datos en fp32 y con otros datasets, para dar un rango también ahí; los
-   rótulos de la red en 3D, que se pisan en ventanas de unos 1200 px de ancho; y, con acceso a VERODE o Kaggle, el diagnóstico multi-GPU.
+   **Siguiente:** más datos en fp32 y con otros datasets, para dar un rango también ahí; y, con acceso a VERODE o Kaggle, el diagnóstico multi-GPU.
    **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los

@@ -110,3 +110,37 @@ export function neuronPlate(units: number): { rows: number; cols: number } {
   const cols = Math.ceil(Math.sqrt((units * 4) / 3) / 8) * 8;
   return { rows: Math.ceil(units / cols), cols };
 }
+
+/** A label on the screen, in pixels: the middle of its top edge and its size. */
+export interface Tag {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const BESIDE = 6;                 // free pixels between two labels side by side
+/** Whether two labels touch. */
+export const over = (a: Tag, b: Tag) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + BESIDE && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** Which labels touch another one, or something of ``fixed``. */
+export function crowded(tags: Tag[], fixed: Tag[] = []): boolean[] {
+  return tags.map((a, i) => fixed.some((b) => over(a, b)) || tags.some((b, j) => j !== i && over(a, b)));
+}
+
+/** How far down each label goes so that none touches another: from left to right, the one that does not
+ * fit goes under those in its way. It is out (``null``) if that takes it further than twice
+ * its height, over what is drawn below. */
+export function stagger(tags: Tag[]): (number | null)[] {
+  const down: (number | null)[] = tags.map(() => null);
+  const placed: Tag[] = [];
+  for (const i of tags.map((_, k) => k).sort((a, b) => tags[a]!.x - tags[b]!.x)) {
+    const tag = { ...tags[i]! };
+    for (let hit = placed.find((b) => over(tag, b)); hit; hit = placed.find((b) => over(tag, b))) tag.y = hit.y + hit.h;
+    const moved = tag.y - tags[i]!.y;
+    if (moved > 2 * tag.h) continue;
+    down[i] = moved;
+    placed.push(tag);
+  }
+  return down;
+}

@@ -4,6 +4,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Corregido
+
+- **Red en 3D:** los rótulos de las piezas ya no se pisan en ventanas estrechas ni en el móvil. El que no cabe pierde
+  la segunda línea o baja, y si falta sitio cede el título del bloque. El nombre de la clase se corta con puntos
+  suspensivos en vez de salirse.
+
 ## [1.18.0] - 2026-12-24
 
 ### Añadido
