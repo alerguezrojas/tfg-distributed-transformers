@@ -6,8 +6,8 @@ negative fall: covering it makes the class *more* likely). It works with any arc
 sweep serves every class, and the number can be read as it is.
 
 Why not Grad-CAM, which the monitor stores: measured on ten trained models (``docs/explicar.md``),
-covering what Grad-CAM marks hurt more than covering the same shape elsewhere in 54-96 % of the
-images, and in ViT-Ti and ViT-S on DermaMNIST no more than a disc in the centre of the image.
+covering what Grad-CAM marks in the three ViTs of DermaMNIST hurt less than covering a disc in the
+centre of the image.
 
 A map always has a hottest cell, even when the network looks at nothing in particular, so every
 map comes with a check: covering its hottest cells together against covering the same shape moved

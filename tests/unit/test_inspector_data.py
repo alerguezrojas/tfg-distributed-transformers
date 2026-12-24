@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from src.runs import inspector_data as d
-from src.runs.events_reader import EventsFollower, RunState
+from src.runs.events_reader import MAX_ALERTS, EventsFollower, RunState
 from tests.fixtures.make_inspector_run import make_inspector_run
 
 
@@ -171,9 +171,9 @@ def _alert(t, level, code, epoch=None, **kw):
 
 def test_reader_collects_alerts_bounded_and_histogram_kinds():
     s = RunState()
-    for i in range(600):
+    for i in range(MAX_ALERTS + 100):
         s.apply(_alert(float(i), "warning", "overfitting", epoch=i))
-    assert len(s.alerts) == 500 and s.alerts[0]["epoch"] == 100 and s.n_ignored == 0
+    assert len(s.alerts) == MAX_ALERTS and s.alerts[0]["epoch"] == 100 and s.n_ignored == 0
     s.apply({"type": "histograms", "epoch": 1, "groups": []})                       # sin kind
     s.apply({"type": "histograms", "epoch": 1, "kind": "weights", "groups": []})
     s.apply({"type": "histograms", "epoch": 1, "kind": "gradients", "groups": []})

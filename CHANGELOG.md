@@ -4,6 +4,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **En qué se apoya una respuesta** (`paravit explain`, y un botón en *Probar una imagen*): tapa la imagen por
+  partes, vuelve a preguntar al modelo y colorea las que sostienen cada clase. Cada mapa dice si señala algo de
+  verdad. Se usa oclusión y no Grad-CAM, que en los ViT de DermaMNIST señala peor que un disco en el centro de la
+  imagen ([`docs/explicar.md`](docs/explicar.md), `scripts/explanation_fidelity_study.py`).
+
+## [1.17.0] - 2026-12-24
+
 ### Corregido
 
 - El batch que sugiere `paravit benchmark --convergence-study` salía siempre 8: usaba cuánto varía la norma
@@ -12,8 +21,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   Los informes anteriores conservan el valor antiguo (su CSV no tiene la columna `n_images`), y la web solo
   enseña el de los nuevos (*Predictor*, pestaña *Benchmark*).
 - El *learning rate* que sugiere `--convergence-study` dependía del azar: medía la loss con un batch distinto en
-  cada paso. Ahora la mide siempre sobre las mismas 64 imágenes. Con ViT-Ti en DermaMNIST, 3 semillas y batch 8 y 32, pasa de
-  variar entre 0,0000001 y 0,00048 a hacerlo entre 0,000007 y 0,000016.
+  cada paso, y tomaba por buena la recuperación de un pico. Ahora la mide siempre sobre las mismas imágenes
+  (64 o más) y solo hasta que se dispara. Con ViT-Ti en DermaMNIST pasa de variar entre 0,0000001 y 0,00048
+  (3 semillas) a quedar entre 0,0000013 y 0,000038 (14 semillas nuevas con batch 8 y otras 14 con batch 32).
 - `--convergence-study` medía una red con pesos aleatorios aunque la configuración pidiera preentrenados, y por
   tanto el *learning rate* que sugería era para otra red. Ahora usa los de la configuración, y el informe y la
   web dicen cuáles.
@@ -21,6 +31,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   segunda aprovecha ahora la medida de la primera.
 - `paravit predict` aplica la orientación EXIF de las fotos: antes el modelo las veía giradas respecto a
   como las enseña cualquier visor. El entrenamiento no cambia.
+- Un entrenamiento repartido con gloo (CPU, o GPU distintas) podía acabar con el código de error de un
+  proceso abortado ("terminate called without an active exception") con todo ya entrenado y guardado: un
+  hilo de gloo seguía soltando tensores mientras Python se cerraba. Es lo que hacía fallar de vez en cuando
+  las pruebas de FSDP en GitHub (#457). El cierre está en `src/training/process_group.py`.
 
 ### Añadido
 
@@ -104,14 +118,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 - **El panel de Streamlit** (`src/web/app.py`, `src/web/tabs/`, `src/web/ui/`), una vez que la web responde a
   todo lo que respondía él, y la dependencia `streamlit`. `paravit dashboard` abre ahora la web, y
-  `src/web/` queda como lo que usa la API: la lectura de los logs, sin interfaz. Quien lo necesite lo tiene en
-  la etiqueta `v1.16.1`.
-### Corregido
-
-- Un entrenamiento repartido con gloo (CPU, o GPU distintas) podía acabar con el código de error de un
-  proceso abortado ("terminate called without an active exception") con todo ya entrenado y guardado: un
-  hilo de gloo seguía soltando tensores mientras Python se cerraba. Es lo que hacía fallar de vez en cuando
-  las pruebas de FSDP en GitHub (#457). El cierre está en `src/training/process_group.py`.
+  quien necesite el panel lo tiene en la etiqueta `v1.16.1`.
 
 ## [1.16.1] - 2026-12-23
 
@@ -2095,7 +2102,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.1...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.1...v1.17.0
 [1.16.1]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.0...v1.16.1
 [1.16.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.14.0...v1.15.0

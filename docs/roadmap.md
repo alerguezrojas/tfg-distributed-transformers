@@ -13,7 +13,7 @@
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.16.1** (23/12/2026; la 1.16.0 más la documentación al día), con todo el trabajo de la web en `main`. No
+**Dónde estamos:** publicada la **1.17.0** (24/12/2026), con todo el trabajo de la web en `main`. No
 queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
 
@@ -25,7 +25,7 @@ cambió el código).
    *Comparar* y *En curso*. También explorar y descargar, benchmarks desde *Lanzar*, cada run frente a
    su predicción y su benchmark, y la red en 3D como figura de la arquitectura
    ([`diseno_red3d.md`](diseno_red3d.md)).
-   **Hecho después de la 1.16.1 (en `develop`):** el **índice en SQLite** ([`web_v2.md`](web_v2.md), "Índice de
+   **Hecho en la 1.17.0:** el **índice en SQLite** ([`web_v2.md`](web_v2.md), "Índice de
    runs"): con 277 runs, la web tiene la lista en 1,3 s en vez de 12. También **los logs ocupan menos**
    (`paravit compact`, "Espacio en disco"): eventos comprimidos y ficheros repetidos guardados una vez, sin
    perder datos y de forma automática al terminar cada entrenamiento; de 1,76 a 1,07 GB. Y **notas y
@@ -40,7 +40,7 @@ cambió el código).
    de FSDP (#464 y #473, cierran #457) y `src/web` repartido en `src/runs`, `src/views` y `src/explore`.
    También las pruebas en un navegador real (`frontend/e2e/`, trabajo `browser` de la CI).
    Y los ficheros más grandes divididos: `schemas.py` en `*_schemas.py`, `errors.py` en `error_*.py` y `cli.py`
-   en `cli_*.py` y `commands.py`. Con eso están las doce; **siguiente:** publicarlas como versión (1.17.0).
+   en `cli_*.py` y `commands.py`. Con eso están las doce, publicadas en la 1.17.0.
    **Corregido (24/12):** el batch que sugiere `--convergence-study`, que salía siempre 8; ahora usa la fórmula
    del artículo tras el mini-entrenamiento. *Predictor > Benchmark* lo enseña en los informes nuevos.
    El mismo estudio usaba pesos aleatorios y un *learning rate* sugerido con mucho ruido: corregidos los dos.
@@ -50,6 +50,10 @@ cambió el código).
    **Alertas de colapso (24/12):** un entrenamiento con `--monitor` avisa si la atención o los tokens de un bloque
    colapsan, y con `--xray` si una capa queda con casi todas las neuronas apagadas. Ningún aviso en los 53 runs
    guardados; en cinco de los seis colapsos provocados, desde el batch 51; en Swin no se detecta ([`inspeccion.md`](inspeccion.md)).
+   **Explicar una respuesta (24/12, para la próxima versión):** `paravit explain` y un botón en *Probar una imagen*
+   enseñan qué partes sostienen la respuesta y comprueban si el mapa señala algo ([`explicar.md`](explicar.md)).
+   **Siguiente:** el predictor con incertidumbre (un rango en vez de una cifra, y una calibración corta en la
+   máquina de cada uno; fase 5).
    **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
@@ -984,7 +988,7 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] `paravit predict`: clasificar imágenes sueltas o una carpeta con un checkpoint (o un conjunto),
       con la transformación de evaluación de la ficha del dataset (`DatasetSpec.image_reader`).
 - [x] `paravit explain`: qué partes de una imagen sostienen la respuesta, en el terminal y en *Probar una
-      imagen*. Con oclusión y no con Grad-CAM, que en varios ViT acierta poco más que al azar
+      imagen*. Con oclusión y no con Grad-CAM, que en los ViT de DermaMNIST señala peor que un disco central
       ([`explicar.md`](explicar.md)).
 - Segunda ola, según el [inventario del sector](research/inventario_herramientas_observabilidad.md)
   (lo que ninguna herramienta general trae y la imagen médica exige):
@@ -1002,7 +1006,7 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
         gradientes, actualización residual y entropía de la atención (ViT y Swin), con lectura
         automática; eventos `architecture`/`activations` (Inspector → *Architecture*). Ninguna
         herramienta del [estudio](research/herramientas_comparables.md) lo hace en vivo.
-  - [ ] Rango efectivo de las representaciones y alerta de colapso de la atención.
+  - [x] Rango efectivo de las representaciones y alerta de colapso de la atención (24/12/2026).
   - [x] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018): la pasa, pero no basta
         ([`explicar.md`](explicar.md), `scripts/explanation_fidelity_study.py`).
   - [x] Informe exportable de un run (HTML) con la lista TRIPOD+AI: `paravit report`;

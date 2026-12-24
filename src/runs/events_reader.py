@@ -35,7 +35,7 @@ MAX_LAYERS = 4000                   # ``layers`` events kept (most recent)
 MAX_ACTIVATIONS = 2000              # ``activations`` events kept (most recent)
 MAX_HISTOGRAMS = 200                # epochs with weight histograms kept (most recent)
 MAX_INSPECTIONS = 1000
-MAX_ALERTS = 500                    # ``alert`` events kept (most recent)
+MAX_ALERTS = 2000                   # ``alert`` events kept (most recent)
 _TAIL_BYTES = 8192                  # how much of the file end is scanned for run_end
 
 # Derived run states.

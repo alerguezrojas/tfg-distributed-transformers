@@ -41,33 +41,37 @@ color completo se reserva a cambios de 10 puntos o más, para que un mapa que no
 
 El monitor guarda mapas Grad-CAM (`--monitor`) porque cuestan muy poco durante el entrenamiento. Antes de usarlos
 para explicar una respuesta se midió si señalan lo que el modelo usa: cuánto baja la probabilidad al tapar el 20 %
-que marca cada mapa, frente a tapar la misma forma en otro sitio, y en qué parte de las imágenes gana el
-mapa. Un mapa sin información ganaría en torno a la mitad de las veces.
+de la imagen que marca cada mapa. La referencia es un **disco en el centro**, que no mira ni la imagen ni la red: un
+mapa que no lo supera no aporta nada.
 
-Puntos que baja la probabilidad: lo que marca el mapa / la misma forma en otro sitio (imágenes en que gana el mapa).
+Puntos que baja la probabilidad y, entre paréntesis, imágenes en que baja más que al tapar la misma forma en otro
+sitio:
 
-| Dataset | Red | Grad-CAM | HiResCAM | Oclusión |
-|---|---|---|---|---|
-| DermaMNIST | ViT-Ti | 6,9 / 3,4 (60 %) | 4,7 / 3,5 (40 %) | 15,8 / 2,4 (92 %) |
-| DermaMNIST | ViT-S | 6,7 / 3,8 (54 %) | 4,3 / 4,7 (33 %) | 21,4 / 2,3 (96 %) |
-| DermaMNIST | DeiT3-S | 10,9 / 6,9 (69 %) | 14,5 / 8,1 (71 %) | 19,9 / 3,9 (94 %) |
-| DermaMNIST | Swin-T | 12,5 / 2,1 (75 %) | 12,5 / 1,9 (79 %) | 16,8 / 1,1 (100 %) |
-| DermaMNIST | ConvNeXt-T | 19,5 / −1,0 (94 %) | 19,9 / −0,8 (90 %) | 20,8 / −0,3 (94 %) |
-| DermaMNIST | ResNet50 | 4,8 / 0,2 (62 %) | 4,6 / 0,6 (67 %) | 12,2 / 1,0 (83 %) |
-| PathMNIST | ViT-S | 13,7 / 11,1 (54 %) | 19,8 / 11,6 (69 %) | 33,0 / 8,2 (92 %) |
-| PANDA | ViT-S | 26,6 / 7,5 (88 %) | 27,3 / 7,8 (92 %) | 33,8 / 4,6 (100 %) |
-| PANDA | Swin-T | 25,5 / 4,4 (96 %) | 24,9 / 5,4 (96 %) | 38,3 / 5,2 (96 %) |
-| PANDA | XCiT-S | 44,1 / 15,5 (79 %) | −0,8 / 13,8 (17 %) | 61,3 / 9,2 (100 %) |
+| Dataset | Red | Grad-CAM | HiResCAM | Oclusión | Disco central |
+|---|---|---|---|---|---|
+| DermaMNIST | ViT-Ti | 6,9 (67 %) | 4,7 (46 %) | 15,8 (92 %) | 11,4 (62 %) |
+| DermaMNIST | ViT-S | 6,7 (56 %) | 4,3 (48 %) | 21,4 (94 %) | 10,5 (62 %) |
+| DermaMNIST | DeiT3-S | 10,9 (60 %) | 14,5 (73 %) | 19,9 (96 %) | 14,5 (69 %) |
+| DermaMNIST | Swin-T | 12,5 (83 %) | 12,5 (75 %) | 16,8 (100 %) | 12,1 (69 %) |
+| DermaMNIST | ConvNeXt-T | 19,5 (94 %) | 19,9 (88 %) | 20,8 (96 %) | 13,9 (75 %) |
+| DermaMNIST | ResNet50 | 4,8 (65 %) | 4,6 (56 %) | 12,2 (90 %) | 3,0 (58 %) |
+| PathMNIST | ViT-S | 13,7 (56 %) | 19,8 (69 %) | 33,0 (92 %) | 2,6 (19 %) |
+| PANDA | ViT-S | 26,6 (83 %) | 27,3 (92 %) | 33,8 (96 %) | 0,3 (46 %) |
+| PANDA | Swin-T | 25,5 (96 %) | 24,9 (96 %) | 38,3 (96 %) | 9,6 (54 %) |
+| PANDA | XCiT-S | 44,1 (79 %) | −0,8 (12 %) | 61,3 (100 %) | 8,5 (17 %) |
 
-- **La oclusión gana en todos los modelos.** Parte de esa ventaja es de esperar, porque el mapa se hace
-  tapando y se mide tapando; lo que demuestra es que un barrido de 7 × 7 basta para encontrar lo que influye.
-- **Grad-CAM depende de la red y del dataset.** Va bien en ConvNeXt, en Swin y en los modelos de PANDA; en los
-  ViT-Ti y ViT-S de DermaMNIST y PathMNIST acierta poco más que al azar. HiResCAM (Draelos y Carin, 2020) no lo
-  arregla: gana en unas redes y pierde en otras, y en XCiT señala lo contrario.
-- **Prueba de cordura** (Adebayo et al., 2018): al barajar los pesos de la red, los mapas de los tres métodos
-  dejan de parecerse a los originales (correlación de rangos entre −0,12 y 0,23). Es decir, dependen de lo
-  aprendido, pero pasar esta prueba no basta para que señalen el sitio correcto. En ResNet50 los pesos barajados dan mapas planos y no se puede
-  calcular en dos de los tres métodos.
+- **La oclusión es la que más baja la probabilidad en todos**, siempre por encima del disco. Parte de esa ventaja
+  es de esperar, porque el mapa se hace tapando y se mide tapando; lo que demuestra es que un barrido de 7 × 7 basta
+  para encontrar lo que influye. En ConvNeXt, Grad-CAM se le acerca mucho.
+- **Grad-CAM depende de la red y del dataset.** En los tres ViT de DermaMNIST (ViT-Ti, ViT-S y DeiT3-S) señala peor
+  que el disco, y en Swin-T, igual. Lo supera en ConvNeXt, ResNet50, PathMNIST y PANDA. En DermaMNIST la lesión suele
+  estar en el centro, y por eso el disco acierta tanto.
+- **HiResCAM** (Draelos y Carin, 2020) no lo arregla: tampoco supera al disco en ViT-Ti y ViT-S de DermaMNIST, y en
+  XCiT no señala nada.
+- **Prueba de cordura** (Adebayo et al., 2018): al barajar los pesos de la red, los tres métodos dan mapas que no se
+  parecen a los originales (correlación de rangos entre −0,12 y 0,23). Dependen de lo
+  aprendido, pero pasar esta prueba no basta para que señalen el sitio correcto. En ResNet50 los pesos barajados dan
+  mapas planos en dos de los tres métodos y no se puede calcular.
 
 Son 48 imágenes de validación por modelo (24 en PANDA), así que cada porcentaje tiene un margen de unos 14
 puntos (20 en PANDA). Datos en
@@ -84,8 +88,8 @@ entre épocas; para saber en qué se apoya una respuesta, se usa la oclusión.
   sitios, tapar una parte cambia poco y ninguna destaca.
 - El trozo tapado es un cuadrado liso que el modelo no ha visto al entrenar, y parte del cambio puede deberse
   a eso. La comparación con la misma forma en otro sitio descuenta ese efecto.
-- La comprobación se hace solo con la clase predicha. En las tareas binarias, si la respuesta es «no», se
-  explica el «no».
+- La comprobación se hace solo con la clase más probable. En las tareas binarias, si la respuesta es «no», se
+  explica el «no». En las multietiqueta, si ninguna clase supera el umbral, se dice y se explica la más probable.
 - Un solo checkpoint: no explica conjuntos.
 
 ## Cuánto tarda

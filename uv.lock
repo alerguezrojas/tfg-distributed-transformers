@@ -3105,7 +3105,7 @@ wheels = [
 
 [[package]]
 name = "tfg-distributed-transformers"
-version = "1.16.1"
+version = "1.17.0"
 source = { virtual = "." }
 dependencies = [
     { name = "fastapi" },

@@ -6,8 +6,8 @@ authors:
   - given-names: Alejandro
     family-names: Rodríguez Rojas
     affiliation: Universidad de La Laguna
-version: 1.16.1
-date-released: "2026-12-23"
+version: 1.17.0
+date-released: "2026-12-24"
 license: GPL-3.0-or-later
 repository-code: "https://github.com/alerguezrojas/tfg-distributed-transformers"
 keywords:

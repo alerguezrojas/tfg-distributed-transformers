@@ -294,6 +294,7 @@ class AlertMonitor(TrainingListener):
         self._ratios: dict[str, deque] = {}
         self._streaks: dict[tuple[str, str], tuple[int, int]] = {}   # → (samples, first step)
         self._clock = (None, 0, 0)          # (epoch, batches before it, last batch seen)
+        self._epoch_batches = 0             # batches of an epoch (0: no batch hook to tell)
         self._focused: set[str] = set()     # blocks whose attention has told tokens apart
         self._last_best: int | None = None      # epoch of the latest new best (is_best)
         self._loss_finite: bool | None = None   # of the latest batch (None: no batch hook)
@@ -372,6 +373,7 @@ class AlertMonitor(TrainingListener):
         """Batch hook: NaN/inf loss in a batch and spikes of the total gradient norm
         (``grad_norm_source``: the norm before clipping). Unguarded by the Trainer, so it catches."""
         try:
+            self._epoch_batches = n_batches
             loss = metrics.get("batch_loss")
             self._loss_finite = _finite(loss)
             f = check_nan_loss(loss, "train", f"batch {batch_idx}")
@@ -453,10 +455,11 @@ class AlertMonitor(TrainingListener):
             self._update("update_ratio_out_of_range", [f for f in ratios if f], epoch, batch)
 
     def _step(self, epoch, batch) -> int:
-        """Batches since the first sample, across epochs (``batch`` restarts in each one)."""
+        """Batches since the first sample, across epochs (``batch`` restarts in each one). An epoch
+        counts whole, not up to its last sample: a small dataset is only sampled at batch 1."""
         current, before, last = self._clock
         if epoch != current:
-            before, last = before + last, 0
+            before, last = before + (max(last, self._epoch_batches) if last else 0), 0
         last = max(last, batch or 0)
         self._clock = (epoch, before, last)
         return before + last
