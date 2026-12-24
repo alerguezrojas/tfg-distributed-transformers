@@ -98,7 +98,7 @@ def test_lr_range_test_runs():
 def test_the_sweep_measures_the_loss_on_the_same_images():
     """Con un LR que no cambia los pesos, la loss no se mueve: lo que varíe viene del LR y no del batch."""
     study = ConvergenceStudy(torch.device("cpu"), "vit_tiny")
-    result = study.lr_range_test(_tiny_model(), _tiny_loader(), lr_min=1e-12, lr_max=1e-12, n_steps=6)
+    result = study.lr_range_test(_tiny_model(), _tiny_loader(), lr_min=1e-12, lr_max=1e-11, n_steps=6)
     assert result.losses == pytest.approx([result.losses[0]] * 6, abs=1e-6)
 
 
