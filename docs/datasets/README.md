@@ -30,6 +30,8 @@ reutilizan su lector y su tarea (`external_spec` en `src/data/panda.py`), con un
 
 Los subconjuntos de MedMNIST a 28 px se pueden descargar desde la web (*Dataset*, pestaña
 *Explorar*) o con `uv run paravit.py download dataset <nombre>` ([detalle](medmnist.md#descarga)).
+En esa pestaña también se buscan datasets de Hugging Face y se ve si tienen clases; para entrenar con uno, de momento
+hay que añadir su ficha.
 
 ## Qué decide la ficha y qué decide la tarea
 

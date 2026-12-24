@@ -6295,6 +6295,119 @@
         "title": "ExploreDatasets",
         "type": "object"
       },
+      "ExploreFamilies": {
+        "properties": {
+          "built": {
+            "title": "Built",
+            "type": "string"
+          },
+          "families": {
+            "description": "The most downloaded first.",
+            "items": {
+              "$ref": "#/components/schemas/ExploreFamily"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "total": {
+            "description": "Networks in all of them.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "built",
+          "total",
+          "families"
+        ],
+        "title": "ExploreFamilies",
+        "type": "object"
+      },
+      "ExploreFamily": {
+        "description": "A family of networks of timm.",
+        "properties": {
+          "downloads": {
+            "description": "Downloads of all its weights in a month.",
+            "title": "Downloads",
+            "type": "integer"
+          },
+          "face": {
+            "description": "The network that is drawn: its most downloaded one.",
+            "title": "Face",
+            "type": "string"
+          },
+          "idea": {
+            "description": "What sets it apart, in the language of the request ('' if not described).",
+            "title": "Idea",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "n_models": {
+            "title": "N Models",
+            "type": "integer"
+          },
+          "n_runs": {
+            "description": "Runs of this project with one of its networks.",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "outline": {
+            "items": {
+              "$ref": "#/components/schemas/OutlineRun"
+            },
+            "title": "Outline",
+            "type": "array"
+          },
+          "params_m": {
+            "description": "Smallest and largest, in millions of parameters.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Params M",
+            "type": "array"
+          },
+          "top1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Best ImageNet-1k accuracy (%) published by timm in the family.",
+            "title": "Top1"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "idea",
+          "n_models",
+          "n_runs",
+          "downloads",
+          "params_m",
+          "top1",
+          "face",
+          "outline"
+        ],
+        "title": "ExploreFamily",
+        "type": "object"
+      },
       "ExploreModel": {
         "description": "A network of timm the project can train.",
         "properties": {
@@ -6310,6 +6423,11 @@
           },
           "download": {
             "$ref": "#/components/schemas/DownloadState"
+          },
+          "downloads": {
+            "description": "Downloads of its weights in the month before the catalogue was built.",
+            "title": "Downloads",
+            "type": "integer"
           },
           "family": {
             "title": "Family",
@@ -6341,6 +6459,14 @@
           "non_commercial": {
             "title": "Non Commercial",
             "type": "boolean"
+          },
+          "outline": {
+            "description": "Its blocks, measured at its own image size; empty if it could not be.",
+            "items": {
+              "$ref": "#/components/schemas/OutlineRun"
+            },
+            "title": "Outline",
+            "type": "array"
           },
           "params_m": {
             "title": "Params M",
@@ -6407,6 +6533,8 @@
           "created",
           "checked",
           "url",
+          "downloads",
+          "outline",
           "download"
         ],
         "title": "ExploreModel",
@@ -7195,6 +7323,353 @@
           "series"
         ],
         "title": "HistogramSet",
+        "type": "object"
+      },
+      "HubClass": {
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Images of the class in the split looked at; null if not published.",
+            "title": "Count"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "HubClass",
+        "type": "object"
+      },
+      "HubDataset": {
+        "description": "A dataset of Hugging Face as its author describes it.",
+        "properties": {
+          "at_least": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Declared number of images, from; null if it does not say.",
+            "title": "At Least"
+          },
+          "at_most": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Declared number of images, up to; null if it does not say.",
+            "title": "At Most"
+          },
+          "classification": {
+            "description": "Its author files it under image classification.",
+            "title": "Classification",
+            "type": "boolean"
+          },
+          "description": {
+            "description": "The start of its card, as written by its author ('' if it has none).",
+            "title": "Description",
+            "type": "string"
+          },
+          "downloads": {
+            "description": "Downloads of the last month.",
+            "title": "Downloads",
+            "type": "integer"
+          },
+          "gated": {
+            "description": "It asks for an account and for accepting its terms.",
+            "title": "Gated",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "license": {
+            "description": "Identifier of the licence; '' if it does not declare one.",
+            "title": "License",
+            "type": "string"
+          },
+          "likes": {
+            "title": "Likes",
+            "type": "integer"
+          },
+          "non_commercial": {
+            "title": "Non Commercial",
+            "type": "boolean"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "downloads",
+          "likes",
+          "license",
+          "non_commercial",
+          "at_least",
+          "at_most",
+          "gated",
+          "classification",
+          "updated",
+          "url"
+        ],
+        "title": "HubDataset",
+        "type": "object"
+      },
+      "HubDetail": {
+        "properties": {
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Size of its download; null if not published.",
+            "title": "Bytes"
+          },
+          "config": {
+            "default": "",
+            "description": "Part of the dataset looked at.",
+            "title": "Config",
+            "type": "string"
+          },
+          "configs": {
+            "default": 0,
+            "description": "How many parts it has.",
+            "title": "Configs",
+            "type": "integer"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/HubDataset"
+          },
+          "fit": {
+            "description": "labelled: an image and its class; choose: several columns could be the class; unlabelled: no column of classes; no_images: no column of images; several: several images per row; gated: it asks for an account; no_viewer: it cannot be looked at.",
+            "enum": [
+              "labelled",
+              "choose",
+              "unlabelled",
+              "no_images",
+              "several",
+              "gated",
+              "no_viewer"
+            ],
+            "title": "Fit",
+            "type": "string"
+          },
+          "labels": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HubLabel"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "note": {
+            "description": "What that means, in the language of the request.",
+            "title": "Note",
+            "type": "string"
+          },
+          "partial": {
+            "default": false,
+            "description": "The counts come from the first part of the split.",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "split": {
+            "default": "",
+            "description": "Split the counts and the pictures come from.",
+            "title": "Split",
+            "type": "string"
+          },
+          "splits": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HubSplit"
+            },
+            "title": "Splits",
+            "type": "array"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Narrowest and widest image, in px.",
+            "title": "Width"
+          }
+        },
+        "required": [
+          "dataset",
+          "fit",
+          "note"
+        ],
+        "title": "HubDetail",
+        "type": "object"
+      },
+      "HubLabel": {
+        "description": "A column that could be what the network learns.",
+        "properties": {
+          "classes": {
+            "description": "The first thousand, if there are more.",
+            "items": {
+              "$ref": "#/components/schemas/HubClass"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "column": {
+            "title": "Column",
+            "type": "string"
+          },
+          "declared": {
+            "description": "The dataset itself says it is a class; if not, it is a column of text or numbers with few values.",
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "multi": {
+            "description": "An image can have several.",
+            "title": "Multi",
+            "type": "boolean"
+          },
+          "n_classes": {
+            "title": "N Classes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "column",
+          "multi",
+          "declared",
+          "n_classes",
+          "classes"
+        ],
+        "title": "HubLabel",
+        "type": "object"
+      },
+      "HubSample": {
+        "properties": {
+          "k": {
+            "description": "Its picture: /api/explore/hub/picture?dataset=...&k=k&spread=true.",
+            "title": "K",
+            "type": "integer"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What each label column says of it.",
+            "title": "Labels",
+            "type": "object"
+          }
+        },
+        "required": [
+          "k",
+          "labels"
+        ],
+        "title": "HubSample",
+        "type": "object"
+      },
+      "HubSamples": {
+        "properties": {
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/HubSample"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "spread": {
+            "description": "Taken at equal steps along the split; if not, its first rows.",
+            "title": "Spread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "spread",
+          "samples"
+        ],
+        "title": "HubSamples",
+        "type": "object"
+      },
+      "HubSearch": {
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/HubDataset"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "datasets"
+        ],
+        "title": "HubSearch",
+        "type": "object"
+      },
+      "HubSplit": {
+        "properties": {
+          "images": {
+            "title": "Images",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "images"
+        ],
+        "title": "HubSplit",
         "type": "object"
       },
       "ImportResult": {
@@ -9996,6 +10471,37 @@
           "cutoffs"
         ],
         "title": "OperatingResult",
+        "type": "object"
+      },
+      "OutlineRun": {
+        "description": "Equal blocks in a row.",
+        "properties": {
+          "attention": {
+            "description": "They have attention between positions.",
+            "title": "Attention",
+            "type": "boolean"
+          },
+          "blocks": {
+            "title": "Blocks",
+            "type": "integer"
+          },
+          "channels": {
+            "title": "Channels",
+            "type": "integer"
+          },
+          "grid": {
+            "description": "Positions per side of what they work on.",
+            "title": "Grid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "blocks",
+          "grid",
+          "channels",
+          "attention"
+        ],
+        "title": "OutlineRun",
         "type": "object"
       },
       "OverheadView": {
@@ -17069,6 +17575,203 @@
         ]
       }
     },
+    "/api/explore/hub/dataset": {
+      "get": {
+        "description": "Its size, classes and whether a network could learn from it. Nothing is downloaded.",
+        "operationId": "get_dataset_api_explore_hub_dataset_get",
+        "parameters": [
+          {
+            "description": "``owner/name``",
+            "in": "query",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "description": "``owner/name``",
+              "maxLength": 200,
+              "title": "Dataset",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A dataset of Hugging Face from the inside",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/hub/picture": {
+      "get": {
+        "description": "A JPEG of up to 320 px, encoded again here: the browser never talks to Hugging Face.",
+        "operationId": "get_picture_api_explore_hub_picture_get",
+        "parameters": [
+          {
+            "description": "``owner/name``",
+            "in": "query",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "description": "``owner/name``",
+              "maxLength": 200,
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "k",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "exclusiveMaximum": 12,
+              "minimum": 0,
+              "title": "K",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "spread",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Spread",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One picture of a dataset, small",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/hub/samples": {
+      "get": {
+        "operationId": "get_samples_api_explore_hub_samples_get",
+        "parameters": [
+          {
+            "description": "``owner/name``",
+            "in": "query",
+            "name": "dataset",
+            "required": true,
+            "schema": {
+              "description": "``owner/name``",
+              "maxLength": 200,
+              "title": "Dataset",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubSamples"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pictures from all along a dataset",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/hub/search": {
+      "get": {
+        "description": "Sends the text to Hugging Face. Datasets of image classification first, then others with images.",
+        "operationId": "search_api_explore_hub_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubSearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search datasets on Hugging Face",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
     "/api/explore/models": {
       "get": {
         "description": "Shelves of timm networks that no run has trained yet, each with the figures that put it there.",
@@ -17086,6 +17789,28 @@
           }
         },
         "summary": "Networks worth a try",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/models/families": {
+      "get": {
+        "description": "The whole catalogue by family, each with the outline of its most downloaded network.",
+        "operationId": "explore_families_api_explore_models_families_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreFamilies"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Every family of timm",
         "tags": [
           "explore"
         ]
@@ -17128,6 +17853,17 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "family",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 60,
+              "title": "Family",
+              "type": "string"
             }
           }
         ],

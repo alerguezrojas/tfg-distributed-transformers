@@ -134,12 +134,20 @@ export type DownloadState = components["schemas"]["DownloadState"];
 export type BenchmarkJob = components["schemas"]["BenchmarkJob"];
 export type BenchmarkRequest = components["schemas"]["BenchmarkRequest"];
 export type DownloadKind = components["schemas"]["DownloadRequest"]["kind"];
+export type OutlineRun = components["schemas"]["OutlineRun"];
+export type ExploreFamily = components["schemas"]["ExploreFamily"];
+export type ExploreFamilies = components["schemas"]["ExploreFamilies"];
 export type ExploreModel = components["schemas"]["ExploreModel"];
 export type ExploreModels = components["schemas"]["ExploreModels"];
 export type ModelPoint = components["schemas"]["ModelPointXY"];
 export type ModelSearch = components["schemas"]["ModelSearch"];
 export type ExploreDataset = components["schemas"]["ExploreDataset"];
 export type ExploreDatasets = components["schemas"]["ExploreDatasets"];
+export type HubDataset = components["schemas"]["HubDataset"];
+export type HubSearch = components["schemas"]["HubSearch"];
+export type HubDetail = components["schemas"]["HubDetail"];
+export type HubLabel = components["schemas"]["HubLabel"];
+export type HubSamples = components["schemas"]["HubSamples"];
 
 export interface ArchitectureParams {
   metric?: string;
@@ -302,7 +310,11 @@ export const api = {
   dataset: (name: string) => getJson<DatasetView>(`/api/datasets/${encodeURIComponent(name)}`),
   exploreDatasets: () => getJson<ExploreDatasets>("/api/explore/datasets"),
   exploreModels: () => getJson<ExploreModels>("/api/explore/models"),
-  searchModels: (q: string, limit: number, offset: number) => getJson<ModelSearch>("/api/explore/models/search" + query({ q, limit, offset })),
+  exploreFamilies: () => getJson<ExploreFamilies>("/api/explore/models/families"),
+  searchModels: (q: string, limit: number, offset: number, family = "") => getJson<ModelSearch>("/api/explore/models/search" + query({ q, limit, offset, family: family || null })),
+  hubSearch: (q: string) => getJson<HubSearch>("/api/explore/hub/search" + query({ q })),
+  hubDataset: (dataset: string) => getJson<HubDetail>("/api/explore/hub/dataset" + query({ dataset })),
+  hubSamples: (dataset: string) => getJson<HubSamples>("/api/explore/hub/samples" + query({ dataset })),
   download: (what: { kind: DownloadKind; name: string }) => postJson<DownloadState>("/api/downloads", "download", what),
   stopDownload: (id: string) => postJson<DownloadState>(`/api/downloads/${encodeURIComponent(id)}/stop`, "stop", {}),
   benchmarkJobs: () => getJson<BenchmarkJob[]>("/api/benchmarks"),

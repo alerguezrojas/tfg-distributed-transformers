@@ -5,6 +5,8 @@ import { Page } from "../components/Layout";
 import { Picture } from "../components/dataset/Picture";
 import { ExploreDatasets } from "../components/explore/ExploreDatasets";
 import { CatalogTabs, useCatalogView } from "../components/explore/CatalogTabs";
+import { HubDatasetView } from "../components/explore/HubDatasetView";
+import { HubForm, HubResults, HubTopics } from "../components/explore/HubSearch";
 import { CardGrid } from "../components/explore/parts";
 import { Notice } from "../components/inside/common";
 import { Input, PageHead } from "../components/ui/primitives";
@@ -18,20 +20,35 @@ import { fmtMetric } from "../lib/utils";
 /** Datasets: a card per dataset of the project, with or without runs, or what there is to try. */
 export function DatasetsPage() {
   const t = useT();
-  const { explore, text, set } = useCatalogView();
+  const { explore, text, search, set, patch } = useCatalogView();
+  const asked = (search.get("hub") ?? "").trim().slice(0, 80);
+  const hub = explore && asked.length > 1 ? asked : "";
+  const open = explore ? (search.get("ds") ?? "") : "";
   return (
     <Page className="flex flex-col gap-5">
       <PageHead title={t("ds.index.title")} help={t(explore ? "ex.ds.lead" : "ds.index.lead")} tabs={<CatalogTabs explore={explore} set={set} />}>
-        <Input
-          type="search"
-          aria-label={t("ds.index.search")}
-          placeholder={t("ds.index.search")}
-          value={text}
-          onChange={(e) => set("q", e.target.value)}
-          className="w-full sm:w-80"
-        />
+        {explore ? (
+          <HubForm text={text} onType={(q) => patch(q ? { q } : { q, hub: "", ds: "" })} onSearch={(q) => patch({ q, hub: q, ds: "" }, true)} />
+        ) : (
+          <Input
+            type="search"
+            aria-label={t("ds.index.search")}
+            placeholder={t("ds.index.search")}
+            value={text}
+            onChange={(e) => set("q", e.target.value)}
+            className="w-full sm:w-80"
+          />
+        )}
       </PageHead>
-      {explore ? <ExploreDatasets text={text} /> : <ProjectDatasets text={text} />}
+      {!explore && <ProjectDatasets text={text} />}
+      {open && <HubDatasetView key={open} id={open} onBack={() => patch({ ds: "" })} />}
+      {explore && !open && hub && <HubResults text={hub} onOpen={(ds) => patch({ ds }, true)} />}
+      {explore && !open && !hub && (
+        <>
+          <HubTopics onSearch={(q) => patch({ q, hub: q }, true)} />
+          <ExploreDatasets text={text} />
+        </>
+      )}
     </Page>
   );
 }

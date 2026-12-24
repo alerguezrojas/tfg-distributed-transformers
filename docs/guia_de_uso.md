@@ -794,11 +794,15 @@ que hace la aplicación y, debajo, la lista de runs.
 | **Comparar** | Hasta 12 runs de un mismo dataset, elegidos en tarjetas: si la diferencia es significativa, qué ajustes cambian y cuánto cuesta cada uno |
 | **Lanzar** | Pestaña de entrenamiento (formulario, estimación y comprobaciones) y pestaña de benchmark de esta máquina |
 | **Predictor** | Tiempo, memoria y energía de una configuración, con su rango probable; los ajustes recomendados para una red, unas GPU y unas horas (*Elegir ajustes*); su error frente a runs reales y los informes de benchmark |
-| **Dataset** | Clases, particiones y resultados de cada dataset; en *Explorar*, los de MedMNIST que se pueden descargar |
-| **Modelos** | Catálogo de redes a la misma escala y ficha de cada una; en *Explorar*, redes de timm para probar |
+| **Dataset** | Clases, particiones y resultados de cada dataset; en *Explorar*, buscar en Hugging Face y los de MedMNIST que se pueden descargar |
+| **Modelos** | Catálogo de redes a la misma escala y ficha de cada una; en *Explorar*, todo timm por familias y redes para probar |
 | **Espacio** | Qué ocupa cada run en `logs/` y `checkpoints/`, y borrar los pesos que ya no hagan falta |
 
-**Explorar.** Cada recomendación dice su motivo. Una descarga sigue aunque se cierre la web, y
+**Explorar.** Los datasets de Hugging Face se buscan por texto o por tema (en inglés se encuentra más); al abrir uno
+se ve si tiene clases, cuántas imágenes hay de cada una y su licencia. No se descarga nada y no hace falta cuenta. Las
+redes de timm están por familias, con un [dibujo de su forma](modelos/README.md#explorar-y-descargar-redes-de-timm).
+
+Cada recomendación dice su motivo. Una descarga sigue aunque se cierre la web, y
 después se puede abrir *Lanzar* ya relleno con ese dataset o esa red. Desde el terminal es
 `uv run paravit.py download model|dataset <nombre>` ([datasets](datasets/medmnist.md#descarga),
 [modelos](modelos/README.md#explorar-y-descargar-redes-de-timm)).

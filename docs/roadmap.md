@@ -20,9 +20,11 @@ cambió el código).
 **En curso (24/12/2026, a petición del autor), en este orden:**
 
 - [x] *Dentro del modelo* → *Cómo aprende*: las imágenes como nube en 3D ([`diseno_nube.md`](diseno_nube.md)).
-- [ ] Explorar datasets conectado al buscador de Hugging Face: buscar y ver (licencia, tamaño, imágenes); después,
-  descargar y entrenar los que tengan imagen y etiqueta.
-- [ ] Explorar modelos: el catálogo de timm a la vista por familias, cada una con el dibujo de su arquitectura.
+- [x] Explorar datasets conectado al buscador de Hugging Face: buscar y ver (licencia, tamaño, clases, imágenes).
+- [ ] Descargar y entrenar los de Hugging Face que tengan imagen y etiqueta. Diseño: el Parquet se convierte en una
+  carpeta propia (JPEG reducidos en un fichero por split, con índice, y `meta.json` con id, revisión, columna, clases
+  y licencia) que lee un `DatasetSpec` dinámico `hf_<autor>_<nombre>`.
+- [x] Explorar modelos: el catálogo de timm a la vista por familias, cada una con el dibujo de su arquitectura.
 - [ ] *Dentro del modelo* con menos pestañas: *Cómo aprende*, *Cómo funciona* y *Diagnóstico*.
 - [ ] En qué bloque se decide la respuesta (hay que guardar un dato nuevo; solo runs futuros).
 

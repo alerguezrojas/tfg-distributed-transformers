@@ -24,7 +24,7 @@ const ORDERS: readonly { value: ModelOrder; label: MessageKey }[] = [
 export function ModelsPage() {
   const t = useT();
   // The view, the order and the search live in the address, so a view can be shared.
-  const { explore, text, search, set } = useCatalogView();
+  const { explore, text, search, set, patch } = useCatalogView();
   const order = ORDERS.find((o) => o.value === search.get("order"))?.value ?? "family";
   const label = t(explore ? "ex.md.search" : "md.index.search");
   return (
@@ -32,7 +32,12 @@ export function ModelsPage() {
       <PageHead title={t("md.index.title")} help={t(explore ? "ex.md.lead" : "md.index.lead")} tabs={<CatalogTabs explore={explore} set={set} />}>
         <Input type="search" aria-label={label} placeholder={label} value={text} onChange={(e) => set("q", e.target.value)} className="w-full sm:w-80" />
       </PageHead>
-      {explore ? <ExploreModels text={text} onSearch={(name) => set("q", name)} /> : <ProjectModels text={text} order={order} onOrder={(v) => set("order", v === "family" ? "" : v)} />}
+      {explore ? (
+        <ExploreModels
+          text={text} family={search.get("family") ?? ""} show={search.get("show") === "advice" ? "advice" : "families"}
+          onSearch={(name) => patch({ q: name })} onFamily={(family) => patch({ family, q: "" }, true)} onShow={(v) => patch({ show: v === "advice" ? v : "", q: "" })}
+        />
+      ) : <ProjectModels text={text} order={order} onOrder={(v) => set("order", v === "family" ? "" : v)} />}
     </Page>
   );
 }

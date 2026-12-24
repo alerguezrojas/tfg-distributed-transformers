@@ -5,7 +5,7 @@ De dónde sale cada dato de una red:
 - nombre, licencia, tamaño de entrada y familia, de la versión de timm instalada (así todo lo que se
   ofrece se puede construir aquí);
 - acierto en ImageNet, de ``results/results-imagenet.csv`` del repositorio de timm;
-- peso del fichero y fecha de publicación, de la API pública de Hugging Face.
+- peso del fichero, fecha de publicación y descargas del último mes, de la API pública de Hugging Face.
 
 ``checked`` marca las redes que se han construido con ``TimmClassifier`` y han pasado una imagen de
 224 px: los estantes de recomendaciones solo salen de ellas. Las candidatas son las mejores de cada
@@ -35,7 +35,7 @@ OUT = ROOT / "src" / "explore" / "timm_catalog.json"
 PREVIEWS = ROOT / "frontend" / "public" / "explore"
 RESULTS = "https://raw.githubusercontent.com/huggingface/pytorch-image-models/main/results/results-imagenet.csv"
 HUB = ("https://huggingface.co/api/models?author=timm&limit=1000&expand[]=createdAt&expand[]=gated"
-       "&expand[]=safetensors")
+       "&expand[]=safetensors&expand[]=downloads")
 SIDE = 224
 BANDS = (10, 30, 90)                 # millions of parameters: up to each of them
 NEWEST = 40
@@ -83,7 +83,8 @@ def entries() -> list[dict]:
             "input": cfg.input_size[-1], "fixed": bool(cfg.fixed_input_size),
             "top1": round(float(score["top1"]), 2) if score else None,
             "top1_px": int(score["img_size"]) if score else None,
-            "license": cfg.license or "", "created": repo["createdAt"][:10], "checked": False})
+            "license": cfg.license or "", "created": repo["createdAt"][:10],
+            "downloads": int(repo.get("downloads") or 0), "checked": False})
     return out
 
 

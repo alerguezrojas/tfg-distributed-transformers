@@ -23,11 +23,17 @@ def explore_models(explorer: explore.Explorer = Depends(get_explorer)) -> es.Exp
     return explorer.models()
 
 
+@router.get("/explore/models/families", response_model=es.ExploreFamilies, summary="Every family of timm")
+def explore_families(explorer: explore.Explorer = Depends(get_explorer)) -> es.ExploreFamilies:
+    """The whole catalogue by family, each with the outline of its most downloaded network."""
+    return explorer.families()
+
+
 @router.get("/explore/models/search", response_model=es.ModelSearch, summary="Search all of timm")
 def search_models(q: str = Query("", max_length=80), limit: int = Query(24, ge=1, le=60),
-                  offset: int = Query(0, ge=0, le=5000),
+                  offset: int = Query(0, ge=0, le=5000), family: str = Query("", max_length=60),
                   explorer: explore.Explorer = Depends(get_explorer)) -> es.ModelSearch:
-    return explorer.search_models(q, limit, offset)
+    return explorer.search_models(q, limit, offset, family)
 
 
 @router.get("/explore/datasets", response_model=es.ExploreDatasets, summary="Datasets worth a try")
