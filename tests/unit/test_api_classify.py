@@ -324,7 +324,9 @@ def test_the_web_answers_the_same_as_predict_in_the_terminal(tmp_path, monkeypat
     found = explained.json()
     assert found["classes"] == got["classes"]
     e = found["explanation"]
-    assert e["grid"] == 7 and e["target"] == got["predicted"][0] and len(e["maps"]) == 7
+    assert e["grid"] == 7
+    assert e["target"] == got["predicted"][0]
+    assert len(e["maps"]) == 7
     assert e["before"] == pytest.approx(max(c["probability"] for c in got["classes"]), abs=1e-3)
 
 

@@ -16,7 +16,9 @@ def test_the_marked_parts_are_the_strongest_and_are_covered_with_the_mean():
     cells = study.marked(maps)
     assert cells.shape == (2, study.FINE, study.FINE)
     assert cells.flatten(1).sum(1).tolist() == [39, 39]             # 20 % of 196
-    assert cells[0, 0, 0] and not cells[0, 13, 13] and cells[1, 13, 13]
+    assert cells[0, 0, 0]
+    assert not cells[0, 13, 13]
+    assert cells[1, 13, 13]
     images = torch.rand(2, 3, 28, 28)
     out = study.covered(images, cells)
     assert torch.allclose(out[0, :, 0, 0], images[0].mean(dim=(1, 2)))
@@ -25,7 +27,9 @@ def test_the_marked_parts_are_the_strongest_and_are_covered_with_the_mean():
 
 def test_the_centre_is_the_same_disc_for_any_image():
     cells = study.marked(study.centre(torch.rand(2, 3, 28, 28)))
-    assert torch.equal(cells[0], cells[1]) and cells[0, 6, 6] and not cells[0, 0].any()
+    assert torch.equal(cells[0], cells[1])
+    assert cells[0, 6, 6]
+    assert not cells[0, 0].any()
 
 
 def test_rank_correlation():
@@ -39,5 +43,6 @@ def test_shuffled_keeps_the_values_and_the_original():
     net = torch.nn.Linear(16, 16)
     before = net.weight.clone()
     other = study.shuffled(net)
-    assert torch.equal(net.weight, before) and not torch.equal(other.weight, before)
+    assert torch.equal(net.weight, before)
+    assert not torch.equal(other.weight, before)
     assert torch.equal(other.weight.flatten().sort().values, before.flatten().sort().values)

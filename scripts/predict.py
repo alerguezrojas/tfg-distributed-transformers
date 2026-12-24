@@ -32,7 +32,6 @@ extension; PIL (through the dataset's reader) opens it.
 import argparse
 import json
 import os
-import re
 import sys
 import tempfile
 from pathlib import Path
@@ -244,17 +243,41 @@ def picture(path: Path, drops: np.ndarray, clear: bool) -> Image.Image:
 def mosaic_tiles(spec, data_cfg: dict) -> int | None:
     """Tiles of each image if the dataset is made of mosaics (``mosaics_l1_16x256``: 16)."""
     name = data_cfg.get("mosaics") or card_of(spec.name).default_mosaics
-    found = re.search(r"(\d+)x\d+$", Path(str(name)).name) if name else None
-    return int(found[1]) if found else None
+    tiles, by, side = Path(str(name or "")).name.rpartition("_")[2].partition("x")
+    return int(tiles) if by and tiles.isdigit() and side.isdigit() else None
+
+
+def explain_one(path: Path, image, probabilities, task, classes, threshold: float, side: int,
+                batch: int) -> tuple[dict, Image.Image]:
+    """The entry of ``explain.json`` and the picture of one image, told on the screen: the map is of
+    its most probable class (in binary tasks, of its absence if it is under the threshold). In
+    multi-label tasks ``under`` says that not even that class passes it: the answer is none."""
+    with torch.inference_mode():
+        first = probabilities(image[None])[0]
+    target = int(first.argmax())
+    none = task.searches_threshold and float(first[target]) <= threshold
+    negative = none and len(classes) == 1
+    under = none and not negative
+    e = occlusion(probabilities, image, target, negative=negative, grid=side, batch=batch)
+    name = f"no {classes[target]}" if negative else classes[target]
+    c = e.check
+    print(f"{path}: sin el {c.covered:.0%} que más influye, {name} pasa de {c.before:.2f} a "
+          f"{c.hot:.2f}; tapando lo mismo en otro sitio, {c.moved:.2f}."
+          + ("" if c.clear else " Ninguna zona destaca.")
+          + (f" Ninguna clase supera el umbral; {name} es la más probable." if under else ""))
+    entry = {"file": str(path), "grid": side, "target": classes[target], "negative": negative, "under": under,
+             "drops": {k: np.round(d.numpy(), 6).tolist() for k, d in zip(classes, e.drops)},
+             "check": {"covered": round(c.covered, 3), "before": round(c.before, 4),
+                       "hot": round(c.hot, 4), "moved": round(c.moved, 4), "clear": c.clear}}
+    return entry, picture(path, (-e.drops[target] if negative else e.drops[target]).numpy(), c.clear)
 
 
 def explain_files(files, dataset, model, device, task, classes, threshold: float, folder: Path,
                   grids: tuple[int, ...], seconds: float | None, batch: int) -> list[dict]:
-    """One map per image for its most probable class (in binary tasks, for its absence if it is
-    under the threshold), written to ``folder`` and told on the screen. In multi-label tasks
-    ``under`` says that not even that class passes the threshold: the answer is none."""
+    """A map per image (:func:`explain_one`), written to ``folder``."""
     model.eval()
-    folder.mkdir(parents=True, exist_ok=True)
+    # A local tool that writes where its user says; the web always gives it a temporary folder.
+    folder.mkdir(parents=True, exist_ok=True)  # NOSONAR
 
     def probabilities(images):
         return task.probabilities(model(images.to(device)))
@@ -267,27 +290,22 @@ def explain_files(files, dataset, model, device, task, classes, threshold: float
             found.append({"file": str(path), "grid": None})
             print(f"{path}: sin mapa, tardaría más de {seconds:g} s")
             continue
-        with torch.inference_mode():
-            first = probabilities(image[None])[0]
-        target = int(first.argmax())
-        none = task.searches_threshold and float(first[target]) <= threshold
-        negative = none and len(classes) == 1
-        e = occlusion(probabilities, image, target, negative=negative, grid=side, batch=batch)
-        name = f"no {classes[target]}" if negative else classes[target]
-        c = e.check
-        found.append({"file": str(path), "grid": side, "target": classes[target], "negative": negative,
-                      "under": none and not negative,
-                      "drops": {k: np.round(d.numpy(), 6).tolist() for k, d in zip(classes, e.drops)},
-                      "check": {"covered": round(c.covered, 3), "before": round(c.before, 4),
-                                "hot": round(c.hot, 4), "moved": round(c.moved, 4), "clear": c.clear}})
-        drops = -e.drops[target] if negative else e.drops[target]
-        picture(path, drops.numpy(), c.clear).save(folder / f"{i:03d}_{path.stem}.png")
-        print(f"{path}: sin el {c.covered:.0%} que más influye, {name} pasa de {c.before:.2f} a "
-              f"{c.hot:.2f}; tapando lo mismo en otro sitio, {c.moved:.2f}."
-              + ("" if c.clear else " Ninguna zona destaca.")
-              + (f" Ninguna clase supera el umbral; {name} es la más probable." if none and not negative else ""))
-    (folder / "explain.json").write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
+        entry, tinted = explain_one(path, image, probabilities, task, classes, threshold, side, batch)
+        found.append(entry)
+        tinted.save(folder / f"{i:03d}_{path.stem}.png")
+    (folder / "explain.json").write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")  # NOSONAR
     return found
+
+
+def explain(args, cfg: dict, spec, task, files, dataset, checkpoint, model_name: str, device,
+            threshold: float) -> None:
+    """``--explain``: the maps of every image."""
+    model, _ = load_member(checkpoint, cfg, model_name, spec, device)
+    grids = (args.explain_grid,) if args.explain_grid else grids_for(mosaic_tiles(spec, cfg["data"]))
+    print()
+    explain_files(files, dataset, model, device, task, spec.classes, threshold,
+                  Path(args.explain), grids, args.explain_seconds, args.batch_size)
+    print(f"\nMapas guardados en: {args.explain}")
 
 
 def main(argv=None):
@@ -341,12 +359,7 @@ def main(argv=None):
         table.to_csv(out, index=False)
         print(f"\nProbabilidades guardadas en: {out}")
     if args.explain:
-        print()
-        model, _ = load_member(paths[0], cfg, model_name, spec, device)
-        grids = (args.explain_grid,) if args.explain_grid else grids_for(mosaic_tiles(spec, cfg["data"]))
-        explain_files(files, dataset, model, device, task, spec.classes, threshold,
-                      Path(args.explain), grids, args.explain_seconds, args.batch_size)
-        print(f"\nMapas guardados en: {args.explain}")
+        explain(args, cfg, spec, task, files, dataset, paths[0], model_name, device, threshold)
 
 
 if __name__ == "__main__":

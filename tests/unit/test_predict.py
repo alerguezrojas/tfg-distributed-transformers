@@ -178,7 +178,8 @@ def test_explain_writes_a_map_per_image_and_the_check(setup, tmp_path, capsys):
     assert [f["file"] for f in found] == [str(p) for p in images]
     assert {f["grid"] for f in found} == {8}                    # PANDA: 16 tiles, four parts each
     first = found[0]
-    assert len(first["drops"]) == N_CLASSES and np.shape(first["drops"][first["target"]]) == (8, 8)
+    assert len(first["drops"]) == N_CLASSES
+    assert np.shape(first["drops"][first["target"]]) == (8, 8)
     falls = np.array(list(first["drops"].values())).sum(axis=0)
     assert np.abs(falls).max() < 1e-3                           # softmax: what some lose, others gain
     assert set(first["check"]) == {"covered", "before", "hot", "moved", "clear"}
@@ -207,7 +208,9 @@ def test_the_picture_of_a_sixteen_bit_image_is_not_white(tmp_path):
     ramp = np.linspace(0, 40000, 64 * 64).reshape(64, 64).astype(np.uint16)
     Image.fromarray(ramp).save(tmp_path / "x.png")
     seen = np.asarray(predict.picture(tmp_path / "x.png", np.zeros((4, 4)), False))
-    assert seen.min() == 0 and seen.max() == 255 and 100 < seen.mean() < 155
+    assert seen.min() == 0
+    assert seen.max() == 255
+    assert 100 < seen.mean() < 155
 
 
 def test_unreadable_image_fails_clearly(setup, tmp_path):
@@ -284,8 +287,10 @@ def test_cli_explain_is_predict_with_maps(monkeypatch):
     out = CliRunner().invoke(cli.app, ["explain", "a.png", "--checkpoint", "ck.pt", "--out", "maps", "--grid", "5"])
     assert out.exit_code == 0, out.output
     cmd, = seen
-    assert cmd[1] == "scripts/predict.py" and cmd[cmd.index("--explain-grid") + 1] == "5"
-    assert cmd[cmd.index("--explain") + 1] == str(Path("maps").resolve()) and cmd[-1].endswith("a.png")
+    assert cmd[1] == "scripts/predict.py"
+    assert cmd[cmd.index("--explain-grid") + 1] == "5"
+    assert cmd[cmd.index("--explain") + 1] == str(Path("maps").resolve())
+    assert cmd[-1].endswith("a.png")
 
 
 def test_config_is_read_as_given_never_substituted(tmp_path):

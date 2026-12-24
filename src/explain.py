@@ -85,7 +85,7 @@ def hottest(drops: torch.Tensor) -> torch.Tensor:
     """Mask (g, g) of the ``HOT_SHARE`` cells with the largest fall."""
     k = max(1, round(HOT_SHARE * drops.numel()))
     mask = torch.zeros(drops.numel(), dtype=torch.bool)
-    mask[drops.flatten().argsort(descending=True, stable=True)[:k]] = True
+    mask[drops.flatten(0).argsort(descending=True, stable=True)[:k]] = True
     return mask.view_as(drops)
 
 
