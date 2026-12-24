@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useT } from "../../i18n";
 import { api, type DepthEpoch, type DepthView as Depth } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
+import { groupName } from "../../lib/cloud3d/data";
 import { byClass, depthOption, depthRows, imagesAt, perBlock, percent } from "../../lib/depth";
 import { sampleImageUrl } from "../../lib/errorsApi";
 import { useLiveMs } from "../../lib/live";
@@ -49,11 +50,12 @@ function Loaded({ runId, view }: { runId: string; view: Depth }) {
   const option = useMemo(() => depthOption(view, e, theme), [view, e, theme]);
   const total = view.blocks!.length;
   const single = view.task !== "multilabel";
+  const how = e.settled ? "depth.how" : single ? "depth.howNear" : "depth.howNearMulti";
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
-        <Headline e={e} total={total} />
+        <Headline e={e} total={total} single={single} />
         {epochs.length > 1 && (
           <div className="flex w-full max-w-sm">
             <Slider label={t("chart.epoch")} max={epochs.length - 1} value={now} text={(i) => String(epochs[i]!.epoch)} onCommit={(i) => set("epoch", epochs[i]!.epoch)} />
@@ -62,19 +64,19 @@ function Loaded({ runId, view }: { runId: string; view: Depth }) {
       </div>
       {e.block && <Blocks runId={runId} view={view} e={e} asked={Number(params.get("layer"))} onPick={(b) => set("layer", b)} />}
       <ChartCard title={t("depth.chart")} option={option} label={t("depth.chartLabel")} table={depthRows(view, e)} height={320} />
-      <HowToRead>{t(e.settled ? "depth.how" : "depth.howNear", { k: view.k! })}</HowToRead>
+      <HowToRead>{t(how, { k: view.k! })}</HowToRead>
       {e.block && single && <Classes view={view} e={e} />}
       {view.notes?.map((n) => <p key={n} className="m-0 text-ui text-ink-2">{n}</p>)}
     </div>
   );
 }
 
-function Headline({ e, total }: { e: DepthEpoch; total: number }) {
+function Headline({ e, total, single }: { e: DepthEpoch; total: number; single: boolean }) {
   const t = useT();
   if (!e.settled || e.half == null) {
     return (
       <div className="flex max-w-prose flex-col gap-1">
-        <h2 className="m-0 display text-2xl">{t("depth.nearHead", { near: percent(e.near![total - 1]!), first: percent(e.near![0]!) })}</h2>
+        <h2 className="m-0 display text-2xl">{t(single ? "depth.nearHead" : "depth.nearHeadMulti", { near: percent(e.near![total - 1]!), first: percent(e.near![0]!) })}</h2>
         <p className="m-0 text-base text-ink-2">{t("depth.nearOnly")}</p>
       </div>
     );
@@ -87,6 +89,8 @@ function Headline({ e, total }: { e: DepthEpoch; total: number }) {
     </div>
   );
 }
+
+const nameOf = (view: Depth, g: number): string => groupName({ groups: view.groups!, binary: view.task === "binary" }, g);
 
 /** How many images are settled at each block, and the ones of the block that is chosen. */
 function Blocks({ runId, view, e, asked, onPick }: { runId: string; view: Depth; e: DepthEpoch; asked: number; onPick: (b: number) => void }) {
@@ -126,7 +130,7 @@ function Blocks({ runId, view, e, asked, onPick }: { runId: string; view: Depth;
         </p>
         <ul className="m-0 grid list-none grid-cols-6 gap-2 p-0 sm:grid-cols-8 lg:grid-cols-12">
           {images.slice(0, IMAGES).map((i) => {
-            const name = `${view.groups![view.group![i]!] ?? ""}, ${t(e.correct![i] ? "emb.right" : "emb.wrong").toLowerCase()}`;
+            const name = `${nameOf(view, view.group![i]!)}, ${t(e.correct![i] ? "emb.right" : "emb.wrong").toLowerCase()}`;
             return (
               <li key={i}>
                 <Link to={`../errors?view=samples&epoch=${e.epoch}&pos=${i}`} aria-label={`#${i}: ${name}`} title={name} className="block">
@@ -155,7 +159,7 @@ function Classes({ view, e }: { view: Depth; e: DepthEpoch }) {
       <ul aria-label={t("depth.classes")} className="m-0 flex max-w-3xl list-none flex-col gap-2 p-0 text-ui">
         {rows.map((r) => (
           <li key={r.group} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] items-center gap-4">
-            <span className="truncate" title={view.groups![r.group]}>{view.groups![r.group]}</span>
+            <span className="truncate" title={nameOf(view, r.group)}>{nameOf(view, r.group)}</span>
             <span aria-hidden className="h-1.5 rounded-full bg-rule-soft">
               <span className="block h-full rounded-full bg-accent" style={{ width: `${(100 * r.half) / total}%` }} />
             </span>

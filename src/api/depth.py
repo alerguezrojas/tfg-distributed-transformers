@@ -42,8 +42,10 @@ def view(run: RunInfo) -> depth_schemas.DepthView:
         return _none(reason or "")
     epochs = cases._epochs_with(files, "depth_blocks")
     if not epochs:
-        return _none(tr("This run did not save what the network knows after each block. New ones do, with `--monitor`.",
-                        "Este run no guardó lo que la red sabe tras cada bloque. Los nuevos sí, con `--monitor`."))
+        return _none(tr("This run did not save what the network knows after each block. New ones do with `--monitor`, "
+                        "except for the few networks whose blocks cannot be read.",
+                        "Este run no guardó lo que la red sabe tras cada bloque. Los nuevos lo guardan con `--monitor`, "
+                        "salvo en las pocas redes cuyos bloques no se pueden leer."))
     epochs = thin_epochs(epochs, MAX_EPOCHS)
     key = ("depth", str(directory), _version(*(files[e] for e in epochs), directory / "monitor_set.npz"))
     made = _MEMO.get(key, lambda: _build(directory, monitor, files, epochs))

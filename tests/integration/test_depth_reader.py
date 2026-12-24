@@ -18,7 +18,7 @@ def _read(model, probabilities=torch.sigmoid, size=32, batches=2):
     images = torch.randn(N, 3, size, size, generator=torch.Generator().manual_seed(0))
     targets = np.eye(CLASSES, dtype=np.uint8)[np.arange(N) % CLASSES]
     reader = DepthReader(model, last_linear(model), probabilities, N)
-    with torch.no_grad():
+    with torch.no_grad(), reader:
         probs = torch.cat([probabilities(model(b)) for b in images.chunk(batches)]).numpy()
     return reader, reader.arrays(probs, targets), probs, images
 
@@ -55,12 +55,45 @@ def test_the_rest_only_say_how_ordered_the_images_are(name, size):
     assert ((out["depth_near"] >= 0) & (out["depth_near"] <= 1)).all()
 
 
-def test_the_mean_of_a_swin_block_is_over_its_patches_not_its_channels():
-    model = _model("swin_tiny_patch4_window7_224").eval()
+@pytest.mark.parametrize("name,first,last", [
+    ("swin_tiny_patch4_window7_224", 96, 768),      # channels last
+    ("mambaout_femto", 48, 288), ("gcvit_xxtiny", 64, 512),         # channels last too, and nothing says so
+    ("tiny_vit_5m_224", 64, 320),       # it starts channels first and ends channels last
+    ("resnet18", 64, 512),
+])
+def test_the_mean_of_a_block_is_over_its_patches_not_its_channels(name, first, last):
+    model = _model(name).eval()
     reader = DepthReader(model, last_linear(model), torch.sigmoid, 2)
-    with torch.no_grad():
+    with torch.no_grad(), reader:
         model(torch.randn(2, 3, 224, 224))
-    assert reader._mean[0][0].shape == (2, 96) and reader._mean[-1][0].shape == (2, 768)
+    assert reader._mean[0][0].shape == (2, first)
+    assert reader._mean[-1][0].shape == (2, last)
+
+
+def test_a_frozen_backbone_is_read_too():
+    _, out, _, _ = _read(_model("vit_tiny_patch16_224", img_size=32, freeze_backbone=True))
+    assert out["depth_probs"].shape == (12, N, CLASSES)
+
+
+def test_the_blocks_that_only_return_the_class_token_are_left_out():
+    _, out, _, _ = _read(_model("cait_xxs24_224"), size=224, batches=1)
+    assert out["depth_near"].shape == (24, N)
+    assert len(out["depth_blocks"]) == 24
+    assert "depth_probs" not in out
+
+
+def test_the_blocks_go_in_the_order_they_run():
+    _, out, _, _ = _read(_model("twins_svt_small"), size=224, batches=1)
+    names = out["depth_blocks"].tolist()
+    assert names.index("backbone.patch_embeds.1") > names.index("backbone.blocks.0.0")
+    assert names[-1].startswith("backbone.blocks.3")
+
+
+def test_an_image_that_is_not_square_has_no_neighbours():
+    assert depth._channel_axis((2, 7, 7, 320)) == 3
+    assert depth._channel_axis((2, 64, 56, 56)) == 1
+    assert depth._channel_axis((2, 56, 56, 56)) is None
+    assert depth._channel_axis((2, 64, 28, 56)) is None
 
 
 def test_a_head_read_in_another_way_is_left_without_the_early_answers():
@@ -85,14 +118,15 @@ def test_too_many_images_or_classes_are_not_read(monkeypatch):
     assert out == {} and reader._handles == []
 
 
-def test_a_failure_stops_the_reading_and_not_the_forward():
+def test_a_failure_stops_its_reading_and_neither_the_other_nor_the_forward():
     model = _model("vit_tiny_patch16_224", img_size=32)
     model.backbone.forward_head = lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("other signature"))
     model.backbone.forward = model.backbone.forward_features
     model.head = torch.nn.Sequential(torch.nn.Flatten(), torch.nn.LazyLinear(CLASSES))
     model(torch.zeros(1, 3, 32, 32))
     reader, out, probs, _ = _read(model)
-    assert out == {} and probs.shape == (N, CLASSES)
+    assert set(out) == {"depth_near", "depth_blocks"}
+    assert probs.shape == (N, CLASSES)
     assert "other signature" in str(reader.error) and reader._handles == []
 
 

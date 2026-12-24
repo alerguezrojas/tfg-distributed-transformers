@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { Link, useSearchParams } from "react-router-dom";
 import { t as tr, useT } from "../../i18n";
 import { api, type CloudView } from "../../lib/api";
-import { chosenRow, groupOf, legend, paint, readCloud, strangers, type Cloud, type CloudColour, type CloudFrame, type LegendRow } from "../../lib/cloud3d/data";
+import { chosenRow, groupName, groupOf, legend, paint, readCloud, strangers, type Cloud, type CloudColour, type CloudFrame, type LegendRow } from "../../lib/cloud3d/data";
 import { CloudScene } from "../../lib/cloud3d/scene";
 import { sampleImageUrl } from "../../lib/errorsApi";
 import { useLiveMs } from "../../lib/live";
@@ -18,12 +18,6 @@ const STEP_MS = 1100;                                     // an epoch on screen 
 const STRANGERS = 8;
 
 const percent = (v: number): string => `${Math.round(100 * v)} %`;
-
-function groupName(c: Pick<Cloud, "groups" | "binary">, g: number): string {
-  const classes = c.groups.length - 2;
-  if (c.binary && g > classes) return tr("cloud.not", { name: c.groups[0]! });
-  return g < classes ? c.groups[g]! : tr(g === classes ? "emb.multiple" : "emb.noLabel");
-}
 
 /** The images the monitor follows as a cloud that moves while the model trains (docs/diseno_nube.md): the
  * more alike two of them are for the model, the closer they are. */

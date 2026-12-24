@@ -56,9 +56,20 @@ describe("where the network decides", () => {
   it("only shows how the images fall into order when the network cannot be read early", async () => {
     const v = depthView();
     open(undefined, { ...v, epochs: v.epochs!.map((e) => ({ ...e, settled: null, right: null, block: null, half: null })) });
-    expect(await screen.findByRole("heading", { name: "At the end, 80 % of the neighbours of an image are like it. After the first block it was 30 %." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "At the end, 80 % of the neighbours of an image are of its class. After the first block it was 30 %." })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Images settled at each block" })).not.toBeInTheDocument();
     expect(screen.getByTestId("chart")).toBeInTheDocument();
+  });
+
+  it("speaks of shared labels when an image has several", async () => {
+    const v = depthView({ task: "multilabel" });
+    open(undefined, { ...v, epochs: v.epochs!.map((e) => ({ ...e, settled: null, right: null, block: null, half: null })) });
+    expect(await screen.findByRole("heading", { name: "At the end, an image shares 80 % of the labels with its neighbours. After the first block it was 30 %." })).toBeInTheDocument();
+  });
+
+  it("names the images without the class of a binary run", async () => {
+    open(undefined, depthView({ task: "binary", groups: ["malignant", "multiple", "none"], group: [0, 2, 2, 0] }));
+    expect(await screen.findByRole("link", { name: "#1: Not malignant, right" })).toBeInTheDocument();
   });
 
   it("is not offered for a run that did not save it", async () => {

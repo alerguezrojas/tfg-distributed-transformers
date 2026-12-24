@@ -32,57 +32,96 @@ def _device(module: nn.Module, default: torch.device) -> torch.device:
     return next((p.device for p in module.parameters()), default)
 
 
+def _channel_axis(shape: tuple[int, ...]) -> int | None:
+    """Where the channels of a 4-D output are: the two sides of a square image are equal and the
+    channels are not. ``None`` when the shape does not tell."""
+    _, a, b, c = shape
+    if a == b != c:
+        return 3
+    return 1 if b == c != a else None
+
+
+def _blocks(core: nn.Module) -> list[tuple[str, nn.Module]]:
+    """The blocks, trained or frozen. A bare list of them (Twins) never runs as a module: it is opened."""
+    from src.training.xray import block_modules
+    out: list[tuple[str, nn.Module]] = []
+    for name, module in block_modules(core, frozen=True):
+        if isinstance(module, nn.ModuleList):
+            out += [(f"{name}.{i}", m) for i, m in enumerate(module)]
+        else:
+            out.append((name, module))
+    return out
+
+
 class DepthReader:
-    """Reads each block of ``core`` as it runs, between its creation and :meth:`close`. A failure
-    never reaches the forward: it stops reading and stays in ``error``."""
+    """Reads each block of ``core`` as it runs, inside a ``with``. The two readings are apart: one that
+    fails stays in ``error`` and leaves the other, and neither ever reaches the forward."""
 
     def __init__(self, core: nn.Module, head: nn.Linear | None, probabilities, n_images: int):
         self.error: Exception | None = None
         self._handles: list = []
-        try:
-            self._open(core, head, probabilities, n_images)
-        except Exception as exc:  # noqa: BLE001 — never stop the training
-            self._fail(exc)
-
-    def _open(self, core, head, probabilities, n_images) -> None:
-        from src.training.xray import _layout, block_modules
-        backbone = getattr(core, "backbone", core)
-        blocks = block_modules(core)
-        n = len(blocks)
-        self._names = [name for name, _ in blocks]
-        self._backbone, self._head, self._probabilities = backbone, head, probabilities
+        self._head, self._probabilities, self._n = head, probabilities, n_images
+        self._backbone = backbone = getattr(core, "backbone", core)
         self._prefix = int(getattr(backbone, "num_prefix_tokens", 0) or 0)
-        self._spatial = (1, 2) if _layout(core) == "nhwc" else (2, 3)
-        self._mean: list[list[torch.Tensor]] = [[] for _ in blocks]
-        self._probs: list[list[torch.Tensor]] = [[] for _ in blocks]
+        self._axis: int | None = None           # channels of the latest 4-D output
+        self._classless: set[int] = set()       # blocks that only return the class token
+        self._order: list[int] = []             # as they run, which is not always as they are listed
+        try:
+            self._blocks = _blocks(core)
+        except Exception as exc:  # noqa: BLE001 — never stop the training
+            self.error, self._blocks = exc, []
+        n = len(self._blocks)
+        self._mean: list[list[torch.Tensor]] = [[] for _ in range(n)]
+        self._probs: list[list[torch.Tensor]] = [[] for _ in range(n)]
         self._near = n > 1 and n_images <= MAX_IMAGES
         self._early = (
             n > 1 and head is not None and head.out_features * n * n_images <= MAX_VALUES
-            and all(hasattr(backbone, a) for a in ("blocks", "norm", "forward_head", "num_prefix_tokens"))
+            and all(hasattr(backbone, a) for a in ("blocks", "norm", "forward_head", "num_features"))
             and not any(getattr(backbone, a, None) for a in _CLASS_ATTENTION))
+
+    def __enter__(self) -> DepthReader:
         if self._near or self._early:
             self._handles = [m.register_forward_hook(lambda _m, _a, out, i=i: self._block(i, out))
-                             for i, (_, m) in enumerate(blocks)]
+                             for i, (_, m) in enumerate(self._blocks)]
+        return self
 
-    def _fail(self, exc: Exception) -> None:
-        self.error = self.error or exc
-        self.close()
+    def __exit__(self, *_exc) -> None:
+        for h in self._handles:
+            h.remove()
+        self._handles = []
 
     def _block(self, i: int, out) -> None:
         """A block has run. A pipelined model comes here once per micro-batch, in order."""
-        if self.error is not None:
-            return
-        try:
-            x = out[0] if isinstance(out, tuple | list) else out
-            tokens = x.dim() == 3
-            if self._near:
-                mean = x[:, self._prefix:].float().mean(1) if tokens else x.float().mean(self._spatial)
-                self._mean[i].append(mean.cpu())
-            self._early = self._early and tokens
-            if self._early:
-                self._probs[i].append(self._read(x))
-        except Exception as exc:  # noqa: BLE001 — the forward goes on
-            self._fail(exc)
+        x = out[0] if isinstance(out, tuple | list) else out
+        if i not in self._order:
+            self._order.append(i)
+        if self._near:
+            try:
+                self._keep_mean(i, x)
+            except Exception as exc:  # noqa: BLE001 — the forward goes on
+                self._near, self.error = False, self.error or exc
+        if self._early:
+            try:
+                # The head reads one width: where a block has another there is nothing to read.
+                self._early = x.dim() == 3 and x.shape[-1] == self._backbone.num_features
+                if self._early:
+                    self._probs[i].append(self._read(x))
+            except Exception as exc:  # noqa: BLE001
+                self._early, self.error = False, self.error or exc
+
+    def _keep_mean(self, i: int, x: torch.Tensor) -> None:
+        if x.dim() == 3:
+            if x.shape[1] <= self._prefix:
+                self._classless.add(i)          # CaiT's last ones: no patches to average
+                return
+            mean = x[:, self._prefix:].float().mean(1)
+        else:
+            self._axis = _channel_axis(tuple(x.shape)) or self._axis
+            if self._axis is None:
+                self._near = False              # an image that is not square: the axis is unknown
+                return
+            mean = x.float().mean((1, 2) if self._axis == 3 else (2, 3))
+        self._mean[i].append(mean.cpu())
 
     def _read(self, x: torch.Tensor) -> torch.Tensor:
         # ``forward`` and ``F.linear``, not the modules: their hooks (the monitor's own one keeps the
@@ -92,32 +131,36 @@ class DepthReader:
         z = z.to(self._head.weight.device)
         return self._probabilities(F.linear(z, self._head.weight, self._head.bias).float()).cpu()
 
-    def close(self) -> None:
-        for h in self._handles:
-            h.remove()
-        self._handles = []
-
     def arrays(self, probs: np.ndarray, targets: np.ndarray) -> dict[str, np.ndarray]:
         """The arrays for the epoch's file; empty if there was nothing to read."""
-        self.close()
-        if self.error is not None:
-            return {}
-        try:
-            return self._arrays(probs, targets)
-        except Exception as exc:  # noqa: BLE001 — never stop the training
-            self._fail(exc)
-            return {}
-
-    def _arrays(self, probs: np.ndarray, targets: np.ndarray) -> dict[str, np.ndarray]:
         out: dict[str, np.ndarray] = {}
-        if self._early and all(self._probs):
-            read = torch.stack([torch.cat(p) for p in self._probs]).numpy()
-            if read[-1].shape == probs.shape and np.abs(read[-1] - probs).max() <= SAME:
-                out["depth_probs"] = read.astype(np.float16)
-        means = [torch.cat(m).numpy() for m in self._mean] if self._near and all(self._mean) else []
-        if means and all(np.isfinite(m).all() for m in means):      # not in a run that diverged
-            like = likeness(targets)
-            out["depth_near"] = np.stack([neighbours(m, like, None).share for m in means]).astype(np.float16)
+        try:
+            if (early := self._early_answers(probs)) is not None:
+                out["depth_probs"] = early
+            if (near := self._neighbours(targets)) is not None:
+                out["depth_near"] = near
+        except Exception as exc:  # noqa: BLE001 — never stop the training
+            self.error = self.error or exc
         if out:
-            out["depth_blocks"] = np.array(self._names, dtype=str)
+            out["depth_blocks"] = np.array([self._blocks[i][0] for i in self._kept()], dtype=str)
         return out
+
+    def _kept(self) -> list[int]:
+        return [i for i in self._order if i not in self._classless]
+
+    def _early_answers(self, probs: np.ndarray) -> np.ndarray | None:
+        if not self._early or self._classless or not all(self._probs):
+            return None
+        read = torch.stack([torch.cat(self._probs[i]) for i in self._order]).numpy()
+        real = read[-1].shape == probs.shape and np.abs(read[-1] - probs).max() <= SAME
+        return read.astype(np.float16) if real else None
+
+    def _neighbours(self, targets: np.ndarray) -> np.ndarray | None:
+        kept = [self._mean[i] for i in self._kept()]
+        if not self._near or len(self._order) < len(self._blocks) or not all(kept):
+            return None
+        means = [torch.cat(m).numpy() for m in kept]
+        if not all(len(m) == self._n and np.isfinite(m).all() for m in means):     # it diverged, or they are not images
+            return None
+        like = likeness(targets)
+        return np.stack([neighbours(m, like, None).share for m in means]).astype(np.float16)

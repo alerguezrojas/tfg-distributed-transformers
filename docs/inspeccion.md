@@ -453,7 +453,7 @@ puede ocupar decenas de MB. Ficheros NumPy comprimidos (`np.savez_compressed`):
 | `loss` | `(M,)` float32 | Pérdida por muestra (BCE media por clase o entropía cruzada) |
 | `embeddings` | `(M, D)` float16 | Entrada de la última capa lineal (opcional; no en todas las épocas, ver `embeddings_every`) |
 | `depth_blocks` | `(L,)` str | Bloques de la red, en orden (con `monitor.depth`; las mismas épocas que `embeddings`) |
-| `depth_probs` | `(L, M, C)` float16 | Probabilidades que daría la cabeza tras cada bloque (solo redes de ancho constante: ViT, DeiT, EVA; [detalle](diseno_bloques.md)) |
+| `depth_probs` | `(L, M, C)` float16 | Probabilidades que daría la cabeza tras cada bloque (solo redes de ancho constante, como ViT, DeiT o EVA; [detalle](diseno_bloques.md)) |
 | `depth_near` | `(L, M)` float16 | Etiquetas que cada imagen comparte con sus 10 vecinas tras cada bloque, de 0 a 1 |
 | `cam` | `(P, h, w)` uint8 | Grad-CAM de la clase predicha, normalizado a 0-255 (opcional) |
 | `cam_class` | `(P,)` int64 | Clase explicada en cada mapa |

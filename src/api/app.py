@@ -327,7 +327,7 @@ def get_cloud(run_id: str, store: RunStore = Depends(get_store)) -> cloud_schema
     return cloud.view(_run_or_404(store, run_id))
 
 
-@router.get("/runs/{run_id}/depth", response_model=depth_schemas.DepthView,
+@router.get("/runs/{run_id}/depth",
             summary="In which block each answer is settled")
 def get_depth(run_id: str, store: RunStore = Depends(get_store)) -> depth_schemas.DepthView:
     """What the network would already answer after each block and how ordered the images are there, for

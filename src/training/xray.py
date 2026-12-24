@@ -45,12 +45,13 @@ _ACTIVATIONS = frozenset({
 
 # ── Blocks and token maps (pure: tensors in, tensors out) ─────────────────────
 
-def block_modules(core: nn.Module) -> list[tuple[str, nn.Module]]:
+def block_modules(core: nn.Module, frozen: bool = False) -> list[tuple[str, nn.Module]]:
     """The blocks of the body in depth order, named as the architecture event: ViT
     ``backbone.blocks.N``, Swin ``backbone.layers.I.blocks.J``, ResNet ``backbone.layerI.J``
-    (a stage that holds a ``blocks`` container is opened into its blocks)."""
+    (a stage that holds a ``blocks`` container is opened into its blocks). Those of a frozen
+    backbone, only with ``frozen``."""
     out: list[tuple[str, nn.Module]] = []
-    for node in describe(core)["nodes"]:
+    for node in describe(core, frozen=frozen)["nodes"]:
         if node["kind"] not in ("block", "stage"):
             continue
         module = core.get_submodule(node["id"])

@@ -10,7 +10,7 @@ que merece mirarse, en puntos de la métrica principal (de 0 a 1). Son una guía
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -28,6 +28,9 @@ WEAK_CLASS = 0.6          # the worst class against the mean of all (one in seve
 DATA_WAIT = 0.3           # share of the time waiting for data; the one of the monitor's alert
 MIN_EPOCHS = 4
 FEW = 20                  # images of a class below which its share says little
+
+# A collapse, as the alerts of the training see it (src/training/alerts.py).
+UNIFORM, FOCUSED, FLAT_RANK, MIN_RANK_DIM, LASTS = 0.99, 0.9, 2.0, 16, 5
 
 _SILENT = ("attention_uniform", "rank_collapse", "units_off")
 
@@ -54,6 +57,8 @@ class Facts:
     alerts: Sequence[dict] = field(default_factory=tuple)
     grad_clip: float | None = None
     has_monitor: bool = False
+    looked: frozenset[str] = frozenset()    # what was measured inside the network: "attention", "rank"
+    one_class: bool = False                 # a class that an image has or not
     classes: Classes | None = None
     data_wait: float | None = None
 
@@ -81,6 +86,26 @@ def _points(f: Facts) -> list[tuple[int, float]]:
 
 def _codes(f: Facts, *codes: str) -> list[dict]:
     return [a for a in f.alerts if a.get("code") in codes]
+
+
+def inside(activations: Iterable[dict]) -> tuple[frozenset[str], list[dict]]:
+    """What the ``activations`` events measured, and the blocks that ended collapsed, as alerts. The
+    training warns by itself, but only since 1.19.0: this says the same of the runs from before."""
+    entropy: dict[str, list[float]] = {}
+    rank: dict[str, list[float]] = {}
+    for ev in activations:
+        for a in ev.get("attention") or []:
+            heads = [h for h in a.get("entropy") or [] if h is not None and np.isfinite(h)]
+            if heads:
+                entropy.setdefault(a.get("id"), []).append(float(np.mean(heads)))
+        for m in ev.get("modules") or []:
+            r = m.get("eff_rank")
+            if r is not None and np.isfinite(r) and m.get("rank_dim", 0) >= MIN_RANK_DIM:
+                rank.setdefault(m.get("id"), []).append(float(r))
+    lost = [{"code": "attention_uniform", "group": k} for k, v in entropy.items()
+            if len(v) > LASTS and min(v) < FOCUSED and min(v[-LASTS:]) > UNIFORM]
+    lost += [{"code": "rank_collapse", "group": k} for k, v in rank.items() if len(v) >= LASTS and max(v[-LASTS:]) < FLAT_RANK]
+    return frozenset(n for n, seen in (("attention", entropy), ("rank", rank)) if seen), lost
 
 
 def _too_short() -> str:
@@ -121,9 +146,16 @@ def _memory(f: Facts) -> Answer:
     best_epoch, best = max(pts, key=lambda p: (p[1], -p[0]))
     fell = best - pts[-1][1]
     low_epoch, _, low = min(losses, key=lambda x: x[2])
-    last_epoch, train_end, val_end = losses[-1]
+    _, train_end, val_end = losses[-1]
     train_low = next(t for e, t, _ in losses if e == low_epoch)
     apart = val_end > 1.1 * low and train_end < train_low          # the two losses went separate ways
+    if apart and fell >= FELL and f.running:
+        return Answer("memory", WARN, ask,
+                      tr("For now, yes: since epoch {b} it keeps improving on the training images, but {m} on validation has fallen by {d}. "
+                         "The weights kept are those of epoch {b}.",
+                         "De momento sí: desde la época {b} sigue mejorando con las imágenes de entrenamiento, pero {m} en validación ha bajado {d}. "
+                         "Los pesos guardados son los de la época {b}.", b=best_epoch, m=f.metric_name, d=_f(fell)),
+                      tr("If it does not recover in a few epochs, it can be stopped.", "Si no se recupera en unas épocas, se puede parar."))
     if apart and fell >= FELL:
         return Answer("memory", WARN, ask,
                       tr("Yes, at the end: from epoch {b} on it kept improving on the training images, but {m} on validation fell by {d}. "
@@ -141,9 +173,15 @@ def _memory(f: Facts) -> Answer:
                                         "No hay señales: lo que aprende en entrenamiento le sirve también en validación."))
 
 
+def _lost(losses: Sequence[float | None]) -> bool:
+    """The loss had a value and in the last epoch it no longer does: it is not a number."""
+    known = [v is not None and bool(np.isfinite(v)) for v in losses]
+    return any(known) and not known[-1]
+
+
 def _stable(f: Facts) -> Answer:
     ask = tr("Was the training stable?", "¿Fue estable el entrenamiento?")
-    if _codes(f, "nan_loss"):
+    if _codes(f, "nan_loss") or _lost(f.train_loss) or _lost(f.val_loss):
         return Answer("stable", BAD, ask, tr("No: the loss stopped being a number, so from then on it learnt nothing.",
                                              "No: la pérdida dejó de ser un número, así que desde ahí no aprendió nada."),
                       tr("A lower learning rate, clip the gradient (training.grad_clip) or full precision.",
@@ -184,18 +222,9 @@ def _worst(c: Classes, i: int, worst: float) -> str:
     return said
 
 
-def _classes(f: Facts) -> Answer:
-    ask = tr("Does it fail at any class?", "¿Falla con alguna clase?")
-    c = f.classes
-    # Without knowing how many images there are, a class never recognised may just have none.
-    told = [] if c is None else [(r, i) for i, r in enumerate(c.recall) if r is not None and (c.support[i] >= FEW if c.support else r > 0)]
-    if c is None or len(told) < 2:
-        return Answer("classes", UNKNOWN, ask,
-                      tr("The result of each class was not saved, or there are too few images of each.",
-                         "No se guardó el resultado de cada clase, o hay muy pocas imágenes de cada una."),
-                      tr("Train with --monitor.", "Entrenar con --monitor."))
-    (worst, i), mean = min(told), float(np.mean([r for r, _ in told]))
-    said = _worst(c, i, worst)
+def _left_out(c: Classes) -> str:
+    """The classes that are not judged, said apart: never recognised and without a count, or with few images."""
+    said = ""
     never = 0 if c.support else sum(r == 0 for r in c.recall)
     if never:
         said += " " + (tr("Besides, one is never recognised, or has no images.", "Además, hay una que no reconoce nunca o que no tiene imágenes.") if never == 1 else
@@ -204,6 +233,24 @@ def _classes(f: Facts) -> Answer:
     if few:
         said += " " + (tr("One class with fewer than {f} images is left out.", "No se cuenta una clase con menos de {f} imágenes.", f=FEW) if few == 1 else
                        tr("The {n} classes with fewer than {f} images are left out.", "No se cuentan las {n} clases con menos de {f} imágenes.", n=few, f=FEW))
+    return said
+
+
+def _classes(f: Facts) -> Answer:
+    ask = tr("Does it fail at any class?", "¿Falla con alguna clase?")
+    if f.one_class:
+        return Answer("classes", UNKNOWN, ask, tr("It only tells one class: what it gets right and wrong is in Errors.",
+                                                  "Solo distingue una clase: sus aciertos y fallos están en Errores."))
+    c = f.classes
+    # Without knowing how many images there are, a class never recognised may just have none.
+    told = [] if c is None else [(r, i) for i, r in enumerate(c.recall) if r is not None and (c.support[i] >= FEW if c.support else r > 0)]
+    if c is None or len(told) < 2:
+        return Answer("classes", UNKNOWN, ask,
+                      tr("The result of each class was not saved, or there are too few images of each.",
+                         "No se guardó el resultado de cada clase, o hay muy pocas imágenes de cada una."),
+                      "" if f.has_monitor else tr("Train with --monitor.", "Entrenar con --monitor."))
+    (worst, i), mean = min(told), float(np.mean([r for r, _ in told]))
+    said = _worst(c, i, worst) + _left_out(c)
     if worst >= WEAK_CLASS * mean:
         return Answer("classes", OK, ask, said + " " + tr("The mean is {p}: none is far below.", "La media es el {p}: ninguna queda muy por debajo.", p=_pct(mean)))
     said += " " + tr("The mean is {p}.", "La media es el {p}.", p=_pct(mean))
@@ -218,10 +265,10 @@ def _classes(f: Facts) -> Answer:
 
 def _network(f: Facts) -> Answer:
     ask = tr("Does all of the network work?", "¿Trabaja toda la red?")
-    if not f.has_monitor:
-        return Answer("network", UNKNOWN, ask, tr("This run did not look inside the network.", "Este run no miró dentro de la red."),
-                      tr("Train with --monitor.", "Entrenar con --monitor."))
     silent = _codes(f, *_SILENT)
+    if not f.looked and not silent:
+        return Answer("network", UNKNOWN, ask, tr("It was not measured in this run.", "En este run no se midió."),
+                      "" if f.has_monitor else tr("Train with --monitor.", "Entrenar con --monitor."))
     if silent:
         parts = len({a.get("group") for a in silent})
         return Answer("network", WARN, ask,
@@ -230,8 +277,13 @@ def _network(f: Facts) -> Answer:
                       tr("Not all: one part of it stopped telling one piece of the image from another, or went silent.",
                          "No toda: una parte dejó de distinguir un trozo de la imagen de otro, o se apagó."),
                       tr("A lower learning rate, a longer warm-up, or a smaller network.", "Un learning rate más bajo, más warmup o una red más pequeña."))
-    return Answer("network", OK, ask, tr("Yes: no part of it went silent and the attention keeps telling pieces of the image apart.",
-                                         "Sí: ninguna parte se apagó y la atención sigue distinguiendo unos trozos de la imagen de otros."))
+    if "attention" in f.looked:
+        text = tr("Yes, as far as was measured: the attention of every block keeps telling some pieces of the image from others.",
+                  "Sí, en lo que se midió: la atención de cada bloque sigue distinguiendo unos trozos de la imagen de otros.")
+    else:
+        text = tr("Yes, as far as was measured: every block keeps giving different values to different pieces of the image.",
+                  "Sí, en lo que se midió: cada bloque sigue dando valores distintos a trozos distintos de la imagen.")
+    return Answer("network", OK, ask, text)
 
 
 def _speed(f: Facts) -> Answer:

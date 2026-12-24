@@ -45,8 +45,11 @@ En un ViT-S entrenado con DermaMNIST (época 6, 512 imágenes), las que quedan d
 
 ### Límites
 
-- La respuesta leída solo existe si todos los bloques tienen el ancho que lee la cabeza: ViT, DeiT y EVA. En Swin, ConvNeXt,
-  ResNet o EfficientNet, y en las que añaden el token de clase al final (CaiT, XCiT), solo salen los vecinos.
+- La respuesta leída solo existe si todos los bloques tienen el ancho que lee la cabeza: ViT, DeiT, EVA, Mixer y parecidas. En
+  Swin, ConvNeXt, ResNet o EfficientNet, y en las que añaden el token de clase al final (CaiT, XCiT), solo salen los vecinos.
+  Los bloques de CaiT que solo devuelven ese token no se cuentan.
+- Los vecinos necesitan saber dónde están los canales de cada bloque, y se deduce de que la imagen es cuadrada. Si no lo es, o
+  si la red devuelve otra cosa (TNT), no se guardan.
 - El monitor comprueba que leer el último bloque da las predicciones reales. Si no, no guarda la lectura.
 - Una imagen puede salir decidida muy pronto porque la respuesta por omisión de la red coincide con la final. Por eso la
   página enseña también los aciertos de cada bloque.

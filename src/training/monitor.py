@@ -350,7 +350,7 @@ class PredictionMonitor(TrainingListener):
         self._targets: torch.Tensor | None = None
         self._panel = np.zeros(0, dtype=np.int64)
         self._cam_ok = True
-        self._depth_ok = True
+        self._depth_warned = False
         self._spaced = SpacedEpochs(int(self._cfg["embeddings_every"]))
         self._selection = selection              # value the best epoch is chosen by
         self._best_value = -math.inf
@@ -482,13 +482,13 @@ class PredictionMonitor(TrainingListener):
                 if head is not None else None)
         probs, losses = [], []
         depth = (DepthReader(core, last_linear(core), self._task.probabilities, len(self._indices))
-                 if self._cfg["depth"] and self._depth_ok else None)
+                 if self._cfg["depth"] else contextlib.nullcontext())
         model.eval()
         try:
             # Same autocast as eval_epoch, so the subset's probabilities match the
             # validation ones under amp/bf16.
             autocast = getattr(self._trainer, "_autocast", None)
-            with torch.no_grad():
+            with torch.no_grad(), depth:
                 for images, y in self._loader():
                     with autocast() if autocast is not None else contextlib.nullcontext():
                         logits = model(images.to(device))
@@ -506,11 +506,7 @@ class PredictionMonitor(TrainingListener):
             if hook is not None:
                 hook.remove()
                 hook = None
-            if depth is not None:
-                arrays.update(depth.arrays(torch.cat(probs).numpy(), self._targets.numpy()))
-                if depth.error is not None:
-                    self._depth_ok = False
-                    self._warn("reading the blocks", depth.error)
+            arrays.update(self._depth_arrays(depth, torch.cat(probs)))
             if len(self._panel) and self._cam_ok:
                 arrays.update(self._cams(model, core, device, arrays["probs"]))
             t_xray = time.time()
@@ -519,14 +515,24 @@ class PredictionMonitor(TrainingListener):
         finally:
             if hook is not None:
                 hook.remove()
-            if depth is not None:
-                depth.close()
             model.train(was_training)
         arrays.update(self._full_val(val_m))
         path = self._epoch_path(epoch)
         np.savez_compressed(path, **arrays)
         self._xray_pending = (epoch, xray, xray_s) if xray is not None else None
         return path
+
+    def _depth_arrays(self, depth, probs: torch.Tensor) -> dict[str, np.ndarray]:
+        """What was read after each block. A failure is said once, with its own flag: a capture lost
+        later must still be said."""
+        if not isinstance(depth, DepthReader):
+            return {}
+        arrays = depth.arrays(probs.numpy(), self._targets.numpy())
+        if depth.error is not None and not self._depth_warned:
+            self._depth_warned = True
+            warnings.warn(f"prediction monitor: reading the blocks failed ({depth.error!r}); the "
+                          "training continues", RuntimeWarning, stacklevel=2)
+        return arrays
 
     def panel_images(self, n: int) -> tuple[torch.Tensor | None, np.ndarray]:
         """The first ``n`` images of the panel and their positions in ``monitor_set.npz``
