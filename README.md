@@ -104,13 +104,14 @@ los datasets en una órbita 3D y debajo está la lista de runs.
 | **En curso** | Entrenamientos y benchmarks en marcha, cola, trabajos y clústeres remotos |
 | **Comparar** | Runs de un mismo dataset, con el dataset y los runs elegidos en tarjetas |
 | **Lanzar** | Un entrenamiento, con su estimación y comprobaciones, o un benchmark de la máquina |
-| **Predictor** | Coste de una configuración, su error frente a runs reales y los benchmarks guardados |
+| **Predictor** | Coste de una configuración con su rango probable, su error frente a runs reales y los benchmarks guardados |
 | **Dataset** y **Modelos** | Lo que ya usa el proyecto y, en *Explorar*, lo que se puede descargar y probar |
+| **Espacio** | Lo que ocupa cada run y los pesos que se pueden borrar |
 
 | Comparar runs | Estimar antes de entrenar |
 |---|---|
 | ![Comparación de dos runs con su intervalo de confianza](docs/img/web/comparar.png) | ![Predicción de tiempo, memoria y energía de una configuración](docs/img/web/predictor.png) |
-| Dice si la diferencia entre dos modelos es significativa, qué ajustes cambiaron y cuánto costó cada uno. | Responde con una frase y enseña cuánto se ha desviado el predictor de los runs reales en esa GPU. |
+| Dice si la diferencia entre dos modelos es significativa, qué ajustes cambiaron y cuánto costó cada uno. | Responde con una frase, entre qué valores quedará el tiempo y cuánto se ha desviado de los runs reales en esa GPU. |
 | **Seguir un entrenamiento** | **Ver el modelo por dentro** |
 | ![Curvas de pérdida y métricas de un run](docs/img/web/entrenamiento.png) | ![Tiempo de cada módulo en cada bloque de un ViT durante un paso](docs/img/web/radiografia.png) |
 | Curvas, ritmo y uso de la máquina, con una reproducción época a época. | Un paso de entrenamiento real, módulo a módulo, con los tiempos medidos en la GPU. |
@@ -133,7 +134,8 @@ no intervinieron en el ajuste del tiempo. Se compara con un modelo que solo cuen
 | 1 × Tesla V100 | 8 | 30 % | **13 %** |
 
 El error crece fuera de esas condiciones: en runs largos a 768 y 1024 px en la V100 llega al 22 %,
-siempre por debajo del tiempo real. Derivación, validación y límites, en
+siempre por debajo del tiempo real. En precisión completa (fp32), el error medio es del 11 % en la 3060 Ti y en la
+T4, sin contar ConvNeXt, que tarda más de lo predicho. Derivación, validación y límites, en
 [el modelo de rendimiento](docs/performance_model.md).
 
 ### Estrategias con dos GPU
