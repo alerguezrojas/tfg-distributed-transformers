@@ -314,6 +314,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore/hub/dataset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A dataset of Hugging Face from the inside
+         * @description Its size, classes and whether a network could learn from it. Nothing is downloaded.
+         */
+        get: operations["get_dataset_api_explore_hub_dataset_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/hub/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One picture of a dataset, small
+         * @description A JPEG of up to 320 px, encoded again here: the browser never talks to Hugging Face.
+         */
+        get: operations["get_picture_api_explore_hub_picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/hub/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pictures from all along a dataset */
+        get: operations["get_samples_api_explore_hub_samples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/hub/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search datasets on Hugging Face
+         * @description Sends the text to Hugging Face. Datasets of image classification first, then others with images.
+         */
+        get: operations["search_api_explore_hub_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/explore/models": {
         parameters: {
             query?: never;
@@ -4995,6 +5072,183 @@ export interface components {
             /** Series */
             series: components["schemas"]["HistogramEpoch"][];
         };
+        /** HubClass */
+        HubClass: {
+            /**
+             * Count
+             * @description Images of the class in the split looked at; null if not published.
+             */
+            count: number | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * HubDataset
+         * @description A dataset of Hugging Face as its author describes it.
+         */
+        HubDataset: {
+            /**
+             * At Least
+             * @description Declared number of images, from; null if it does not say.
+             */
+            at_least: number | null;
+            /**
+             * At Most
+             * @description Declared number of images, up to; null if it does not say.
+             */
+            at_most: number | null;
+            /**
+             * Classification
+             * @description Its author files it under image classification.
+             */
+            classification: boolean;
+            /**
+             * Description
+             * @description The start of its card, as written by its author ('' if it has none).
+             */
+            description: string;
+            /**
+             * Downloads
+             * @description Downloads of the last month.
+             */
+            downloads: number;
+            /**
+             * Gated
+             * @description It asks for an account and for accepting its terms.
+             */
+            gated: boolean;
+            /** Id */
+            id: string;
+            /**
+             * License
+             * @description Identifier of the licence; '' if it does not declare one.
+             */
+            license: string;
+            /** Likes */
+            likes: number;
+            /** Non Commercial */
+            non_commercial: boolean;
+            /** Updated */
+            updated: string;
+            /** Url */
+            url: string;
+        };
+        /** HubDetail */
+        HubDetail: {
+            /**
+             * Bytes
+             * @description Size of its download; null if not published.
+             */
+            bytes?: number | null;
+            /**
+             * Config
+             * @description Part of the dataset looked at.
+             * @default
+             */
+            config: string;
+            /**
+             * Configs
+             * @description How many parts it has.
+             * @default 0
+             */
+            configs: number;
+            dataset: components["schemas"]["HubDataset"];
+            /**
+             * Fit
+             * @description labelled: an image and its class; choose: several columns could be the class; unlabelled: no column of classes; no_images: no column of images; gated: it asks for an account; no_viewer: it cannot be looked at.
+             * @enum {string}
+             */
+            fit: "labelled" | "choose" | "unlabelled" | "no_images" | "gated" | "no_viewer";
+            /**
+             * Labels
+             * @default []
+             */
+            labels: components["schemas"]["HubLabel"][];
+            /**
+             * Note
+             * @description What that means, in the language of the request.
+             */
+            note: string;
+            /**
+             * Partial
+             * @description The counts come from the first part of the split.
+             * @default false
+             */
+            partial: boolean;
+            /**
+             * Split
+             * @description Split the counts and the pictures come from.
+             * @default
+             */
+            split: string;
+            /**
+             * Splits
+             * @default []
+             */
+            splits: components["schemas"]["HubSplit"][];
+            /**
+             * Width
+             * @description Narrowest and widest image, in px.
+             */
+            width?: [
+                number,
+                number
+            ] | null;
+        };
+        /**
+         * HubLabel
+         * @description A column that could be what the network learns.
+         */
+        HubLabel: {
+            /** Classes */
+            classes: components["schemas"]["HubClass"][];
+            /** Column */
+            column: string;
+            /**
+             * Declared
+             * @description The dataset itself says it is a class; if not, it is a text column with few values.
+             */
+            declared: boolean;
+            /**
+             * Multi
+             * @description An image can have several.
+             */
+            multi: boolean;
+        };
+        /** HubSample */
+        HubSample: {
+            /**
+             * K
+             * @description Its picture: /api/explore/hub/picture?dataset=...&k=k&spread=true.
+             */
+            k: number;
+            /**
+             * Labels
+             * @description What each label column says of it.
+             */
+            labels: {
+                [key: string]: string;
+            };
+        };
+        /** HubSamples */
+        HubSamples: {
+            /** Samples */
+            samples: components["schemas"]["HubSample"][];
+        };
+        /** HubSearch */
+        HubSearch: {
+            /** Datasets */
+            datasets: components["schemas"]["HubDataset"][];
+            /** Text */
+            text: string;
+        };
+        /** HubSplit */
+        HubSplit: {
+            /** Images */
+            images: number;
+            /** Name */
+            name: string;
+        };
         /** ImportResult */
         ImportResult: {
             /**
@@ -9263,6 +9517,133 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExploreDatasets"];
+                };
+            };
+        };
+    };
+    get_dataset_api_explore_hub_dataset_get: {
+        parameters: {
+            query: {
+                /** @description ``owner/name`` */
+                dataset: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_picture_api_explore_hub_picture_get: {
+        parameters: {
+            query: {
+                /** @description ``owner/name`` */
+                dataset: string;
+                k?: number;
+                spread?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_samples_api_explore_hub_samples_get: {
+        parameters: {
+            query: {
+                /** @description ``owner/name`` */
+                dataset: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubSamples"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_explore_hub_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubSearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

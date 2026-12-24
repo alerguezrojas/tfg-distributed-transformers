@@ -28,7 +28,7 @@ from starlette.types import Scope
 
 from src.api import (
     benchmark_routes, case_schemas, cases, classify, classify_routes, cloud, cloud_schemas, compare, compare_schemas, comparison_routes,
-    dataset_routes, datasets, disk, error_routes, explore, explore_routes, flow, import_routes, inside, inside_schemas,
+    dataset_routes, datasets, disk, error_routes, explore, explore_hub, explore_routes, flow, import_routes, inside, inside_schemas,
     launch_routes, live_stream, model_catalog, model_routes, monitor_views, note_routes, predictor,
     predictor_routes, queue_routes, replay, report_routes, run_schemas, sweep_routes, training, training_schemas,
     xray, xray_schemas,
@@ -607,6 +607,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(dataset_routes.router)
     app.include_router(model_routes.router)
     app.include_router(explore_routes.router)
+    app.include_router(explore_hub.router)
     app.include_router(benchmark_routes.router)
     app.include_router(classify_routes.router)
     app.include_router(report_routes.router)

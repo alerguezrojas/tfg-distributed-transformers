@@ -6,15 +6,18 @@ import { Segmented } from "../ui/primitives";
  * search and whatever else the page adds. */
 export function useCatalogView() {
   const [search, setSearch] = useSearchParams();
-  const set = (key: string, value: string) => {
+  /** Several at once; ``push`` leaves the previous state one step back in the browser. */
+  const patch = (values: Record<string, string>, push = false) => {
     const next = new URLSearchParams(search);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    // A search belongs to the view it was written in.
-    if (key === "view") next.delete("q");
-    setSearch(next, { replace: key !== "view" });
+    for (const [key, value] of Object.entries(values)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setSearch(next, { replace: !push });
   };
-  return { explore: search.get("view") === "explore", text: search.get("q") ?? "", search, set };
+  // A search belongs to the view it was written in.
+  const set = (key: string, value: string) => (key === "view" ? patch({ view: value, q: "", hub: "", ds: "" }, true) : patch({ [key]: value }));
+  return { explore: search.get("view") === "explore", text: search.get("q") ?? "", search, set, patch };
 }
 
 /** What the project already has, or what there is to try. */

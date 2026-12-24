@@ -105,3 +105,69 @@ class DownloadRequest(BaseModel):
 
 class DownloadStop(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class HubDataset(BaseModel):
+    """A dataset of Hugging Face as its author describes it."""
+
+    id: str
+    description: str = Field(description="The start of its card, as written by its author ('' if it has none).")
+    downloads: int = Field(description="Downloads of the last month.")
+    likes: int
+    license: str = Field(description="Identifier of the licence; '' if it does not declare one.")
+    non_commercial: bool
+    at_least: int | None = Field(description="Declared number of images, from; null if it does not say.")
+    at_most: int | None = Field(description="Declared number of images, up to; null if it does not say.")
+    gated: bool = Field(description="It asks for an account and for accepting its terms.")
+    classification: bool = Field(description="Its author files it under image classification.")
+    updated: str
+    url: str
+
+
+class HubSearch(BaseModel):
+    text: str
+    datasets: list[HubDataset]
+
+
+class HubClass(BaseModel):
+    name: str
+    count: int | None = Field(description="Images of the class in the split looked at; null if not published.")
+
+
+class HubLabel(BaseModel):
+    """A column that could be what the network learns."""
+
+    column: str
+    multi: bool = Field(description="An image can have several.")
+    declared: bool = Field(description="The dataset itself says it is a class; if not, it is a text column with few values.")
+    classes: list[HubClass]
+
+
+class HubSplit(BaseModel):
+    name: str
+    images: int
+
+
+class HubSample(BaseModel):
+    k: int = Field(description="Its picture: /api/explore/hub/picture?dataset=...&k=k&spread=true.")
+    labels: dict[str, str] = Field(description="What each label column says of it.")
+
+
+class HubDetail(BaseModel):
+    dataset: HubDataset
+    fit: Literal["labelled", "choose", "unlabelled", "no_images", "gated", "no_viewer"] = Field(
+        description="labelled: an image and its class; choose: several columns could be the class; unlabelled: no column of "
+                    "classes; no_images: no column of images; gated: it asks for an account; no_viewer: it cannot be looked at.")
+    note: str = Field(description="What that means, in the language of the request.")
+    config: str = Field("", description="Part of the dataset looked at.")
+    configs: int = Field(0, description="How many parts it has.")
+    split: str = Field("", description="Split the counts and the pictures come from.")
+    splits: list[HubSplit] = []
+    bytes: int | None = Field(None, description="Size of its download; null if not published.")
+    width: tuple[int, int] | None = Field(None, description="Narrowest and widest image, in px.")
+    partial: bool = Field(False, description="The counts come from the first part of the split.")
+    labels: list[HubLabel] = []
+
+
+class HubSamples(BaseModel):
+    samples: list[HubSample]

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { LangProvider, setCurrentLang } from "../../i18n";
 import { ThemeProvider } from "../../lib/theme";
 import { datasetRows } from "../../test/datasetFixtures";
 import { absent, dataset, exploreDatasets, exploreModels, network } from "../../test/exploreFixtures";
+import { hubDataset, hubDetail } from "../../test/hubFixtures";
 import { launchOptions } from "../../test/launchFixtures";
 import { catalog } from "../../test/modelFixtures";
 
@@ -115,6 +116,83 @@ describe("Explore datasets", () => {
     renderAt("/datasets");
     await screen.findByRole("list", { name: "Datasets" });
     expect(screen.queryByText("TissueMNIST")).not.toBeInTheDocument();
+  });
+});
+
+describe("Datasets of Hugging Face", () => {
+  const asked = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((url) => url.includes("/hub/"));
+
+  it("sends what is written only when asked to, and shows what it finds in two groups", async () => {
+    mockApi({
+      "/api/explore/datasets": exploreDatasets(),
+      "/api/explore/hub/search": { text: "", datasets: [hubDataset(), hubDataset({ id: "bob/photos", classification: false, license: "", gated: true })] },
+    });
+    renderAt("/datasets?view=explore");
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Search datasets on Hugging Face" }), "blood");
+    expect(await screen.findByRole("heading", { name: "BloodMNIST" })).toBeInTheDocument();
+    expect(asked()).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    const filed = await screen.findByRole("list", { name: "For image classification" });
+    expect(asked()).toEqual(["/api/explore/hub/search?q=blood"]);
+    expect(within(filed).getByText("CC BY-NC 4.0, no commercial use")).toBeInTheDocument();
+    expect(within(filed).getByText("1,000 to 10,000")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Others with images" })).getByText("It asks for an account")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "BloodMNIST" })).not.toBeInTheDocument();
+  });
+
+  it("asks for one picture before the rest, and says when there are none", async () => {
+    mockApi({ "/api/explore/hub/search": { text: "", datasets: [hubDataset()] } });
+    renderAt("/datasets?view=explore&hub=flowers");
+    const card = await screen.findByRole("article");
+    const pictures = () => [...card.querySelectorAll("img")];
+    expect(pictures()).toHaveLength(1);
+    fireEvent.load(pictures()[0]!);
+    expect(pictures()).toHaveLength(4);
+    fireEvent.error(pictures()[2]!);
+    expect(pictures()).toHaveLength(3);
+    fireEvent.error(pictures()[0]!);
+    expect(within(card).getByText("No preview")).toBeInTheDocument();
+  });
+
+  it("a topic searches and a card opens the dataset; back returns to the search", async () => {
+    mockApi({
+      "/api/explore/datasets": exploreDatasets(),
+      "/api/explore/hub/search": { text: "", datasets: [hubDataset()] },
+      "/api/explore/hub/dataset": hubDetail(),
+      "/api/explore/hub/samples": { samples: [{ k: 0, labels: { label: "rose" } }, { k: 1, labels: { label: "tulip" } }] },
+    });
+    renderAt("/datasets?view=explore");
+    await userEvent.click(await screen.findByRole("button", { name: "Flowers" }));
+    await userEvent.click(await screen.findByRole("button", { name: "flowers" }));
+    expect(await screen.findByText("Yes: images with their class")).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "tulip" })).toHaveAttribute("src", "/api/explore/hub/picture?dataset=ana%2Fflowers&k=1&spread=true");
+    expect(within(screen.getByRole("list", { name: "Classes" })).getAllByRole("listitem").map((x) => x.textContent)).toEqual(["tulip900", "rose300"]);
+    expect(screen.getByText("train 1,200, test 40")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the search" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/datasets?view=explore&q=flowers&hub=flowers");
+  });
+
+  it("lets the column with the class be chosen", async () => {
+    const classes = [{ name: "f", count: 2 }, { name: "m", count: 1 }];
+    mockApi({
+      "/api/explore/hub/dataset": hubDetail({ fit: "choose", labels: [{ column: "dx", multi: false, declared: false, classes: [{ name: "nevus", count: 3 }] }, { column: "sex", multi: false, declared: false, classes }] }),
+      "/api/explore/hub/samples": { samples: [{ k: 0, labels: { dx: "nevus", sex: "f" } }] },
+    });
+    renderAt("/datasets?view=explore&ds=ana/flowers");
+    expect(await screen.findByRole("img", { name: "nevus" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "sex" }));
+    expect(screen.getByRole("img", { name: "f" })).toBeInTheDocument();
+  });
+
+  it("says why a dataset cannot be looked at and when there is no connection", async () => {
+    mockApi({ "/api/explore/hub/dataset": hubDetail({ fit: "gated", note: "Its author asks for an account.", split: "", splits: [], labels: [], bytes: null, width: null }) });
+    const first = renderAt("/datasets?view=explore&ds=ana/flowers");
+    expect(await screen.findByText("Its author asks for an account.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /See it on Hugging Face/ })).toHaveAttribute("href", "https://huggingface.co/datasets/ana/flowers");
+    first.unmount();
+    mockApi({ "/api/explore/hub/search": new Response(JSON.stringify({ detail: "Hugging Face cannot be reached" }), { status: 503 }) });
+    renderAt("/datasets?view=explore&hub=flowers");
+    expect(await screen.findByText("Hugging Face cannot be reached")).toBeInTheDocument();
   });
 });
 
