@@ -1860,7 +1860,7 @@ que se quiere predecir, y las repeticiones de una misma configuración cuentan u
 
 | Precisión | Configuraciones | Rango | Dentro | Con otra red | Sin los runs de su GPU | Con otro dataset |
 |---|---|---|---|---|---|---|
-| Mixta (tres términos) | 66 | de ×0,87 a ×1,40 | 56 de 66 | 79 % | 85 % | 65 % |
+| Mixta (tres términos) | 70 | de ×0,92 a ×1,39 | 58 de 70 | 77 % | 86 % | 64 % |
 | fp32 (MFU) | 8 | no se enseña | - | 12 % | 0 % | 0 % |
 
 Las tres últimas columnas son la comprobación: cuántas configuraciones caen dentro cuando el rango se calcula sin
@@ -1868,7 +1868,7 @@ ninguna de esa red, esa GPU o ese dataset (los de MedMNIST cuentan como uno). El
 **no** dice qué pasa con una GPU nueva: el predictor sigue calibrado en las tres.
 
 **Cuándo se enseña** (*Predictor*, *Lanzar* y `paravit estimate`): solo en precisión mixta y con configuraciones como
-las medidas, y siempre diciendo que con un dataset nuevo acierta el 65 % de las veces. En el resto se dice que no hay
+las medidas, y siempre diciendo que con un dataset nuevo acierta el 64 % de las veces. En el resto se dice que no hay
 rango:
 
 - **Otra GPU u otro reparto:** los runs son de una RTX 3060 Ti, una T4, una V100 y dos T4 con `ddp`. Las demás GPU usan
@@ -1879,12 +1879,13 @@ rango:
 
 | Opción | Runs | Medido / predicho |
 |---|---|---|
-| Inspección profunda (`--inspect grad-monitor`, `--trace deep`) | 8 | de ×1,47 a ×9,30 |
+| Inspección profunda (`--trace deep` o `--inspect` con `grad-monitor`, `batch-table` o `anomalies`) | 8 | de ×1,47 a ×9,30 |
 | `data.color_jitter` | 4 | de ×2,11 a ×2,15 |
 | `training.grad_checkpointing` | 1 | ×1,74 |
-| MatViT, que entrena todos los anchos a la vez (§10) | 6 | de ×0,73 a ×0,79 |
+| MatViT, que entrena un ancho distinto en cada paso (§10) | 6 | de ×0,73 a ×0,79 |
 
-*Lanzar* conoce esas opciones y calla el rango; *Predictor* y `paravit estimate` no las preguntan, y lo avisan.
+Tampoco hay runs con el *backbone* congelado (`model.freeze_backbone`) ni con compresión del gradiente
+(`distributed.comm_hook`). *Lanzar* conoce todas esas opciones y calla el rango; *Predictor* y `paravit estimate` no las preguntan, y lo avisan.
 
 El rango es asimétrico porque el predictor se queda corto más a menudo de lo que se pasa: en la configuración mediana,
 un 8 %.

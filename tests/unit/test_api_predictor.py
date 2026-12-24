@@ -484,9 +484,9 @@ def test_the_estimate_has_a_range_only_where_the_runs_back_one(client, precision
     if precision == "fp32":
         assert around is None
         return
-    assert around["epoch_low_s"] == pytest.approx(0.87 * answer["epoch_s"])
-    assert around["total_high_s"] == pytest.approx(1.4 * answer["total_s"])
-    assert around["setups"] == 66
+    assert around["epoch_low_s"] == pytest.approx(0.92 * answer["epoch_s"])
+    assert around["total_high_s"] == pytest.approx(1.39 * answer["total_s"])
+    assert around["setups"] == 70
 
 
 # ── Profiles ───────────────────────────────────────────────────────────────────────────────

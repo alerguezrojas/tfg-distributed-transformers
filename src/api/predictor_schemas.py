@@ -88,7 +88,8 @@ class PredictorProfile(BaseModel):
 
 class TimeRange(BaseModel):
     """Where the time will probably fall, from what the predictor got wrong on the runs already
-    trained (``src/prediction_range.py``). ``--inspect grad-monitor`` is not counted."""
+    trained (``src/prediction_range.py``). Deep inspection, ``color_jitter`` and
+    ``grad_checkpointing`` are not counted."""
 
     epoch_low_s: float
     epoch_high_s: float

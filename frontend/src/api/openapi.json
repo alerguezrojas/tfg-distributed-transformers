@@ -14915,7 +14915,7 @@
         "type": "object"
       },
       "TimeRange": {
-        "description": "Where the time will probably fall, from what the predictor got wrong on the runs already\ntrained (``src/prediction_range.py``). ``--inspect grad-monitor`` is not counted.",
+        "description": "Where the time will probably fall, from what the predictor got wrong on the runs already\ntrained (``src/prediction_range.py``). Deep inspection, ``color_jitter`` and\n``grad_checkpointing`` are not counted.",
         "properties": {
           "coverage": {
             "description": "Share of them that it is made to hold.",

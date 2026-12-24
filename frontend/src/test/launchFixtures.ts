@@ -43,7 +43,7 @@ export function launchOptions(over: Partial<LaunchOptions> = {}): LaunchOptions 
 
 export function estimateView(over: Partial<EstimateView> = {}): EstimateView {
   return {
-    skipped: "", gpu: "Tesla T4", n_gpus: 1, epoch_s: 754, total_s: 11310, total_range_s: [9048, 15834], vram_gb: 9.4, free_gb: 14.9, capacity_gb: 15, fits: true,
+    skipped: "", gpu: "Tesla T4", n_gpus: 1, epoch_s: 754, total_s: 11310, total_range_s: [9840, 15834], vram_gb: 9.4, free_gb: 14.9, capacity_gb: 15, fits: true,
     max_batch: 32, energy_wh: 190, time_error: "about 15 %", memory_error: "about 4 %", calibrated: true, basis: "three terms", notes: ["A note of the predictor."],
     advice: "", n_train: 15807, size_source: "the config's metadata", ...over,
   };

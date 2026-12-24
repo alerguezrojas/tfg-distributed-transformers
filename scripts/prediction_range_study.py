@@ -29,12 +29,14 @@ from src.prediction_range import COVERAGE, JOINT_MODELS, backed, quantile_range 
 OUT = ROOT / "docs/research/datos/error_predictor_runs.csv"
 SETUP = ("gpu", "n_gpus", "strategy", "dataset", "model", "precision", "batch_per_gpu", "img_size")
 FIELDS = ["run", *SETUP, "n_train", "throughput", "bottleneck", "uncounted", "predicted_s", "measured_s"]
-DEEP, COLOR, CHECKPOINTING, JOINT = "grad-monitor", "color_jitter", "grad_checkpointing", "joint"
+DEEP, COLOR, CHECKPOINTING, JOINT = "deep", "color_jitter", "grad_checkpointing", "joint"
+HOOKED = ("grad-monitor", "batch-table", "anomalies")          # ``--inspect`` options that hook every module
 
 
 def uncounted(run, manifest: dict, grad_checkpointing: bool) -> str:
     """What the run did that the predictor leaves out, or empty."""
-    if run.trace_mode == "deep" or DEEP in str(manifest.get("command") or ""):
+    command = str(manifest.get("command") or "")
+    if run.trace_mode == "deep" or any(option in command for option in HOOKED):
         return DEEP
     config = manifest.get("config") or {}
     if (config.get("data") or {}).get("color_jitter"):
@@ -90,8 +92,9 @@ def setups(rows: list[dict], throughput: str) -> list[dict]:
 
 
 def network(model: str) -> str:
-    """Without the tag of its weights: the same cost."""
-    return model.split(".", 1)[0]
+    """Without the tag of its weights, which costs the same; the width of a nested network (``.ffn12``) stays."""
+    base, _, tag = model.partition(".")
+    return model if tag.startswith("ffn") else base
 
 
 def left_out(found: list[dict], field: str) -> tuple[float, dict[str, tuple[int, int]]]:

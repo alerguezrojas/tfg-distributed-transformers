@@ -68,11 +68,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("Predictor page", () => {
   it("shows where the time will probably fall, and how often it did", async () => {
-    const view = estimate({ range: { epoch_low_s: 96, epoch_high_s: 168, total_low_s: 1440, total_high_s: 2520, setups: 66, coverage: 0.8, new_dataset_coverage: 0.65 } });
+    const view = estimate({ range: { epoch_low_s: 96, epoch_high_s: 168, total_low_s: 1440, total_high_s: 2520, setups: 70, coverage: 0.8, new_dataset_coverage: 0.64 } });
     mockApi({ ...API, "/api/predictor/estimate": view });
     renderAt("/predictor");
     expect(await screen.findByText("Likely range: 1.6 min to 2.8 min per epoch, 24.0 min to 42.0 min in total.")).toBeInTheDocument();
-    expect(screen.getByText(/It comes from 66 similar setups .* in 8 of every 10 .* with a new dataset, in 65 %/)).toBeInTheDocument();
+    expect(screen.getByText(/It comes from 70 similar setups .* in 8 of every 10 .* with a new dataset, in 64 %/)).toBeInTheDocument();
   });
 
   it("opens with the sentence and the four figures of the default configuration", async () => {

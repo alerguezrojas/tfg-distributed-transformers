@@ -123,12 +123,25 @@ def test_the_estimate_has_a_range_only_for_what_the_predictor_counts():
     spec = lf.build_spec(lf.FormValues("single", "configs/train.yaml", None, (0,), precision="amp"), _cfg())
     big = {**_kw(), "img_size": 512}                             # limited by the GPU, not by the disk
     est = lf.estimate(spec, **big)
-    assert est.total_range_s == pytest.approx((0.87 * est.total_s, 1.4 * est.total_s))
+    assert est.total_range_s == pytest.approx((0.92 * est.total_s, 1.39 * est.total_s))
     assert lf.estimate(spec, **_kw()).total_range_s is None
     assert lf.estimate(spec, uncounted=True, **big).total_range_s is None
-    for extra in ({"trace": "deep"}, {"inspect": ("grad-monitor",)},
-                  {"overrides": ("training.grad_checkpointing=true",)}):
-        assert lf.estimate(replace(spec, **extra), **big).total_range_s is None
+    for extra in ({"trace": "deep"}, {"inspect": ("grad-monitor",)}, {"inspect": ("model-summary", "anomalies")},
+                  {"inspect": ("batch-table",)}, {"overrides": ("training.grad_checkpointing=true",)},
+                  {"overrides": ("training.grad_checkpointing=yes",)}, {"overrides": ("training.lr=[",)}):
+        assert lf.estimate(replace(spec, **extra), **big).total_range_s is None, extra
+    plain = replace(spec, inspect=("model-summary",), overrides=("training.lr=0.0002",))
+    assert lf.estimate(plain, **big).total_range_s is not None
+
+
+@pytest.mark.parametrize("extra, expected", [
+    ("", False), ("model:\n  freeze_backbone: true", True), ("data:\n  color_jitter: 0.4", True),
+    ("training:\n  grad_checkpointing: true", True), ("distributed:\n  comm_hook: fp16", True),
+    ("distributed:\n  comm_hook: none", False)])
+def test_a_config_says_whether_it_does_work_that_is_not_predicted(tmp_path, extra, expected):
+    path = tmp_path / "c.yaml"
+    path.write_text(f"seed: 1\n{extra}\n", encoding="utf-8")
+    assert lf.config_option(path).uncounted is expected
 
 
 def test_estimate_skips_without_inputs_or_unknown_gpu():

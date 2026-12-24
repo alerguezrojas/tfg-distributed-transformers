@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Sequence
 
+import yaml
+
 from src.config_io import load_config
 from src.jobs.hardware import GpuInfo
 from src.jobs.preflight import is_taken
@@ -64,9 +66,23 @@ def _int(value) -> int | None:
 
 def _uncounted(cfg: dict) -> bool:
     """Whether the config asks for work whose time the predictor does not count."""
-    data, train, spread = (cfg.get(k) or {} for k in ("data", "training", "distributed"))
-    return bool(data.get("color_jitter") or train.get("grad_checkpointing") or train.get("freeze_backbone")
-                or spread.get("comm_hook"))
+    data, model, train, spread = (cfg.get(k) or {} for k in ("data", "model", "training", "distributed"))
+    return bool(data.get("color_jitter") or model.get("freeze_backbone") or train.get("grad_checkpointing")
+                or spread.get("comm_hook") not in (None, "none"))
+
+
+def _deep_or_uncounted(spec: JobSpec) -> bool:
+    """The same for what the form adds: every inspection but the summary hooks every module."""
+    if spec.trace == "deep" or set(spec.inspect) - {"model-summary"}:
+        return True
+    changed: dict[str, dict] = {}
+    for key, _, value in (o.partition("=") for o in spec.overrides):
+        section, _, name = key.strip().partition(".")
+        try:
+            changed.setdefault(section, {})[name] = yaml.safe_load(value)
+        except yaml.YAMLError:                                   # the form says what is wrong with it
+            return True
+    return _uncounted(changed)
 
 
 def config_option(path: Path, root: Path | None = None) -> ConfigOption | None:
@@ -386,10 +402,7 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
     limit = free_gb if free_gb is not None else capacity * USABLE_VRAM_FRACTION
     fits = p.vram_per_gpu_gb <= limit
     error, calibrated = time_error_text(gpu.name, precision, p.throughput_model)
-    # Every gradient of every batch (grad-monitor), or a config with work that is not predicted.
-    slow = uncounted or spec.trace == "deep" or "grad-monitor" in spec.inspect \
-        or any(o.lower().replace(" ", "") == "training.grad_checkpointing=true" for o in spec.overrides)
-    around = time_range(p, n_train, uncounted=slow)
+    around = time_range(p, n_train, uncounted=uncounted or _deep_or_uncounted(spec))
     return Estimate(
         gpu=gpu.name, n_gpus=n, epoch_s=p.time_per_epoch_total_s, total_s=p.time_total_s,
         vram_gb=p.vram_per_gpu_gb, free_gb=free_gb, capacity_gb=capacity, fits=fits,

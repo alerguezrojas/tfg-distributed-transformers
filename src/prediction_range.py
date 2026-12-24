@@ -22,14 +22,15 @@ from src.performance_model import THROUGHPUT_THREE_TERM, Prediction, gpu_spec
 #: Share of the setups that the range is made to hold.
 COVERAGE = 0.8
 #: What it held of the setups of a dataset left out when making it.
-NEW_DATASET_COVERAGE = 0.65
+NEW_DATASET_COVERAGE = 0.64
 #: ``(GPU, strategy, number of GPUs)`` of the runs. Another GPU gets the speed of the 3060 Ti moved by
 #: its datasheet, which on the T4 was 1.5 times too fast: its error is not the one measured here.
 MEASURED = frozenset({("RTX 3060 Ti", "single", 1), ("Tesla T4", "single", 1), ("Tesla T4", "ddp", 2),
                       ("Tesla V100", "single", 1)})
-#: Nested networks train every width at once (docs/performance_model.md, section 10): their runs took
-#: 0.73 to 0.79 times the prediction, which is for the full width alone.
-JOINT_MODELS = ("matvit_small_patch16_224",)
+#: Nested networks (``elastic.ELASTIC_NAMES``) train a different width at each step
+#: (docs/performance_model.md, section 10): their runs took 0.73 to 0.79 times the prediction, which
+#: is for the full width alone. Their ``.ffnNN`` submodels are networks like any other.
+JOINT_MODELS = ("matvit_tiny_patch16_224", "matvit_small_patch16_224", "matvit_base_patch16_224")
 #: The smallest training set of the runs, rounded down: in a tiny one the fixed costs rule.
 MIN_IMAGES = 3500
 
@@ -42,7 +43,7 @@ class RangeFit:
 
 
 #: Mixed precision (three terms): runs of 24/12/2026, ``scripts/prediction_range_study.py report``.
-MIXED_PRECISION = RangeFit(0.87, 1.40, 66)
+MIXED_PRECISION = RangeFit(0.92, 1.39, 70)
 
 
 def quantile_range(ratios: Sequence[float], coverage: float = COVERAGE) -> tuple[float, float]:
@@ -65,7 +66,7 @@ def backed(gpu: str, strategy: str, n_gpus: int, bottleneck: str, n_train: int) 
 
 def time_range(p: Prediction, n_train: int, *, uncounted: bool = False) -> RangeFit | None:
     """The range of *measured / predicted* for a prediction, or ``None`` if the runs do not back one.
-    ``uncounted``: the run will do work that the predictor leaves out (``--inspect grad-monitor``,
+    ``uncounted``: the run will do work that the predictor leaves out (deep inspection,
     ``data.color_jitter``, gradient checkpointing...)."""
     if uncounted or p.model_name in JOINT_MODELS or p.optimizer_shards > 1 \
             or p.throughput_model != THROUGHPUT_THREE_TERM:

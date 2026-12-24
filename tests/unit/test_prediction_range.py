@@ -20,10 +20,10 @@ def rows():
         return list(csv.DictReader(f))
 
 
-def _predict(precision="amp", strategy="single", gpu="RTX 3060 Ti", img=512, **kw):
+def _predict(precision="amp", strategy="single", gpu="RTX 3060 Ti", img=512, name="vit_small", **kw):
     kw.setdefault("disk_type", "nvme")                           # with a slower one the disk is the limit
-    model = spec_from_profile("vit_small", 21.8, 4.6 * (img / 224) ** 2, saved_gb_per_img=0.03 * (img / 224) ** 2)
-    return predict(strategy, "vit_small", gpu, batch=32, precision=precision, model=model, dataset_size=7433, **kw)
+    model = spec_from_profile(name, 21.8, 4.6 * (img / 224) ** 2, saved_gb_per_img=0.03 * (img / 224) ** 2)
+    return predict(strategy, name, gpu, batch=32, precision=precision, model=model, dataset_size=7433, **kw)
 
 
 def test_the_constants_are_those_of_the_runs(rows):
@@ -59,7 +59,27 @@ def test_there_is_a_range_only_where_the_runs_back_it():
 @pytest.mark.parametrize("other", [
     {"precision": "fp32"}, {"rc_measured": 300.0}, {"strategy": "pipeline", "n_gpus": 2}, {"gpu": "RTX 4090"},
     {"strategy": "ddp", "n_gpus": 2}, {"gpu": "Tesla T4", "strategy": "ddp", "n_gpus": 4},
-    {"gpu": "Tesla T4", "strategy": "ddp", "n_gpus": 2, "zero1": True}, {"disk_type": "hdd"}])
+    {"gpu": "Tesla T4", "strategy": "ddp", "n_gpus": 2, "zero1": True}, {"name": "matvit_tiny_patch16_224"}])
 def test_without_runs_like_it_there_is_no_range(other):
-    p = _predict(**other)
+    p = _predict(disk_type="ram", **other)
+    assert p.bottleneck != "io"                                  # so it is not the disk that leaves it out
     assert pr.time_range(p, 7433) is None
+
+
+def test_the_disk_as_the_limit_leaves_the_range_out():
+    p = _predict(disk_type="hdd")
+    assert p.bottleneck == "io"
+    assert pr.time_range(p, 7433) is None
+
+
+@pytest.mark.parametrize("like", [{"gpu": "Tesla T4", "strategy": "ddp", "n_gpus": 2}, {"gpu": "Tesla V100"},
+                                  {"name": "matvit_small_patch16_224.ffn12"}])
+def test_the_other_setups_of_the_runs_have_it_too(like):
+    assert pr.time_range(_predict(disk_type="ram", **like), 7433) == pr.MIXED_PRECISION
+
+
+def test_every_nested_network_is_left_out_and_its_widths_are_different_networks():
+    from src.models.elastic import ELASTIC_NAMES
+    assert set(pr.JOINT_MODELS) == set(ELASTIC_NAMES)
+    assert study.network("matvit_small_patch16_224.ffn12") == "matvit_small_patch16_224.ffn12"
+    assert study.network("vit_base_patch16_224.augreg2_in21k_ft_in1k") == "vit_base_patch16_224"
