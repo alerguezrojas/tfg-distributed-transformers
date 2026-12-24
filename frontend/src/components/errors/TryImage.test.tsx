@@ -5,7 +5,7 @@ import { Providers, createQueryClient } from "../../App";
 import type { Classification, ClassifyInfo } from "../../lib/api";
 import { TryImage } from "./TryImage";
 
-const INFO: ClassifyInfo = { reason: "", weights: "last.pt", expects: "A mosaic of 16 tissue tiles.", medical: true, max_bytes: 20 * 1024 * 1024 };
+const INFO: ClassifyInfo = { reason: "", samples: "", weights: "last.pt", expects: "A mosaic of 16 tissue tiles.", medical: true, max_bytes: 20 * 1024 * 1024 };
 const answer = (n: number): Classification => ({
   predicted: [`class ${n - 1}`],
   threshold_stored: true,

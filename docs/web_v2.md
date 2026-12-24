@@ -521,8 +521,9 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /api/runs/{run_id}/classify` | `ClassifyInfo`: `reason` (vacío si se puede), `weights` (`best.pt`, `last.pt` o, con `checkpoint.keep: all`, el `checkpoint_epoch_NNN.pt` más reciente), `expects` (qué imagen espera el modelo), `medical` y `max_bytes` |
+| `GET /api/runs/{run_id}/classify` | `ClassifyInfo`: `reason` (vacío si se puede), `weights` (`best.pt`, `last.pt` o, con `checkpoint.keep: all`, el `checkpoint_epoch_NNN.pt` más reciente), `expects` (qué imagen espera el modelo), `medical`, `max_bytes` y `samples` (por qué no se pueden explicar las muestras del monitor; vacío si se puede) |
 | `POST /api/runs/{run_id}/classify` | El cuerpo es la imagen (`Content-Type: image/png`, `image/jpeg`, `image/tiff` o `image/bmp`). Devuelve `Classification`: clase o clases predichas, probabilidad de cada una, grado esperado y umbral si proceden |
+| `POST /api/runs/{run_id}/errors/samples/{pos}/explain` | La muestra `pos` del monitor, clasificada y explicada (`Classification` con `explanation`). Sin cuerpo útil (`{}`) y con la misma guardia, `X-Paravit-Action: classify` |
 
 - Junto al selector se dice qué imagen espera el modelo, sacada de la ficha del dataset y de `data.*` del
   run (número y tamaño de las teselas del mosaico en PANDA, lado de la imagen en MedMNIST): con otra entrada
@@ -550,6 +551,12 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
   con lo que cambia la clase elegida. Es un botón aparte porque en la CPU tarda de unos segundos a minuto y medio; si
   el mapa no cabe en 90 s, `reason` lo dice y la clasificación se ve igual. El texto dice si el mapa pasa su
   comprobación ([`explicar.md`](explicar.md)).
+- **Las muestras del monitor** (*Samples*) se explican con el mismo proceso, candado y tiempos. `predict.py` vuelve a leer la
+  imagen de la validación y comprueba con la etiqueta y la miniatura de `monitor_set.npz` que es la misma. El manifiesto
+  no guarda las carpetas de los datos (`<data_root:panda>`): las pone el perfil de la máquina
+  (`for_this_machine`, `src/run_manifest.py`), y una partición propia (`data.splits`) se busca por su nombre en la
+  carpeta del dataset. El mapa va sobre la miniatura, como una capa más junto a Grad-CAM, y la página recuerda el de
+  cada muestra mientras está abierta.
 - La vista previa es una URL de objeto local (`img-src` admite `blob:` por ello). Con muchas clases se ven
   las 10 más probables. La página dice que es una predicción sobre una imagen suelta, no una evaluación, y
   en los datasets médicos, que no sirve para diagnosticar.

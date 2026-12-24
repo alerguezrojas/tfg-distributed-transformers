@@ -379,7 +379,7 @@ function CamStep({ data, runId, caseK, theCase }: BodyProps) {
   return (
     <>
       <H>{t(theCase.has_cam ? "tour.s.gradcam.title" : "tour.s.case.title")}</H>
-      <Lead>{t(theCase.has_cam ? "tour.s.gradcam.lead" : "tour.s.case.lead")}</Lead>
+      <Lead>{theCase.has_cam ? `${t("tour.s.gradcam.lead")} ${t("cam.caveat")}` : t("tour.s.case.lead")}</Lead>
       <div className="mt-5 grid max-w-lg grid-cols-3 gap-3">
         <Shot src={caseImageUrl(runId, caseK, "tissue", null)} label={t("tour.tissue")} />
         {first != null && first !== at && <Shot src={caseImageUrl(runId, caseK, "cam", first)} label={t("tour.camAt", { e: first })} />}

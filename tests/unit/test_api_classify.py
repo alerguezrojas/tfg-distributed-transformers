@@ -15,6 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 from PIL import Image
@@ -97,6 +98,7 @@ def test_the_run_gives_the_command_config_and_checkpoint_and_nothing_is_left(env
     info = client.get(f"/api/runs/{run_id}/classify").json()
     expects = info.pop("expects")
     assert "28 x 28 px colour image" in expects
+    assert info.pop("samples") == "This run has no monitored samples."
     assert info == {"reason": "", "weights": "best.pt", "medical": True, "max_bytes": classify.MAX_IMAGE_BYTES}
     image = png()
     out = send(client, run_id, image)
@@ -127,6 +129,16 @@ def test_why_a_run_cannot_classify(tmp_path, fake, config, weights, reason):
     assert reason in client.get(f"/api/runs/{run_id}/classify").json()["reason"]
     out = send(client, run_id)
     assert out.status_code == 409 and reason in out.json()["detail"] and fake == []
+
+
+def test_the_model_is_the_one_trained_even_if_the_config_names_another(env, fake):
+    client, run_id, root = env
+    file = root.joinpath("logs", "local", *FOLDER, f"run_{TS}.json")
+    manifest = json.loads(file.read_text())
+    manifest["model"] = "swin_tiny_patch4_window7_224"              # given with --model
+    file.write_text(json.dumps(manifest))
+    assert send(client, run_id).status_code == 200
+    assert fake[0]["config"]["model"] == {**CONFIG["model"], "name": "swin_tiny_patch4_window7_224"}
 
 
 def test_what_is_not_an_accepted_image_is_refused(env, fake, monkeypatch):
@@ -341,3 +353,107 @@ def test_a_binary_answer_has_the_map_of_its_negative(tmp_path):
     assert e["maps"][1]["drops"] == [[0.3, 0.0], [-0.1, 0.0]]
     file.write_text(json.dumps([{"file": "x", "grid": None}]))
     assert "paravit explain" in classify.read_explanation(file)["reason"]
+
+
+# ── The samples of the monitor ─────────────────────────────────────────────────
+
+JSON = {"X-Paravit-Action": "classify", "Content-Type": "application/json"}
+
+
+def add_monitor(root: Path, config=CONFIG, **arrays) -> Path:
+    folder = root.joinpath("logs", "local", *FOLDER, f"inspect_{TS}")
+    folder.mkdir()
+    np.savez_compressed(folder / "monitor_set.npz", **{
+        "indices": np.array([4, 7]), "targets": np.eye(7, dtype=np.uint8)[:2], "classes": np.array(list("abcdefg")),
+        "task": np.array("multiclass"), **arrays})
+    return folder
+
+
+def ask(client, run_id, pos=1, headers=JSON):
+    return client.post(f"/api/runs/{run_id}/errors/samples/{pos}/explain", content="{}", headers=headers)
+
+
+def test_a_monitored_sample_is_explained_by_its_position(env, monkeypatch):
+    client, run_id, root = env
+    folder, seen = add_monitor(root), []
+
+    def explain(setup, monitor, pos):
+        seen.append((setup.checkpoint.name, monitor, pos))
+        return {"predicted": ["b"], "classes": [{"name": "b", "probability": 1.0}]}
+
+    monkeypatch.setattr(classify, "explain_sample", explain)
+    assert client.get(f"/api/runs/{run_id}/classify").json()["samples"] == ""
+    assert ask(client, run_id).json()["predicted"] == ["b"]
+    assert seen == [("best.pt", folder, 1)]
+    assert ask(client, run_id, 2).status_code == 404
+    assert ask(client, run_id, -1).status_code == 422
+    assert ask(client, run_id, headers={**JSON, "X-Paravit-Action": "launch"}).status_code == 403
+    assert ask(_client(root, read_only=True), run_id).status_code == 403
+    assert len(seen) == 1
+
+
+def test_why_a_monitored_sample_cannot_be_explained(tmp_path, fake):
+    make_run(tmp_path, {**CONFIG, "data": {"name": "bigearthnet"}})
+    client = _client(tmp_path)
+    run_id = client.get("/api/runs").json()[0]["id"]
+    out = ask(client, run_id)
+    assert out.status_code == 409
+    assert "no monitored samples" in out.json()["detail"]
+    folder = add_monitor(tmp_path)
+    info = client.get(f"/api/runs/{run_id}/classify").json()
+    assert "not a single image file" in info["reason"]          # its samples can be read all the same
+    assert info["samples"] == ""
+    assert info["weights"] == "best.pt"
+    (folder / "monitor_set.npz").write_bytes(b"cut")
+    assert "cannot be read" in ask(client, run_id).json()["detail"]
+    assert fake == []
+
+
+def test_the_hidden_folders_of_the_manifest_are_left_to_the_machine_profile():
+    from src.machine import MachineProfile, apply_profile
+    from src.run_manifest import for_this_machine
+
+    data = {"name": "bigearthnet", "size": 28, "root": "<data_root:bigearthnet>", "splits": "<abs>/fold1.csv",
+            "metadata": "<data_root:bigearthnet.metadata>/metadata_demo.parquet"}
+    cfg = {"data": for_this_machine(data), "output": {"env": "local"}}
+    assert cfg["data"] == {"name": "bigearthnet", "size": 28, "splits": "fold1.csv", "metadata": "metadata_demo.parquet"}
+    apply_profile(cfg, MachineProfile(name="pc", env="local", data_roots={
+        "bigearthnet": {"root": "/data/s2", "metadata_dir": "/data"}}))
+    assert (cfg["data"]["root"], cfg["data"]["metadata"]) == ("/data/s2", "/data/metadata_demo.parquet")
+
+
+def test_the_real_script_explains_a_sample_of_the_validation(tmp_path, monkeypatch):
+    torch = pytest.importorskip("torch")
+    from src.models.vit import build_model
+    from src.training.monitor import thumbnails
+    from src.data.registry import dataset_spec_from_config
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    rng = np.random.default_rng(0)
+    images = rng.integers(0, 255, (9, 28, 28, 3), dtype=np.uint8)
+    (tmp_path / "data").mkdir()
+    np.savez(tmp_path / "data" / "dermamnist.npz", val_images=images, val_labels=np.arange(9)[:, None] % 7)
+    config = {**CONFIG, "data": {**CONFIG["data"], "root": str(tmp_path / "data")}}
+    folder = make_run(tmp_path, config)
+    torch.manual_seed(0)
+    model = build_model(model_name=CONFIG["model"]["name"], num_classes=7, pretrained=False)
+    torch.save({"model_state_dict": model.state_dict(), "model_name": CONFIG["model"]["name"], "epoch": 1},
+               folder / "best.pt")
+    val = dataset_spec_from_config(config).dataset(config["data"], "val")
+    shown = torch.stack([val[i][0] for i in (4, 7)])
+    monitor = add_monitor(tmp_path, targets=np.eye(7, dtype=np.uint8)[[4, 0]], thumbs=thumbnails(shown, 28))
+    client = _client(tmp_path)
+    run_id = client.get("/api/runs").json()[0]["id"]
+    out = ask(client, run_id)
+    assert out.status_code == 200, out.text
+    with torch.inference_mode():
+        expected = torch.softmax(model.eval()(shown[1:]), 1)[0]
+    assert [c["probability"] for c in out.json()["classes"]] == pytest.approx(expected.tolist(), abs=1e-3)
+    assert out.json()["explanation"]["grid"] == 7
+    shutil.rmtree(monitor)
+    add_monitor(tmp_path, targets=np.eye(7, dtype=np.uint8)[[4, 0]], thumbs=thumbnails(shown.flip(0), 28))
+    other = ask(client, run_id)
+    assert other.status_code == 500
+    assert "no es la del entrenamiento" in other.json()["detail"]
+    (tmp_path / "data" / "dermamnist.npz").unlink()
+    assert "en esta máquina no está" in ask(client, run_id).json()["detail"]

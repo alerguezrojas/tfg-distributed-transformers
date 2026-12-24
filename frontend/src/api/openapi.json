@@ -2369,6 +2369,12 @@
             "title": "Reason",
             "type": "string"
           },
+          "samples": {
+            "default": "",
+            "description": "Why the monitored samples cannot be explained; empty if they can.",
+            "title": "Samples",
+            "type": "string"
+          },
           "weights": {
             "default": "",
             "description": "Checkpoint file that will be read.",
@@ -20633,6 +20639,59 @@
         "summary": "One monitored sample: its prediction and probability by epoch",
         "tags": [
           "errors"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/errors/samples/{pos}/explain": {
+      "post": {
+        "description": "The image is read again from the validation split and checked against the label and the\nthumbnail that the monitor stored. The answer is that of the checkpoint of the run, which may\nnot be of the epoch on the page.",
+        "operationId": "explain_monitored_api_runs__run_id__errors_samples__pos__explain_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pos",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Pos",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Classification"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What the answer to a monitored sample rests on",
+        "tags": [
+          "classify"
         ]
       }
     },

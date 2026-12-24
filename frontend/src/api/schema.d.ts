@@ -1335,6 +1335,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/errors/samples/{pos}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What the answer to a monitored sample rests on
+         * @description The image is read again from the validation split and checked against the label and the
+         *     thumbnail that the monitor stored. The answer is that of the checkpoint of the run, which may
+         *     not be of the epoch on the page.
+         */
+        post: operations["explain_monitored_api_runs__run_id__errors_samples__pos__explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/errors/samples/{pos}/image": {
         parameters: {
             query?: never;
@@ -2835,6 +2857,12 @@ export interface components {
              * @description Why images cannot be classified with this run; empty if they can.
              */
             reason: string;
+            /**
+             * Samples
+             * @description Why the monitored samples cannot be explained; empty if they can.
+             * @default
+             */
+            samples: string;
             /**
              * Weights
              * @description Checkpoint file that will be read.
@@ -10760,6 +10788,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SampleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_monitored_api_runs__run_id__errors_samples__pos__explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                pos: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Classification"];
                 };
             };
             /** @description Validation Error */

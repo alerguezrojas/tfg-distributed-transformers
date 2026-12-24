@@ -1,11 +1,17 @@
-"""Probar una imagen con el checkpoint de un run (``src/api/classify.py``). La subida pasa por la
-misma guardia que Launch (``write_guard``), con cuerpo binario en vez de JSON."""
+"""Probar una imagen con el checkpoint de un run y explicar una muestra de su monitor
+(``src/api/classify.py``). Las dos pasan por la misma guardia que Launch (``write_guard``); la
+subida, con cuerpo binario en vez de JSON."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path as FilePath
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from starlette.concurrency import run_in_threadpool
 
-from src.api import classify, classify_schemas as cs
+from src.api import cases, classify, classify_schemas as cs
+from src.api.error_data import monitor_dir
 from src.api.launch_routes import get_store, write_guard
 from src.api.service import RunStore
 from src.i18n import tr
@@ -24,34 +30,23 @@ def _run(store: RunStore, run_id: str) -> RunInfo:
     return run
 
 
-def _setup(request: Request, run: RunInfo, store: RunStore) -> classify.Setup:
-    return classify.setup_of(run, store.root, request.app.state.predictor.profiles.catalog())
+def _setup(request: Request, run: RunInfo, store: RunStore, loose: bool = True) -> classify.Setup:
+    return classify.setup_of(run, store.root, request.app.state.predictor.profiles.catalog(), loose=loose)
 
 
-@router.get("/runs/{run_id}/classify", response_model=cs.ClassifyInfo,
-            summary="Whether images can be classified with a run")
-def get_classify(run_id: str, request: Request, store: RunStore = Depends(get_store)) -> cs.ClassifyInfo:
+def _sample_setup(request: Request, run: RunInfo, store: RunStore) -> tuple[classify.Setup, FilePath]:
+    """What explaining a monitored sample needs. Raises ``classify.Unavailable``."""
+    monitor = monitor_dir(run, store.state(run), store.root)
+    if monitor is None:
+        raise classify.Unavailable(tr("This run has no monitored samples.", "Este run no tiene muestras del monitor."))
+    return _setup(request, run, store, loose=False), monitor
+
+
+@contextmanager
+def _as_http() -> Iterator[None]:
+    """The errors of ``classify`` as answers of the API."""
     try:
-        setup = _setup(request, _run(store, run_id), store)
-    except classify.Unavailable as err:
-        return cs.ClassifyInfo(reason=str(err), max_bytes=classify.MAX_IMAGE_BYTES)
-    return cs.ClassifyInfo(reason="", weights=setup.checkpoint.name, expects=setup.expects, medical=setup.dataset not in classify.NOT_MEDICAL,
-                           max_bytes=classify.MAX_IMAGE_BYTES)
-
-
-@router.post("/runs/{run_id}/classify", response_model=cs.Classification, summary="Classify one image",
-             dependencies=[Depends(write_guard("classify", content_types=classify.CONTENT_TYPES))],
-             openapi_extra={"requestBody": {"required": True, "content": {
-                 kind: {"schema": {"type": "string", "format": "binary"}} for kind in classify.CONTENT_TYPES}}})
-async def classify_image(run_id: str, request: Request, explain: bool = False,
-                         store: RunStore = Depends(get_store)) -> cs.Classification:
-    """The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.
-    With ``explain`` it also covers the image part by part to see what held up the answer."""
-    run = _run(store, run_id)
-    data = await request.body()
-    try:
-        setup = await run_in_threadpool(_setup, request, run, store)
-        answer = await run_in_threadpool(classify.classify, setup, data, explain)
+        yield
     except classify.Unavailable as err:
         raise HTTPException(status_code=409, detail=str(err)) from err
     except classify.BadImage as err:
@@ -66,4 +61,62 @@ async def classify_image(run_id: str, request: Request, explain: bool = False,
             "La clasificación pasó de {s} s y se detuvo.", s=classify.TIMEOUT_S)) from err
     except classify.Failed as err:
         raise HTTPException(status_code=500, detail=str(err)) from err
+
+
+@router.get("/runs/{run_id}/classify", response_model=cs.ClassifyInfo,
+            summary="Whether images can be classified with a run")
+def get_classify(run_id: str, request: Request, store: RunStore = Depends(get_store)) -> cs.ClassifyInfo:
+    run = _run(store, run_id)
+    info = cs.ClassifyInfo(reason="", max_bytes=classify.MAX_IMAGE_BYTES)
+    try:
+        setup, _ = _sample_setup(request, run, store)
+        info.weights, info.medical = setup.checkpoint.name, setup.dataset not in classify.NOT_MEDICAL
+    except classify.Unavailable as err:
+        info.samples = str(err)
+    try:
+        setup = _setup(request, run, store)
+    except classify.Unavailable as err:
+        info.reason = str(err)
+        return info
+    info.weights, info.medical = setup.checkpoint.name, setup.dataset not in classify.NOT_MEDICAL
+    info.expects = setup.expects
+    return info
+
+
+@router.post("/runs/{run_id}/classify", response_model=cs.Classification, summary="Classify one image",
+             dependencies=[Depends(write_guard("classify", content_types=classify.CONTENT_TYPES))],
+             openapi_extra={"requestBody": {"required": True, "content": {
+                 kind: {"schema": {"type": "string", "format": "binary"}} for kind in classify.CONTENT_TYPES}}})
+async def classify_image(run_id: str, request: Request, explain: bool = False,
+                         store: RunStore = Depends(get_store)) -> cs.Classification:
+    """The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.
+    With ``explain`` it also covers the image part by part to see what held up the answer."""
+    run = _run(store, run_id)
+    data = await request.body()
+    with _as_http():
+        setup = await run_in_threadpool(_setup, request, run, store)
+        answer = await run_in_threadpool(classify.classify, setup, data, explain)
     return cs.Classification(**answer)
+
+
+@router.post("/runs/{run_id}/errors/samples/{pos}/explain", response_model=cs.Classification,
+             summary="What the answer to a monitored sample rests on",
+             dependencies=[Depends(write_guard("classify"))])
+def explain_monitored(run_id: str, request: Request, pos: int = Path(ge=0),
+                      store: RunStore = Depends(get_store)) -> cs.Classification:
+    """The image is read again from the validation split and checked against the label and the
+    thumbnail that the monitor stored. The answer is that of the checkpoint of the run, which may
+    not be of the epoch on the page."""
+    run = _run(store, run_id)
+    with _as_http():
+        setup, monitor = _sample_setup(request, run, store)
+        stored = cases._monitor(monitor)
+        if stored is None:
+            raise classify.Unavailable(tr("The samples of the monitor cannot be read.",
+                                          "No se pueden leer las muestras del monitor."))
+        n = len(stored.indices)
+        if pos >= n:
+            raise HTTPException(status_code=404, detail=tr("Sample {p} is not in the monitor set (0-{n})",
+                                                           "La muestra {p} no está en el conjunto del monitor (0-{n})",
+                                                           p=pos, n=n - 1))
+        return cs.Classification(**classify.explain_sample(setup, monitor, pos))

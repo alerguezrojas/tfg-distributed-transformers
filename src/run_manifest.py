@@ -86,6 +86,21 @@ def anonymize_paths(cfg: Any, roots: Mapping[str, str | Iterable[str]] | None = 
     return walk(cfg)
 
 
+def for_this_machine(data_cfg: Mapping) -> dict:
+    """The ``data`` section of a manifest as a config of this machine: a hidden folder goes, for the
+    machine profile to fill it, and of a hidden file (``<data_root:bigearthnet.metadata>/x.parquet``,
+    ``<abs>/splits.csv``) stays its name, which the profile or the dataset place in its folder."""
+    out = {}
+    for key, value in data_cfg.items():
+        if isinstance(value, str) and value.startswith("<"):
+            _, _, value = value.partition("/")
+            value = value.rsplit("/", 1)[-1]
+            if not value:
+                continue
+        out[key] = value
+    return out
+
+
 def anonymize_argv(argv: Iterable[str], roots: Mapping[str, str | Iterable[str]] | None = None,
                    home: str | None = None) -> list[str]:
     """Each argument anonymised as in ``anonymize_paths``; ``key=/path`` (``--set

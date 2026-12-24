@@ -78,7 +78,7 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
               />
               <p className="mt-2.5 text-[13px] leading-5 text-ink-2">
                 {shown === "cam"
-                  ? t("case.capCam", { epoch })
+                  ? `${t("case.capCam", { epoch })} ${t("cam.caveat")}`
                   : set.image_source === "dataset"
                     ? t("case.capDataset")
                     : t("case.capMonitor")}
