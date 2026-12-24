@@ -62,7 +62,7 @@ def likeness(labels: np.ndarray) -> np.ndarray:
     return np.where(either > 0, both / np.maximum(either, 1), 1.0)
 
 
-def _mean(share: np.ndarray, classes: np.ndarray | None) -> float:
+def mean_share(share: np.ndarray, classes: np.ndarray | None) -> float:
     """Mean over the images, or over the classes, so that a big one does not decide the figure."""
     if classes is None:
         return float(share.mean())
@@ -72,7 +72,7 @@ def _mean(share: np.ndarray, classes: np.ndarray | None) -> float:
 def chance(like: np.ndarray, classes: np.ndarray | None) -> float:
     """What :attr:`Neighbours.score` would be with neighbours taken at random."""
     m = len(like)
-    return _mean((like.sum(axis=1) - np.diag(like)) / (m - 1), classes)
+    return mean_share((like.sum(axis=1) - np.diag(like)) / (m - 1), classes)
 
 
 def neighbours(embeddings: np.ndarray, like: np.ndarray, classes: np.ndarray | None, k: int = K) -> Neighbours:
@@ -85,7 +85,7 @@ def neighbours(embeddings: np.ndarray, like: np.ndarray, classes: np.ndarray | N
     k = min(k, len(x) - 1)
     near = np.argpartition(dist, k - 1, axis=1)[:, :k]
     share = np.take_along_axis(like, near, axis=1).mean(axis=1)
-    return Neighbours(share, _mean(share, classes), [] if classes is None else _mixed(near, classes))
+    return Neighbours(share, mean_share(share, classes), [] if classes is None else _mixed(near, classes))
 
 
 def _mixed(near: np.ndarray, classes: np.ndarray, top: int = 3) -> list[tuple[int, int, float, float]]:

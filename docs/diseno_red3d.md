@@ -120,7 +120,7 @@ captura) y ViT-B `22122026_193833`.
 
 ## 6. La vista
 
-En *Dentro del modelo*, modo **Red en 3D**, solo si el run tiene fotos. Se dibuja con
+En *Dentro del modelo*, *Cómo funciona* → **En 3D**, solo si el run tiene fotos. Se dibuja con
 [three.js](https://github.com/mrdoob/three.js) (MIT), en un fichero aparte que solo se descarga al
 abrirla.
 

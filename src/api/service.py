@@ -258,6 +258,11 @@ def _has_cloud(run: RunInfo) -> bool:
     return has_cloud(run)
 
 
+def _has_depth(run: RunInfo) -> bool:
+    from src.api.depth import has_depth
+    return has_depth(run)
+
+
 def _has_flow(run: RunInfo) -> bool:
     from src.api.flow import has_flow      # lazy, like the x-ray below
     return has_flow(run)
@@ -644,7 +649,7 @@ class RunStore:
             git_commit=commit, git_dirty=dirty,
             gpus_used=gpu_count(run),
             has_layers=bool(state and (state.layers or state.activations)),
-            has_xray=_has_xray(run), has_flow=_has_flow(run), has_cloud=_has_cloud(run),
+            has_xray=_has_xray(run), has_flow=_has_flow(run), has_cloud=_has_cloud(run), has_depth=_has_depth(run),
             live=live_progress(state, s.state == "running"))
 
     def _val_metrics(self, run: RunInfo, epochs: list[int],

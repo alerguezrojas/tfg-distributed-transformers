@@ -326,7 +326,7 @@ describe("Run page", () => {
       "/api/runs/01122026_100000": { ...runDetail(), has_layers: false },
       "/api/runs/01122026_100000/alerts": { ...runAlerts(), alerts: [], summary: [] },
     });
-    renderAt("/runs/01122026_100000/inside");
+    renderAt("/runs/01122026_100000/inside?mode=bench");
     expect(await screen.findByText(/trained without the monitor/)).toBeInTheDocument();
     expect(screen.getAllByRole("tab")).toHaveLength(1);
     expect(await screen.findByText("No alerts in this run.")).toBeInTheDocument();

@@ -37,6 +37,9 @@ class EpochData:
     val_probs: np.ndarray | None = None     # (N, C) float16
     val_targets: np.ndarray | None = None   # (N, C) uint8
     threshold: float | None = None
+    depth_blocks: list[str] | None = None   # (L,) blocks of the body, in depth order
+    depth_probs: np.ndarray | None = None   # (L, M, C) float16: the answer read after each block
+    depth_near: np.ndarray | None = None    # (L, M) float16: labels shared with the neighbours
 
 
 def _read(path: Path, required: tuple[str, ...]) -> dict[str, np.ndarray]:
@@ -75,7 +78,9 @@ def load_epoch(directory, epoch: int) -> EpochData:
                      embeddings=d.get("embeddings"), cam=d.get("cam"),
                      cam_class=d.get("cam_class"), val_probs=d.get("val_probs"),
                      val_targets=d.get("val_targets"),
-                     threshold=None if threshold is None else float(threshold))
+                     threshold=None if threshold is None else float(threshold),
+                     depth_blocks=[str(b) for b in d["depth_blocks"]] if "depth_blocks" in d else None,
+                     depth_probs=d.get("depth_probs"), depth_near=d.get("depth_near"))
 
 
 def load_groups(directory, n: int | None = None) -> dict[str, np.ndarray] | None:

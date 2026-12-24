@@ -4881,6 +4881,270 @@
         "title": "Deleted",
         "type": "object"
       },
+      "DepthEpoch": {
+        "properties": {
+          "block": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`[image]`: block at which its answer is settled, from 1.",
+            "title": "Block"
+          },
+          "correct": {
+            "default": [],
+            "description": "`[image]`: whether its final answer is right.",
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Correct",
+            "type": "array"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "half": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First block with half of the answers settled, from 1.",
+            "title": "Half"
+          },
+          "near": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`[block]`: labels each image has in common with its neighbours, from 0 to 1, on the mean of its patches.",
+            "title": "Near"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`[block]`: fraction of images whose answer at that block is right.",
+            "title": "Right"
+          },
+          "settled": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`[block]`: fraction of images whose answer is already the final one and no later block changes. `null` if the network cannot be read early.",
+            "title": "Settled"
+          }
+        },
+        "required": [
+          "epoch"
+        ],
+        "title": "DepthEpoch",
+        "type": "object"
+      },
+      "DepthView": {
+        "description": "What the network already knows after each block (docs/diseno_bloques.md).",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "blocks": {
+            "default": [],
+            "description": "Blocks of the body in depth order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What `near` would be with random neighbours.",
+            "title": "Chance"
+          },
+          "epochs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DepthEpoch"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "group": {
+            "default": [],
+            "description": "`[image]`: its true class, index in `groups`.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Group",
+            "type": "array"
+          },
+          "groups": {
+            "default": [],
+            "description": "The classes of the dataset, then `multiple` and `none`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "k": {
+            "default": 0,
+            "description": "Neighbours of each image that are looked at.",
+            "title": "K",
+            "type": "integer"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "DepthView",
+        "type": "object"
+      },
+      "Diagnosis": {
+        "properties": {
+          "answers": {
+            "description": "What to look at first goes first.",
+            "items": {
+              "$ref": "#/components/schemas/DiagnosisAnswer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "answers"
+        ],
+        "title": "Diagnosis",
+        "type": "object"
+      },
+      "DiagnosisAnswer": {
+        "properties": {
+          "advice": {
+            "default": "",
+            "description": "What to do about it; empty if nothing.",
+            "title": "Advice",
+            "type": "string"
+          },
+          "level": {
+            "description": "bad: it spoilt the run; warn: worth a look; ok: nothing to do; unknown: the run did not save what it takes.",
+            "enum": [
+              "bad",
+              "warn",
+              "ok",
+              "unknown"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "text": {
+            "description": "The answer, with the figures of this run.",
+            "title": "Text",
+            "type": "string"
+          },
+          "topic": {
+            "enum": [
+              "epochs",
+              "memory",
+              "stable",
+              "classes",
+              "network",
+              "speed",
+              "test"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "level",
+          "question",
+          "text"
+        ],
+        "title": "DiagnosisAnswer",
+        "type": "object"
+      },
       "DiskCompact": {
         "properties": {
           "freed_bytes": {
@@ -13136,6 +13400,12 @@
             "title": "Has Cloud",
             "type": "boolean"
           },
+          "has_depth": {
+            "default": false,
+            "description": "The run saved what the network knows after each block (see /depth).",
+            "title": "Has Depth",
+            "type": "boolean"
+          },
           "has_flow": {
             "default": false,
             "description": "The run recorded the network in motion (see /flow).",
@@ -20630,6 +20900,92 @@
           }
         },
         "summary": "The monitored images as a cloud that moves during training",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/depth": {
+      "get": {
+        "description": "What the network would already answer after each block and how ordered the images are there, for\nthe epochs that keep it. Runs from before it was saved: 200 with ``available: false``.",
+        "operationId": "get_depth_api_runs__run_id__depth_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepthView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "In which block each answer is settled",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/diagnosis": {
+      "get": {
+        "description": "Did it need more training, does it learn by heart, was it stable, which class fails... with what to do.",
+        "operationId": "get_diagnosis_api_runs__run_id__diagnosis_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnosis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What went well and wrong, question by question",
         "tags": [
           "runs"
         ]

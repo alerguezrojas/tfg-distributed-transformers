@@ -1,3 +1,4 @@
+import { t as tr } from "../../i18n";
 import type { CloudView } from "../api";
 import { rampAt, themeFor } from "../charts";
 import { decode } from "../net3d/data";
@@ -42,6 +43,13 @@ export function readCloud(v: CloudView): Cloud {
 }
 
 /** The true class of an image as an index in ``groups`` (the last one is "none", the one before "multiple"). */
+/** The name of a group as it is read: a class, several, none or, when there is only one, not that one. */
+export function groupName(c: Pick<Cloud, "groups" | "binary">, g: number): string {
+  const classes = c.groups.length - 2;
+  if (c.binary && g > classes) return tr("cloud.not", { name: c.groups[0]! });
+  return g < classes ? c.groups[g]! : tr(g === classes ? "emb.multiple" : "emb.noLabel");
+}
+
 export const groupOf = (c: Pick<Cloud, "labels" | "groups">, i: number): number => {
   const mine = c.labels[i]!;
   return mine.length === 1 ? mine[0]! : c.groups.length - (mine.length ? 2 : 1);

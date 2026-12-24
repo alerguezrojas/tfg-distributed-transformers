@@ -3,10 +3,14 @@ import { useOutletContext, useSearchParams } from "react-router-dom";
 import { InsideSection } from "../components/InsideSection";
 import { CLOUD_ONLY_PARAMS } from "../components/inside/cloudParams";
 import { NET_ONLY_PARAMS } from "../components/inside/netParams";
+import { DEPTH_ONLY_PARAMS } from "../components/inside/depthParams";
+import { DepthView } from "../components/inside/DepthView";
+import { DiagnosisView } from "../components/inside/DiagnosisView";
 import { InsideTour } from "../components/inside/InsideTour";
 import { XRAY_ONLY_PARAMS, XrayView } from "../components/inside/XrayView";
 import { Page } from "../components/Layout";
 import { useT } from "../i18n";
+import type { MessageKey } from "../i18n/en";
 import { PageHead, Segmented } from "../components/ui/primitives";
 import type { RunDetail } from "../lib/api";
 import { cn } from "../lib/utils";
@@ -15,30 +19,54 @@ import { cn } from "../lib/utils";
 const Cloud3D = lazy(() => import("../components/inside/Cloud3D").then((m) => ({ default: m.Cloud3D })));
 const Net3D = lazy(() => import("../components/inside/Net3D").then((m) => ({ default: m.Net3D })));
 
-type Mode = "cloud" | "net" | "tour" | "bench" | "xray";
+/** The three sections of the page and the views of each one, in the order they are offered. ``?mode=`` keeps the view. */
+const SECTIONS = {
+  learns: ["cloud"],
+  works: ["net", "tour", "depth", "xray"],
+  diagnosis: ["answers", "bench"],
+} as const;
+type SectionId = keyof typeof SECTIONS;
+type Mode = (typeof SECTIONS)[SectionId][number];
+const IDS = Object.keys(SECTIONS) as SectionId[];
 
-/** "Inside the model": the cloud of images that shows how it learns (the entry, when the run saved their
- * vectors), the network in 3D (``?mode=net``, if it was recorded), a guided tour of what the monitor measured
- * in it (``?mode=tour``; the entry of the other runs), a workbench with
- * metric, epoch and block linked, followed by every view of the per-layer study, and, when the run
- * has a radiograph, the X-ray mode (``?mode=xray``). Old links with ``?tab=`` open the workbench on
- * that view. */
+/** Title and lead of the page in each view. */
+const HEAD: Record<Mode, [MessageKey, MessageKey]> = {
+  cloud: ["cloud.title", "cloud.lead"],
+  net: ["net.title", "net.lead"],
+  tour: ["tour.title", "tour.lead"],
+  depth: ["insidepage.title", "depth.lead"],
+  xray: ["insidepage.title", "xray.lead"],
+  answers: ["insidepage.title", "diag.lead"],
+  bench: ["insidepage.title", "insidepage.lead"],
+};
+
+function modeAsked(params: URLSearchParams): string | null {
+  const asked = params.get("mode");
+  if (asked !== "xray" && params.has("tab")) return "bench";
+  if (asked) return asked;
+  // Links to a step of the network from before the cloud have no mode.
+  return [...NET_ONLY_PARAMS, "sample", "block", "head"].some((k) => params.has(k)) ? "net" : null;
+}
+
+/** "Inside the model", in three sections: how it learns (the cloud of images, if the run saved their vectors), how it
+ * works (the network in 3D, step by step, in which block it decides and the X-ray of a real step) and the diagnosis (what went well and wrong,
+ * with every measure layer by layer behind it). Old links with ``?tab=`` open the layers on that view. */
 export function RunInside() {
   const detail = useOutletContext<RunDetail>();
   const t = useT();
   const [params, setParams] = useSearchParams();
   const id = detail.run.id;
   const best = detail.verdict.best_epoch ?? null;
-  const xray = detail.has_xray;
-  const asked = params.get("mode");
-  const net = detail.has_flow;
-  const cloud = detail.has_cloud;
-  const entry: Mode = cloud ? "cloud" : net ? "net" : "tour";
-  const has: Record<string, boolean> = { cloud, net, xray, tour: true, bench: true };
-  // Links to a step of the network from before the cloud have no mode; the ones with ``tab``, neither.
-  const step = [...NET_ONLY_PARAMS, "sample", "block", "head"].some((k) => params.has(k));
-  const wanted = asked === "xray" && xray ? "xray" : params.has("tab") ? "bench" : (asked ?? (step ? "net" : entry));
-  const mode = has[wanted] ? (wanted as Mode) : entry;
+  const has: Record<Mode, boolean> = {
+    cloud: detail.has_cloud, net: detail.has_flow, tour: detail.has_layers, depth: detail.has_depth, xray: detail.has_xray, answers: true, bench: true,
+  };
+  const entry: Mode = has.cloud ? "cloud" : "answers";
+  const asked = modeAsked(params);
+  const mode: Mode = asked != null && asked in has && has[asked as Mode] ? (asked as Mode) : entry;
+  const viewsOf = (s: SectionId): Mode[] => SECTIONS[s].filter((m) => has[m]);
+  const section = IDS.find((s) => (SECTIONS[s] as readonly Mode[]).includes(mode)) ?? "diagnosis";
+  const sections = IDS.filter((s) => viewsOf(s).length > 0);
+  const views = viewsOf(section);
   // The scroll goes back to the top by itself when the mode changes (useScrollRestoration).
   const setMode = (m: Mode) => {
     setParams(
@@ -46,6 +74,7 @@ export function RunInside() {
         const next = new URLSearchParams(prev);
         if (m !== "xray") for (const k of XRAY_ONLY_PARAMS) next.delete(k);
         if (m !== "cloud") for (const k of CLOUD_ONLY_PARAMS) next.delete(k);
+        if (m !== "depth") for (const k of DEPTH_ONLY_PARAMS) next.delete(k);
         if (m !== "net") for (const k of NET_ONLY_PARAMS) next.delete(k);
         if (m !== entry) next.set("mode", m);
         else next.delete("mode");
@@ -55,45 +84,61 @@ export function RunInside() {
       { replace: true },
     );
   };
+  const [title, lead] = HEAD[mode];
 
   return (
     <Page className={cn("flex flex-col", mode === "net" || mode === "cloud" ? "max-w-none gap-3" : "gap-4")}>
       <PageHead
-        title={t(mode === "cloud" ? "cloud.title" : mode === "net" ? "net.title" : mode === "tour" && detail.has_layers ? "tour.title" : "insidepage.title")}
-        help={t(mode === "cloud" ? "cloud.lead" : mode === "net" ? "net.lead" : mode === "xray" ? "xray.lead" : mode === "tour" && detail.has_layers ? "tour.lead" : "insidepage.lead")}
-        tabs={(detail.has_layers || xray || net || cloud) && (
+        title={t(title)}
+        help={t(lead)}
+        tabs={sections.length > 1 && (
           <Segmented
             look="tabs"
-            label={t("inside.mode")}
-            options={[
-              ...(cloud ? [{ value: "cloud" as const, label: t("inside.mode.cloud") }] : []),
-              ...(net ? [{ value: "net" as const, label: t("inside.mode.net") }] : []),
-              { value: "tour", label: t("inside.mode.tour") },
-              { value: "bench", label: t("inside.mode.bench") },
-              ...(xray ? [{ value: "xray" as const, label: t("inside.mode.xray") }] : []),
-            ]}
-            value={mode}
-            onChange={setMode}
+            label={t("inside.sections")}
+            options={sections.map((s) => ({ value: s, label: t(`inside.section.${s}`) }))}
+            value={section}
+            onChange={(s) => setMode(viewsOf(s)[0] ?? "answers")}
           />
         )}
       />
-      {mode === "cloud" ? (
-        <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("cloud.what") })}</p>}>
-          <Cloud3D runId={id} />
-        </Suspense>
-      ) : mode === "net" ? (
-        <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("net.what") })}</p>}>
-          <Net3D runId={id} />
-        </Suspense>
-      ) : mode === "xray" ? (
-        <XrayView runId={id} bestEpoch={best} />
-      ) : !detail.has_layers ? (
-        <InsideSection runId={id} hasLayers={false} />
-      ) : mode === "tour" ? (
-        <InsideTour runId={id} bestEpoch={best} onBench={() => setMode("bench")} />
-      ) : (
-        <InsideSection runId={id} hasLayers bestEpoch={best} />
+      {views.length > 1 && (
+        <Segmented
+          className="self-start"
+          label={t("inside.mode")}
+          options={views.map((m) => ({ value: m, label: t(`inside.mode.${m}`) }))}
+          value={mode}
+          onChange={setMode}
+        />
       )}
+      <Body mode={mode} detail={detail} best={best} onBench={() => setMode("bench")} runId={id} />
     </Page>
   );
+}
+
+function Body({ mode, detail, runId, best, onBench }: { mode: Mode; detail: RunDetail; runId: string; best: number | null; onBench: () => void }) {
+  const t = useT();
+  switch (mode) {
+    case "cloud":
+      return (
+        <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("cloud.what") })}</p>}>
+          <Cloud3D runId={runId} />
+        </Suspense>
+      );
+    case "net":
+      return (
+        <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("net.what") })}</p>}>
+          <Net3D runId={runId} />
+        </Suspense>
+      );
+    case "xray":
+      return <XrayView runId={runId} bestEpoch={best} />;
+    case "tour":
+      return <InsideTour runId={runId} bestEpoch={best} onBench={onBench} />;
+    case "depth":
+      return <DepthView runId={runId} />;
+    case "answers":
+      return <DiagnosisView runId={runId} />;
+    case "bench":
+      return <InsideSection runId={runId} hasLayers={detail.has_layers} bestEpoch={best} />;
+  }
 }
