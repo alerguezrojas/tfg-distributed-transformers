@@ -23,6 +23,7 @@ from src.api import run_schemas
 from src.api.best import best_by_dataset, primary_name, top_runs
 from src.api.profiles import ProfileStore
 from src.api.service import RunStore, state_label
+from src.data import hf_store
 from src.data.cards import DatasetCard, card_of
 from src.explore.local import DATASET_BYTES
 from src.i18n import fmt_int, pct, tr
@@ -102,6 +103,9 @@ _GRAY = ("An image of 28 x 28 px by default (up to 224 px), grayscale",
          "Una imagen de 28 x 28 px por omisión (hasta 224 px), en escala de grises")
 _RGB = ("An image of 28 x 28 px by default (up to 224 px), RGB",
         "Una imagen de 28 x 28 px por omisión (hasta 224 px), en RGB")
+
+_HUB = ("An image reduced to 256 px on its short side at most, RGB",
+        "Una imagen reducida a 256 px en su lado corto como mucho, en RGB")
 
 _LOSS_NOTE = {
     "multilabel": ("; focal loss is optional", "; la pérdida focal es opcional"),
@@ -341,7 +345,8 @@ class DatasetCatalog:
             sizes=sizes, size_source=size_source, external=card.external,
             facts=self._facts(info, card, data), links=_links(card), data=data,
             distribution=self._distribution(info, card, found),
-            examples=self._example_list(info, card, found, images), copies=_copies(name),
+            examples=self._example_list(info, card, found, images),
+            copies=_copies(name), origin=_origin(hf_store.read_meta(name, found.layout.root)),
             runs=self._runs(info, rows))
 
     def _facts(self, info: Info, card: DatasetCard, data: ds.DatasetData) -> list[ds.DatasetFact]:
@@ -355,7 +360,7 @@ class DatasetCatalog:
         if card.providers:
             names = ", ".join(_PROVIDER_NAMES.get(p, p) for p in card.providers)
             out.append(ds.DatasetFact(key="providers", label=tr("Hospitals", "Hospitales"), value=names))
-        sample = _SAMPLES.get(info.name) or (_RGB if info.in_channels == 3 else _GRAY)
+        sample = _SAMPLES.get(info.name) or (_HUB if hf_store.is_hub(info.name) else _RGB if info.in_channels == 3 else _GRAY)
         out.append(ds.DatasetFact(key="sample", label=tr("A sample", "Una muestra"), value=tr(*sample)))
         out.append(ds.DatasetFact(
             key="input", label=tr("Model input", "Entrada del modelo"),
@@ -422,7 +427,7 @@ class DatasetCatalog:
         what = {
             "bigearthnet": "metadata.parquet",
             **{n: "train.csv, splits.csv" for n in local.PANDA_FAMILY},
-        }.get(info.name) or f"{local.medmnist_flag(info.name)}.npz"
+        }.get(info.name) or (hf_store.INDEX if hf_store.is_hub(info.name) else f"{local.medmnist_flag(info.name)}.npz")
         return tr("Counted on the files of this machine ({what}).",
                   "Contado sobre los ficheros de esta máquina ({what}).", what=what)
 
@@ -466,6 +471,8 @@ class DatasetCatalog:
                      "(train, then val, then test), as the model receives it before resizing.",
                      "Un mosaico por grado: el primero por nombre de fichero de la primera partición que tiene el grado "
                      "(train, luego val, luego test), tal como lo recibe el modelo antes de reescalarlo.")
+        elif hf_store.is_hub(info.name):
+            how = tr("The first training image of each class.", "La primera imagen de entrenamiento de cada clase.")
         else:
             how = tr("The first training image of each class, enlarged from its original size.",
                      "La primera imagen de entrenamiento de cada clase, ampliada desde su tamaño original.")
@@ -554,6 +561,43 @@ def _copies(name: str) -> ds.DatasetCopies | None:
     return ds.DatasetCopies(reading=" ".join([_copies_reading(splits), *([tr(*note)] if note else [])]),
                             groups=found["groups"], different_label=found["different_label"],
                             splits=splits)
+
+
+def _hub_notes(meta: hf_store.Meta) -> list[str]:
+    """What has to be known before believing its metrics."""
+    out = []
+    names = {"val": tr("validation", "validación"), "test": "test"}
+    if meta.made:
+        which = tr(" and ", " y ").join(names[s] for s in meta.made)
+        out.append(tr("Its author does not publish {w}: taken from train, a tenth of it each, always the same images.",
+                      "Su autor no publica {w}: salen de train, una décima parte cada una, siempre las mismas imágenes.", w=which))
+        out.append(tr("Images with the same “{c}” are together in one split.", "Las imágenes con el mismo «{c}» van juntas en una partición.",
+                      c=meta.grouped_by) if meta.grouped_by else
+                   tr("It does not say which images are of the same subject: if there are several, they may be in train and in {w}.",
+                      "No dice qué imágenes son del mismo sujeto: si hay varias, pueden estar en train y en {w}.", w=which))
+    for found, one in ((meta.copies, tr("Images of {s} that are also in train, the very same file: {n} of {t}. Getting them right is partly memory.",
+                                        "Imágenes de {s} que están también en train, el mismo fichero: {n} de {t}. Acertarlas es en parte memoria.")),
+                       (meta.shared, tr("Images of {s} whose “{c}” is also in train: {n} of {t}. The metrics may be better than they should.",
+                                        "Imágenes de {s} cuyo «{c}» está también en train: {n} de {t}. Las métricas pueden salir mejor de lo debido."))):
+        out += [one.format(n=fmt_int(n), t=fmt_int(meta.splits[s]), s=names[s], c=meta.grouped_by) for s, n in sorted(found.items(), reverse=True)]
+    if meta.partial:
+        out.append(tr("Hugging Face only prepares the first part of this dataset: it is not complete.",
+                      "Hugging Face solo prepara la primera parte de este dataset: no está completo."))
+    if n := meta.skipped.get("unlabelled"):
+        out.append(tr("Images without a class, left out: {n}.", "Imágenes sin clase, que se han dejado fuera: {n}.", n=fmt_int(n)))
+    if n := meta.skipped.get("unreadable"):
+        out.append(tr("Images that cannot be read, left out: {n}.", "Imágenes que no se pueden leer, que se han dejado fuera: {n}.", n=fmt_int(n)))
+    if not meta.license:
+        out.append(tr("It does not declare a licence: ask its author before using it.",
+                      "No declara licencia: antes de usarlo hay que preguntar a su autor."))
+    return out
+
+
+def _origin(meta: hf_store.Meta | None) -> ds.DatasetOrigin | None:
+    if meta is None:
+        return None
+    return ds.DatasetOrigin(id=meta.id, url=meta.url, revision=meta.revision, column=meta.column, downloaded=meta.downloaded,
+                            config=f"configs/{meta.name}.local.yaml", notes=_hub_notes(meta))
 
 
 def _links(card: DatasetCard) -> list[ds.DatasetLink]:

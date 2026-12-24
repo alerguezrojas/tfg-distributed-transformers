@@ -8,12 +8,13 @@ import { classBars, declaredSize, hubPictureUrl, SAMPLES } from "../../lib/hub";
 import { Notice } from "../inside/common";
 import { Button, buttonClass, Section, Segmented, ShowAllButton, StateText } from "../ui/primitives";
 import { License } from "./HubSearch";
+import { HubTrain } from "./HubTrain";
 import { Facts } from "./parts";
 
 const FIRST_CLASSES = 12;
 
 /** A dataset of Hugging Face from the inside: whether a network could learn from it, its pictures
- * and its classes. Nothing is downloaded. */
+ * and its classes. Nothing is downloaded until it is asked for at the end. */
 export function HubDatasetView({ id, onBack }: { id: string; onBack: () => void }) {
   const t = useT();
   const q = useQuery({ queryKey: ["hub", "dataset", id], queryFn: () => api.hubDataset(id), staleTime: 600_000, retry: false });
@@ -65,6 +66,7 @@ function Detail({ data }: { data: HubDetail }) {
           <Classes key={label.column} label={label} />
         </Section>
       )}
+      {label && <HubTrain key={`train-${label.column}`} id={d.id} label={label} />}
     </>
   );
 }

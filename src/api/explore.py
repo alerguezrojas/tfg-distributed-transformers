@@ -11,8 +11,9 @@ from pathlib import Path
 from src.api import explore_schemas as es
 from src.api.datasets import DatasetCatalog, headline
 from src.api.service import RunStore
+from src.data import hf_store
 from src.data.cards import card_of
-from src.explore import catalog, families, fetch, local
+from src.explore import catalog, families, fetch, hub_fetch, local
 from src.i18n import fmt_int, pct, tr
 from src.jobs import downloads, runner
 from src.models.cards import split_tag
@@ -93,7 +94,24 @@ class Explorer:
                 "The download was cut.", "La descarga se cortó."))
         return es.DownloadState(state="absent", total=total)
 
+    def hub_training(self, target: str) -> es.HubTraining:
+        """Whether ``owner/name[:column]`` can be brought to train with it, and how that goes."""
+        try:
+            p = hub_fetch.plan(target)
+        except hub_fetch.CannotTrain as err:
+            return es.HubTraining(target=target, name="", config="", why_not=str(err), download=es.DownloadState(state="absent", total=0))
+        meta = hf_store.read_meta(p.name)
+        here = meta is not None and (meta.id, meta.column) == (p.id, p.label.column)
+        return es.HubTraining(
+            target=p.target, name=p.name, config=f"configs/{hub_fetch.config_path(p.name).name}", made=list(p.made), grouped_by=p.group,
+            partial=p.partial, download=self._state(here, p.bytes, downloads.latest(self._jobs_dir).get(("hub", p.target))),
+            why_not="" if hf_store.root_folder() else tr(
+                "this machine has no folder for them: set data_roots.huggingface in its profile (configs/machines/)",
+                "esta máquina no tiene carpeta para ellos: hay que indicar data_roots.huggingface en su perfil (configs/machines/)"))
+
     def download_state(self, kind: str, name: str) -> es.DownloadState:
+        if kind == "hub":
+            return self.hub_training(name).download
         here = name in local.downloaded_models() if kind == "model" else local.dataset_here(name)
         return self._state(here, fetch.size_of(kind, name), downloads.latest(self._jobs_dir).get((kind, name)))
 

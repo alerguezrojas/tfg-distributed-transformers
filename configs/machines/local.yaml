@@ -9,4 +9,5 @@ data_roots:
   sicapv2: /media/$USER/SSD/datasets/sicapv2
   arvaniti_tma: /media/$USER/SSD/datasets/arvaniti_tma
   medmnist: /media/$USER/SSD/datasets/medmnist            # vale para todos los medmnist_*
+  huggingface: /media/$USER/SSD/datasets/huggingface      # los que se traen desde Explorar (hf_*)
 checkpoint_dir: checkpoints/local

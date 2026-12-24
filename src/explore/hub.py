@@ -366,6 +366,30 @@ def about(dataset: str) -> Found:
     return _answers.of(("about", dataset), ask)
 
 
+# ── Its files ─────────────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Parquet:
+    """One of the files Hugging Face prepares of every dataset it can open."""
+
+    split: str
+    url: str
+    size: int
+
+
+def files(dataset: str) -> tuple[tuple[Parquet, ...], bool]:
+    """``(files of the part looked at, whether they hold only the first part of it)``."""
+    config = inside(dataset).config
+
+    def ask() -> tuple[tuple[Parquet, ...], bool]:
+        got = _json(VIEWER, "/parquet", dataset=dataset, config=config)
+        found = tuple(Parquet(str(f["split"]), f["url"], int(f["size"])) for f in got.get("parquet_files") or []
+                      if f.get("config") == config and trusted(str(f.get("url"))))
+        return found, bool(got.get("partial"))
+
+    return _answers.of(("files", dataset), ask)
+
+
 # ── Pictures ──────────────────────────────────────────────────────────────────
 
 @dataclass(frozen=True)

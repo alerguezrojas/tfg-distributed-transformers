@@ -244,6 +244,9 @@ logs/**/report_*.html
 # Perfiles de máquina personales (copia de configs/machines/example.yaml)
 configs/machines/*.local.yaml
 
+# Configs que escribe la descarga de un dataset de Hugging Face (y las propias de cada uno)
+configs/*.local.yaml
+
 # Credenciales: nunca al repositorio
 kaggle.json
 *.pem

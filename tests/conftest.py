@@ -17,3 +17,5 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 def _no_machine_profile(monkeypatch):
     """Tests never pick up a machine profile from the host they run on (``none`` disables it)."""
     monkeypatch.setenv("PARAVIT_MACHINE", "none")
+    from src.data import hf_store            # nor the datasets of Hugging Face it may have
+    monkeypatch.setattr(hf_store, "root_folder", lambda: None)

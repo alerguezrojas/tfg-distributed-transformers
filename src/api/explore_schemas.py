@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Kind = Literal["model", "dataset"]
+Kind = Literal["model", "dataset", "hub"]
 
 
 class DownloadState(BaseModel):
@@ -132,7 +132,7 @@ class DownloadRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Kind
-    name: str = Field(max_length=120)
+    name: str = Field(max_length=300, description="For hub, `owner/name:column`.")
 
 
 class DownloadStop(BaseModel):
@@ -199,6 +199,19 @@ class HubDetail(BaseModel):
     width: tuple[int, int] | None = Field(None, description="Narrowest and widest image, in px.")
     partial: bool = Field(False, description="The counts come from the first part of the split.")
     labels: list[HubLabel] = []
+
+
+class HubTraining(BaseModel):
+    """Whether a dataset of Hugging Face can be brought to train with it, and how it goes."""
+
+    target: str = Field(description="`name` of the download (kind hub).")
+    name: str = Field(description="Its name here; '' if it cannot be brought.")
+    config: str = Field(description="Config that trains on it.")
+    why_not: str = Field("", description="Why it cannot be brought, in the language of the request; '' if it can.")
+    made: list[Literal["val", "test"]] = Field([], description="Splits its author does not publish: a tenth of train each.")
+    grouped_by: str = Field("", description="Column whose images stay together in those splits.")
+    partial: bool = Field(False, description="Hugging Face only prepares the first part of it.")
+    download: DownloadState
 
 
 class HubSamples(BaseModel):

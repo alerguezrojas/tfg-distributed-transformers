@@ -268,7 +268,7 @@ export interface paths {
         put?: never;
         /**
          * Download a network or a dataset
-         * @description Starts it as a detached process. Only names of the catalogue; it checks the free space first.
+         * @description Starts it as a detached process. Only names of the catalogue or datasets of Hugging Face; it checks the free space first.
          */
         post: operations["start_download_api_downloads_post"];
         delete?: never;
@@ -383,6 +383,26 @@ export interface paths {
          * @description Sends the text to Hugging Face. Datasets of image classification first, then others with images.
          */
         get: operations["search_api_explore_hub_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/hub/training": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Train with a dataset of Hugging Face
+         * @description Whether it can be brought to this machine to train with it, what its splits will be and how the download goes.
+         */
+        get: operations["hub_training_api_explore_hub_training_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3801,6 +3821,38 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * DatasetOrigin
+         * @description Where a dataset brought from Hugging Face comes from.
+         */
+        DatasetOrigin: {
+            /**
+             * Column
+             * @description Column that is the class.
+             */
+            column: string;
+            /**
+             * Config
+             * @description Config that trains on it.
+             */
+            config: string;
+            /** Downloaded */
+            downloaded: string;
+            /** Id */
+            id: string;
+            /**
+             * Notes
+             * @description What has to be known before believing its metrics.
+             */
+            notes: string[];
+            /**
+             * Revision
+             * @description Commit of the files that were downloaded.
+             */
+            revision: string;
+            /** Url */
+            url: string;
+        };
         /** DatasetPreset */
         DatasetPreset: {
             /** Id */
@@ -3990,6 +4042,8 @@ export interface components {
             name: string;
             /** Ordinal */
             ordinal: boolean;
+            /** @description Null when it does not come from Hugging Face. */
+            origin: components["schemas"]["DatasetOrigin"] | null;
             runs: components["schemas"]["DatasetRuns"];
             /** Size Source */
             size_source: string;
@@ -4148,8 +4202,11 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "model" | "dataset";
-            /** Name */
+            kind: "model" | "dataset" | "hub";
+            /**
+             * Name
+             * @description For hub, `owner/name:column`.
+             */
             name: string;
         };
         /**
@@ -5345,6 +5402,52 @@ export interface components {
             images: number;
             /** Name */
             name: string;
+        };
+        /**
+         * HubTraining
+         * @description Whether a dataset of Hugging Face can be brought to train with it, and how it goes.
+         */
+        HubTraining: {
+            /**
+             * Config
+             * @description Config that trains on it.
+             */
+            config: string;
+            download: components["schemas"]["DownloadState"];
+            /**
+             * Grouped By
+             * @description Column whose images stay together in those splits.
+             * @default
+             */
+            grouped_by: string;
+            /**
+             * Made
+             * @description Splits its author does not publish: a tenth of train each.
+             * @default []
+             */
+            made: ("val" | "test")[];
+            /**
+             * Name
+             * @description Its name here; '' if it cannot be brought.
+             */
+            name: string;
+            /**
+             * Partial
+             * @description Hugging Face only prepares the first part of it.
+             * @default false
+             */
+            partial: boolean;
+            /**
+             * Target
+             * @description `name` of the download (kind hub).
+             */
+            target: string;
+            /**
+             * Why Not
+             * @description Why it cannot be brought, in the language of the request; '' if it can.
+             * @default
+             */
+            why_not: string;
         };
         /** ImportResult */
         ImportResult: {
@@ -9752,6 +9855,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HubSearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hub_training_api_explore_hub_training_get: {
+        parameters: {
+            query: {
+                /** @description ``owner/name`` */
+                dataset: string;
+                /** @description Column of the class; '' for its usual one. */
+                column?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubTraining"];
                 };
             };
             /** @description Validation Error */

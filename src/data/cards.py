@@ -127,4 +127,7 @@ CARDS: dict[str, DatasetCard] = {c.name: c for c in _CARDS}
 def card_of(name: str) -> DatasetCard:
     """The card of ``name``; a dataset registered without one gets an empty card (no sizes, no
     licence), so the page still opens and says what it does not know."""
-    return CARDS.get(name) or DatasetCard(name, "image", ())
+    if name in CARDS:
+        return CARDS[name]
+    from src.data import hf_store          # it needs DatasetCard
+    return (hf_store.card(name) if hf_store.is_hub(name) else None) or DatasetCard(name, "image", ())

@@ -1,12 +1,12 @@
 """Rutas de Explorar. Las dos que escriben (descargar y parar) pasan por la misma guardia que Launch
-(``write_guard``): solo aceptan nombres del catálogo y lanzan ``src.explore.fetch`` como proceso aparte."""
+(``write_guard``): solo aceptan nombres del catálogo o datasets de Hugging Face y lanzan ``src.explore.fetch`` como proceso aparte."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from src.api import datasets, explore, explore_schemas as es
 from src.api.launch_routes import JobId, LaunchState, get_state, write_guard
-from src.explore import fetch
+from src.explore import fetch, hub
 from src.i18n import tr
 from src.jobs import downloads
 
@@ -45,6 +45,17 @@ def explore_datasets(explorer: explore.Explorer = Depends(get_explorer)) -> es.E
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
+@router.get("/explore/hub/training", response_model=es.HubTraining, summary="Train with a dataset of Hugging Face")
+def hub_training(dataset: str = Query(max_length=200, description="``owner/name``"),
+                 column: str = Query("", max_length=100, description="Column of the class; '' for its usual one."),
+                 explorer: explore.Explorer = Depends(get_explorer)) -> es.HubTraining:
+    """Whether it can be brought to this machine to train with it, what its splits will be and how the download goes."""
+    try:
+        return explorer.hub_training(f"{dataset}:{column}" if column else dataset)
+    except hub.HubError as err:
+        raise HTTPException(status_code=err.status, detail=str(err)) from err
+
+
 def _refusal(err: fetch.Refused) -> HTTPException:
     return HTTPException(status_code=422, detail=tr("It cannot be downloaded: {e}", "No se puede descargar: {e}", e=err))
 
@@ -53,7 +64,7 @@ def _refusal(err: fetch.Refused) -> HTTPException:
              dependencies=[Depends(write_guard("download"))])
 def start_download(body: es.DownloadRequest, state: LaunchState = Depends(get_state),
                    explorer: explore.Explorer = Depends(get_explorer)) -> es.DownloadState:
-    """Starts it as a detached process. Only names of the catalogue; it checks the free space first."""
+    """Starts it as a detached process. Only names of the catalogue or datasets of Hugging Face; it checks the free space first."""
     try:
         downloads.start(body.kind, body.name, state.jobs_dir)
     except fetch.Refused as err:
@@ -73,4 +84,7 @@ def stop_download(_: es.DownloadStop, job_id: str = JobId, state: LaunchState = 
     if found is None:
         raise HTTPException(status_code=404, detail=tr("Download not found", "Descarga no encontrada"))
     downloads.stop(job_id, state.jobs_dir)
-    return explorer.download_state(found.kind, found.name)
+    try:
+        return explorer.download_state(found.kind, found.name)
+    except hub.HubError:                     # stopped all the same: only its size is not known now
+        return es.DownloadState(state="absent", total=found.total)
