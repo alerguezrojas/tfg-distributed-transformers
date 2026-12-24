@@ -37,7 +37,7 @@ export function pandaView(over: Partial<DatasetView> = {}): DatasetView {
       ],
     },
     copies: {
-      reading: "87 of the 1,590 test samples (5.5%) have a copy in train: getting those right is partly memory.",
+      reading: "At least 5.5% of test and 6.0% of validation has a copy in train: getting those right is partly memory.",
       groups: 465,
       different_label: 3,
       splits: [

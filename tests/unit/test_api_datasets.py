@@ -376,13 +376,17 @@ def test_the_copies_are_the_ones_of_the_report(tmp_path, monkeypatch):
     monkeypatch.setattr(copies, "report", lambda name: saved(name, file))
     client = _client(tmp_path)
     view = client.get("/api/datasets/panda").json()["copies"]
-    assert view["reading"].startswith("2 of the 40 test samples (5.0%) have a copy in train")
+    assert view["reading"].startswith("At least 5.0% of test has a copy in train")
     assert view["splits"] == [{"split": "train", "n": 100, "copies": 4, "in_train": None},
                               {"split": "test", "n": 40, "copies": 3, "in_train": 2}]
-    assert client.get("/api/datasets/medmnist_derma").json()["copies"]["reading"] == \
-        "No test sample has a copy in train."
+    derma = client.get("/api/datasets/medmnist_derma").json()["copies"]["reading"]
+    assert derma.startswith("No copy of a test or validation sample was found in train. By lesion there are many more")
     assert client.get("/api/datasets/sicapv2").json()["copies"] is None
     copies.save("medmnist_chest", {**found, "splits": {"test": {"n": 400, "copies": 7, "in_train": [3]}}}, file)
     assert client.get("/api/datasets/medmnist_chest").json()["copies"]["reading"].startswith(
-        "Only 1 of the 400 test samples")
+        "Copies found in train: 1, less than 1%")
+    copies.save("medmnist_chest", {**found, "splits": {"val": {"n": 78, "copies": 34, "in_train": list(range(30))},
+                                                       "test": {"n": 156, "copies": 64, "in_train": list(range(58))}}}, file)
+    es = client.get("/api/datasets/medmnist_chest", headers={"X-Paravit-Lang": "es"}).json()["copies"]["reading"]
+    assert es.startswith("Al menos el 37 % de test y el 38 % de validación tiene una copia en train")
 

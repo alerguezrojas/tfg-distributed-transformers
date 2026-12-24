@@ -164,7 +164,7 @@ describe("Dataset page", () => {
     const table = await screen.findByRole("table", { name: "Copies between splits" });
     expect(within(table).getByRole("row", { name: "Test 1,590 156 87" })).toBeInTheDocument();
     expect(within(table).getByRole("row", { name: "Training 7,433 650 –" })).toBeInTheDocument();
-    expect(screen.getByText(/87 of the 1,590 test samples/)).toBeInTheDocument();
+    expect(screen.getByText(/At least 5.5% of test/)).toBeInTheDocument();
     expect(screen.getByText(/Groups of copies with different labels: 3 of 465/)).toBeInTheDocument();
     unmount();
     renderAt("/datasets/medmnist_chest");
