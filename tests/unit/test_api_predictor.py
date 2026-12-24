@@ -475,6 +475,19 @@ def test_the_live_estimate_says_what_the_run_did_not_record(client):
     assert client.get("/api/runs/01012026_000000/estimate").status_code == 404
 
 
+@pytest.mark.parametrize("precision", ["amp", "fp32"])
+def test_the_estimate_has_a_range_only_where_the_runs_back_one(client, precision):
+    answer = client.get("/api/predictor/estimate", params={
+        "model": MODEL, "gpu": "Tesla T4", "strategy": "single", "n_gpus": 1, "precision": precision}).json()["answer"]
+    around = answer["range"]
+    if precision == "fp32":
+        assert around is None
+        return
+    assert around["epoch_low_s"] == pytest.approx(0.8 * answer["epoch_s"])
+    assert around["total_high_s"] == pytest.approx(1.4 * answer["total_s"])
+    assert around["setups"] == 77
+
+
 # ── Profiles ───────────────────────────────────────────────────────────────────────────────
 
 def test_the_profile_cache_survives_a_new_process(tmp_path):

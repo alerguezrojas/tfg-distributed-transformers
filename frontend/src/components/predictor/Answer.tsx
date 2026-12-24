@@ -39,10 +39,26 @@ export function Answer({ view, runs }: { view: PredictionView; runs: RunRow[] })
         <NoteList items={[{ level: "warn", text: t("pred.answer.oom", { vram: fmtGb(a.vram_gb), gb: a.gpu_vram_gb?.toFixed(0), batch: a.recommended_batch }) }]} />
       )}
       <div className="flex flex-col gap-1 text-ui text-ink-2">
+        <RangeLine range={a.range} />
         <p className="m-0">{trustLine(view.trust)} {t("pred.answer.epochDef")}</p>
         {runs.length > 0 && <RealRuns runs={runs} />}
       </div>
     </div>
+  );
+}
+
+/** Where the time will probably fall, or that the runs do not back a range. */
+function RangeLine({ range: r }: { range: PredictionView["answer"]["range"] }) {
+  const t = useT();
+  if (!r) return <p className="m-0">{t("pred.range.none")}</p>;
+  const tenths = (share: number) => Math.round(share * 10);
+  return (
+    <>
+      <p className="tnum m-0 text-ink">
+        {t("pred.range.line", { low: fmtSpan(r.epoch_low_s), high: fmtSpan(r.epoch_high_s), totalLow: fmtSpan(r.total_low_s), totalHigh: fmtSpan(r.total_high_s) })}
+      </p>
+      <p className="m-0">{t("pred.range.record", { setups: r.setups, n: tenths(r.coverage), pct: Math.round(r.new_dataset_coverage * 100) })}</p>
+    </>
   );
 }
 

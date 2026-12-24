@@ -86,6 +86,19 @@ class PredictorProfile(BaseModel):
     saved_gb_per_img: float | None = None
 
 
+class TimeRange(BaseModel):
+    """Where the time will probably fall, from what the predictor got wrong on the runs already
+    trained (``src/prediction_range.py``). ``--inspect grad-monitor`` is not counted."""
+
+    epoch_low_s: float
+    epoch_high_s: float
+    total_low_s: float
+    total_high_s: float
+    setups: int = Field(description="Different setups already trained that the range comes from.")
+    coverage: float = Field(description="Share of them that it is made to hold.")
+    new_dataset_coverage: float = Field(description="Share held of a dataset left out when making it.")
+
+
 class PredictorAnswer(BaseModel):
     """The numbers of one configuration. An epoch is training plus validation; the inspection
     of a run (monitor, Grad-CAM) is not part of it."""
@@ -96,6 +109,7 @@ class PredictorAnswer(BaseModel):
     eval_epoch_s: float
     total_s: float = Field(description="`epochs` epochs, training plus validation.")
     train_total_s: float
+    range: TimeRange | None = Field(None, description="None where the runs do not back one.")
     epochs: int
     batch_per_gpu: int
     vram_gb: float

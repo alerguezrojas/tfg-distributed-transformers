@@ -21,6 +21,7 @@ from src.performance_model import (
     DEFAULT_MICRO_BATCHES, MODEL_TABLE, THROUGHPUT_FITS, THROUGHPUT_MEASURED, USABLE_VRAM_FRACTION,
     ModelSpec, estimate_vram_gb, gpu_spec, predict,
 )
+from src.prediction_range import time_range
 from src.training.strategies import available_strategies, get_strategy
 from src.runs import run_estimate
 
@@ -295,6 +296,7 @@ class Estimate:
     fits: bool = True
     max_batch: int = 0                    # largest batch per GPU that fits (0 = none)
     energy_wh: float = 0.0                # whole run
+    total_range_s: tuple[float, float] | None = None      # where total_s will probably fall
     time_error: str = ""                  # typical error of the time, in words
     memory_error: str = _ERR_MEMORY
     calibrated: bool = False              # the GPU has its own throughput fit
@@ -375,11 +377,14 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
     limit = free_gb if free_gb is not None else capacity * USABLE_VRAM_FRACTION
     fits = p.vram_per_gpu_gb <= limit
     error, calibrated = time_error_text(gpu.name, precision, p.throughput_model)
+    around = time_range(p)
     return Estimate(
         gpu=gpu.name, n_gpus=n, epoch_s=p.time_per_epoch_total_s, total_s=p.time_total_s,
         vram_gb=p.vram_per_gpu_gb, free_gb=free_gb, capacity_gb=capacity, fits=fits,
         max_batch=_largest_batch(model, limit, precision, stages, p.optimizer_shards) if not fits else per_gpu_batch,
-        energy_wh=p.energy_total_wh, time_error=error, calibrated=calibrated,
+        energy_wh=p.energy_total_wh, time_error=error,
+        total_range_s=(p.time_total_s * around.low, p.time_total_s * around.high) if around else None,
+        calibrated=calibrated,
         basis=run_estimate.describe_throughput(p.throughput_model),
         notes=tuple(p.notes))
 

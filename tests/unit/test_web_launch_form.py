@@ -110,6 +110,7 @@ def test_estimate_with_fake_hardware():
     assert not est.skipped and est.fits
     assert est.total_s == pytest.approx(3 * est.epoch_s, rel=0.05)
     assert est.calibrated and est.time_error == "about 8 %" and lf.memory_advice(est, "amp") == ""
+    assert est.total_range_s == pytest.approx((0.8 * est.total_s, 1.4 * est.total_s))
     tight = lf.estimate(spec, free_gb=1.0, **_kw())
     assert not tight.fits and tight.max_batch < 16
     advice = lf.memory_advice(tight, "amp")

@@ -29,6 +29,7 @@ def show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: int
         predict_quality,
         vram_terms,
     )
+    from src.prediction_range import EXCLUDED_OPTION, time_range
     from src.performance_model import predict as _predict
     nfs = disk == "nfs"
     try:
@@ -71,6 +72,16 @@ def show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: int
         f"~{p.energy_per_epoch_wh:.1f} Wh/epoch ([bold]{p.energy_total_wh:.0f} Wh[/] total)  ·  "
         f"bottleneck [bold]{p.bottleneck}[/]",
         title="Prediction", border_style="cyan", expand=False))
+    around = time_range(p)
+    if around:
+        console.print(f"Likely range: {fmt_secs(p.time_per_epoch_total_s * around.low)} to "
+                      f"{fmt_secs(p.time_per_epoch_total_s * around.high)} per epoch, "
+                      f"{fmt_secs(p.time_total_s * around.low)} to {fmt_secs(p.time_total_s * around.high)} in total "
+                      f"[dim](8 in 10 of the {around.setups} setups already trained; 2 in 3 with a new dataset; "
+                      f"without {EXCLUDED_OPTION})[/]")
+    else:
+        console.print("[dim]No likely range: the runs already trained do not back one for this precision, "
+                      "strategy or measured speed.[/]")
 
     # ── Time / epoch: the master formula with the values plugged in ──────────────
     tt = Table(title="Train time / epoch = max(compute, I/O) + sync", border_style="cyan")

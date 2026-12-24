@@ -415,7 +415,7 @@ def estimate(a: Assessment, predictor: Predictor) -> ls.EstimateView:
     from src.i18n import cat
     return ls.EstimateView(
         skipped="", gpu=est.gpu, n_gpus=est.n_gpus, epoch_s=est.epoch_s, total_s=est.total_s,
-        vram_gb=est.vram_gb, free_gb=est.free_gb, capacity_gb=est.capacity_gb, fits=est.fits,
+        total_range_s=est.total_range_s, vram_gb=est.vram_gb, free_gb=est.free_gb, capacity_gb=est.capacity_gb, fits=est.fits,
         max_batch=est.max_batch, energy_wh=est.energy_wh, time_error=_error_text(est.time_error),
         memory_error=_error_text(est.memory_error), calibrated=est.calibrated, basis=est.basis,
         notes=list(est.notes), advice=_memory_advice(est, spec.precision or "fp32"),

@@ -1849,3 +1849,34 @@ en la V100 sí: de 178-185 W en `.ffn12` a 204-210 W en el ancho completo (el co
 **Siguiente.** Medir la T4, que no tiene ningún run conjunto; ver si el error de `a` con el ancho del
 FFN se corrige con el tiempo por clase de operación antes de tocar `THROUGHPUT_FITS`. La memoria
 de los ViT con FFN estrecho, que se quedaba un 18-19 % corta, baja a −3/−5 % (§3.1).
+
+## 11. Rango probable del tiempo (24/12/2026)
+
+La predicción es una cifra; los runs ya entrenados dicen cuánto fiarse de ella. `src/prediction_range.py` la
+acompaña de un margen: el cociente *tiempo medido / predicho* que recoge el 80 % central de las configuraciones
+conocidas (cuantiles de la predicción conforme). Sale de 234 runs reales
+([`error_predictor_runs.csv`](research/datos/error_predictor_runs.csv)); las repeticiones de una misma configuración
+cuentan una vez, con su mediana.
+
+| Precisión | Configuraciones | Rango | Con otra red | Con otra GPU | Con otro dataset |
+|---|---|---|---|---|---|
+| Mixta (tres términos) | 77 | de ×0,80 a ×1,40 | 78 % | 82 % | 65 % |
+| fp32 (MFU) | 14 | de ×0,24 a ×1,82 | 57 % | 64 % | 21 % |
+
+Las tres últimas columnas son la comprobación: cuántas configuraciones caen dentro cuando el rango se calcula sin
+ninguna de esa red, esa GPU o ese dataset. El objetivo es el 80 %.
+
+- **En precisión mixta el rango se enseña** (*Predictor*, *Lanzar* y `paravit estimate`), diciendo que con un dataset
+  nuevo acierta menos: el 65 % de las veces.
+- **En fp32 no se enseña ninguno**: con 14 configuraciones no se sostiene fuera de lo conocido. Tampoco con una
+  velocidad medida por el usuario ni con las estrategias que reparten la red, por falta de runs.
+- **No cuenta `--inspect grad-monitor`**: los siete runs con esa opción tardaron entre 2,4 y 9,3 veces lo previsto, y
+  ningún otro pasó de 2,2. En los runs antiguos que no guardaron su orden no se puede saber si la llevaban.
+- El rango es asimétrico porque el predictor se queda corto más a menudo de lo que se pasa: en la configuración
+  mediana, un 7 %.
+
+**Descartado:** corregir la predicción con los runs anteriores de la misma GPU y el mismo dataset apenas estrecha el
+margen (de una anchura de ×1,75 a ×1,70), así que no compensa.
+
+Se repite con `scripts/prediction_range_study.py collect` y `report`; una prueba comprueba que las constantes
+coinciden con los datos.

@@ -67,6 +67,14 @@ beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: false })));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Predictor page", () => {
+  it("shows where the time will probably fall, and how often it did", async () => {
+    const view = estimate({ range: { epoch_low_s: 96, epoch_high_s: 168, total_low_s: 1440, total_high_s: 2520, setups: 77, coverage: 0.8, new_dataset_coverage: 0.65 } });
+    mockApi({ ...API, "/api/predictor/estimate": view });
+    renderAt("/predictor");
+    expect(await screen.findByText("Likely range: 1.6 min to 2.8 min per epoch, 24.0 min to 42.0 min in total.")).toBeInTheDocument();
+    expect(screen.getByText(/In 8 of every 10 of the 77 setups already trained .* with a new dataset, in 65 %/)).toBeInTheDocument();
+  });
+
   it("opens with the sentence and the four figures of the default configuration", async () => {
     mockApi(API);
     renderAt("/predictor");
@@ -76,6 +84,7 @@ describe("Predictor page", () => {
     expect(within(strip).getByText("training 1.7 min, validation 20 s")).toBeInTheDocument();
     expect(within(strip).getByText("fits in 16 GB")).toBeInTheDocument();
     expect(screen.getByText(/On Tesla T4 the predicted epoch time has been off by a median of 16 % over 50 real runs/)).toBeInTheDocument();
+    expect(screen.getByText(/^No likely range/)).toBeInTheDocument();                          // fp32
     // The browser asks the API: the form's values travel as query parameters.
     const call = urls.find((u) => u.startsWith("/api/predictor/estimate"))!;
     expect(new URL(call, "http://x").searchParams.get("gpu")).toBe("Tesla T4");
