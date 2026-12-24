@@ -19,6 +19,15 @@ class DownloadState(BaseModel):
     error: str = Field("", description="Why it failed.")
 
 
+class OutlineRun(BaseModel):
+    """Equal blocks in a row."""
+
+    blocks: int
+    grid: int = Field(description="Positions per side of what they work on.")
+    channels: int
+    attention: bool = Field(description="They have attention between positions.")
+
+
 class ExploreModel(BaseModel):
     """A network of timm the project can train."""
 
@@ -37,7 +46,30 @@ class ExploreModel(BaseModel):
     created: str = Field(description="Date its weights were published (ISO).")
     checked: bool = Field(description="Built with the project's classifier and tried with a 224 px image.")
     url: str
+    downloads: int = Field(description="Downloads of its weights in the month before the catalogue was built.")
+    outline: list[OutlineRun] = Field(description="Its blocks, measured at its own image size; empty if it could not be.")
     download: DownloadState
+
+
+class ExploreFamily(BaseModel):
+    """A family of networks of timm."""
+
+    key: str
+    label: str
+    idea: str = Field(description="What sets it apart, in the language of the request ('' if not described).")
+    n_models: int
+    n_runs: int = Field(description="Runs of this project with one of its networks.")
+    downloads: int = Field(description="Downloads of all its weights in a month.")
+    params_m: tuple[float, float] = Field(description="Smallest and largest, in millions of parameters.")
+    top1: float | None = Field(description="Best ImageNet-1k accuracy (%) published by timm in the family.")
+    face: str = Field(description="The network that is drawn: its most downloaded one.")
+    outline: list[OutlineRun]
+
+
+class ExploreFamilies(BaseModel):
+    built: str
+    total: int = Field(description="Networks in all of them.")
+    families: list[ExploreFamily] = Field(description="The most downloaded first.")
 
 
 class ModelShelf(BaseModel):

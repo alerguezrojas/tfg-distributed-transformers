@@ -6289,6 +6289,119 @@
         "title": "ExploreDatasets",
         "type": "object"
       },
+      "ExploreFamilies": {
+        "properties": {
+          "built": {
+            "title": "Built",
+            "type": "string"
+          },
+          "families": {
+            "description": "The most downloaded first.",
+            "items": {
+              "$ref": "#/components/schemas/ExploreFamily"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "total": {
+            "description": "Networks in all of them.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "built",
+          "total",
+          "families"
+        ],
+        "title": "ExploreFamilies",
+        "type": "object"
+      },
+      "ExploreFamily": {
+        "description": "A family of networks of timm.",
+        "properties": {
+          "downloads": {
+            "description": "Downloads of all its weights in a month.",
+            "title": "Downloads",
+            "type": "integer"
+          },
+          "face": {
+            "description": "The network that is drawn: its most downloaded one.",
+            "title": "Face",
+            "type": "string"
+          },
+          "idea": {
+            "description": "What sets it apart, in the language of the request ('' if not described).",
+            "title": "Idea",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "n_models": {
+            "title": "N Models",
+            "type": "integer"
+          },
+          "n_runs": {
+            "description": "Runs of this project with one of its networks.",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "outline": {
+            "items": {
+              "$ref": "#/components/schemas/OutlineRun"
+            },
+            "title": "Outline",
+            "type": "array"
+          },
+          "params_m": {
+            "description": "Smallest and largest, in millions of parameters.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Params M",
+            "type": "array"
+          },
+          "top1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Best ImageNet-1k accuracy (%) published by timm in the family.",
+            "title": "Top1"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "idea",
+          "n_models",
+          "n_runs",
+          "downloads",
+          "params_m",
+          "top1",
+          "face",
+          "outline"
+        ],
+        "title": "ExploreFamily",
+        "type": "object"
+      },
       "ExploreModel": {
         "description": "A network of timm the project can train.",
         "properties": {
@@ -6304,6 +6417,11 @@
           },
           "download": {
             "$ref": "#/components/schemas/DownloadState"
+          },
+          "downloads": {
+            "description": "Downloads of its weights in the month before the catalogue was built.",
+            "title": "Downloads",
+            "type": "integer"
           },
           "family": {
             "title": "Family",
@@ -6335,6 +6453,14 @@
           "non_commercial": {
             "title": "Non Commercial",
             "type": "boolean"
+          },
+          "outline": {
+            "description": "Its blocks, measured at its own image size; empty if it could not be.",
+            "items": {
+              "$ref": "#/components/schemas/OutlineRun"
+            },
+            "title": "Outline",
+            "type": "array"
           },
           "params_m": {
             "title": "Params M",
@@ -6401,6 +6527,8 @@
           "created",
           "checked",
           "url",
+          "downloads",
+          "outline",
           "download"
         ],
         "title": "ExploreModel",
@@ -10324,6 +10452,37 @@
           "cutoffs"
         ],
         "title": "OperatingResult",
+        "type": "object"
+      },
+      "OutlineRun": {
+        "description": "Equal blocks in a row.",
+        "properties": {
+          "attention": {
+            "description": "They have attention between positions.",
+            "title": "Attention",
+            "type": "boolean"
+          },
+          "blocks": {
+            "title": "Blocks",
+            "type": "integer"
+          },
+          "channels": {
+            "title": "Channels",
+            "type": "integer"
+          },
+          "grid": {
+            "description": "Positions per side of what they work on.",
+            "title": "Grid",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "blocks",
+          "grid",
+          "channels",
+          "attention"
+        ],
+        "title": "OutlineRun",
         "type": "object"
       },
       "OverheadView": {
@@ -17616,6 +17775,28 @@
         ]
       }
     },
+    "/api/explore/models/families": {
+      "get": {
+        "description": "The whole catalogue by family, each with the outline of its most downloaded network.",
+        "operationId": "explore_families_api_explore_models_families_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreFamilies"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Every family of timm",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
     "/api/explore/models/search": {
       "get": {
         "operationId": "search_models_api_explore_models_search_get",
@@ -17653,6 +17834,17 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "family",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 60,
+              "title": "Family",
+              "type": "string"
             }
           }
         ],

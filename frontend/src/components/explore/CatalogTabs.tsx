@@ -16,7 +16,7 @@ export function useCatalogView() {
     setSearch(next, { replace: !push });
   };
   // A search belongs to the view it was written in.
-  const set = (key: string, value: string) => (key === "view" ? patch({ view: value, q: "", hub: "", ds: "" }, true) : patch({ [key]: value }));
+  const set = (key: string, value: string) => (key === "view" ? patch({ view: value, q: "", hub: "", ds: "", family: "", show: "" }, true) : patch({ [key]: value }));
   return { explore: search.get("view") === "explore", text: search.get("q") ?? "", search, set, patch };
 }
 

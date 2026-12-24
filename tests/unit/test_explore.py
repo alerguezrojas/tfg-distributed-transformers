@@ -303,3 +303,59 @@ def test_the_catalogue_file_is_what_the_script_writes():
     raw = json.loads(catalog.CATALOG_PATH.read_text(encoding="utf-8"))
     names = [m["name"] for m in raw["models"]]
     assert len(set(names)) == len(names) and catalog.REFERENCE in names
+
+
+# ── Families and outlines ─────────────────────────────────────────────────────
+
+def _joined(runs):
+    out = []
+    for n, grid, channels, _ in runs:
+        if out and out[-1][1:] == (grid, channels):
+            out[-1] = (out[-1][0] + n, grid, channels)
+        else:
+            out.append((n, grid, channels))
+    return out
+
+
+def test_the_outlines_agree_with_the_sheets_of_the_project():
+    """Both are measured, by two programs that find the blocks in different ways."""
+    sheets = json.loads((REPO / "src/models/sheets.json").read_text())
+    compared = 0
+    for name, sheet in sheets.items():
+        shape = catalog.shapes().get(name)
+        if shape is None or shape.img_size != sheet["img_size"]:
+            continue
+        compared += 1
+        assert _joined(shape.runs) == _joined([(s["blocks"], s["grid"], s["channels"], 0) for s in sheet["stages"] if s["blocks"]]), name
+    assert compared >= 10
+
+
+@pytest.mark.parametrize("name,blocks,attending", [
+    ("swin_tiny_patch4_window7_224", [2, 2, 6, 2], 12), ("convnext_tiny", [3, 3, 9, 3], 0), ("coatnet_0_rw_224", [2, 3, 7, 2], 9),
+    ("vit_base_patch16_224", [12], 12), ("mixer_b16_224", [12], 0), ("resnet50", [3, 4, 6, 3], 0), ("pit_b_224", [3, 6, 4], 13)])
+def test_the_blocks_are_those_of_the_papers(name, blocks, attending):
+    shape = catalog.shapes()[name]
+    assert [n for n, _, _ in _joined(shape.runs)] == blocks
+    assert shape.attending == attending
+
+
+def test_every_network_belongs_to_one_family_with_its_idea():
+    found = catalog.by_family()
+    assert sum(len(f.models) for f in found) == len(catalog.models())
+    assert [f.downloads for f in found] == sorted((f.downloads for f in found), reverse=True)
+    assert [f.key for f in found if not all(families.idea(f.key))] == []
+    without = {f.key for f in found if f.face.architecture not in catalog.shapes()}
+    assert without == {"crossvit"}
+
+
+def test_the_families_route_and_the_search_inside_one(tmp_path):
+    client = TestClient(create_app(tmp_path, dist=tmp_path), base_url="http://127.0.0.1")
+    got = client.get("/api/explore/models/families", headers={"X-Paravit-Lang": "es"}).json()
+    assert got["total"] == len(catalog.models())
+    swin = next(f for f in got["families"] if f["key"] == "swin_transformer")
+    assert (swin["label"], swin["n_runs"]) == ("Swin", 0)
+    assert swin["idea"].startswith("Atención dentro de ventanas")
+    assert swin["outline"][0]["attention"] is True
+    inside = client.get("/api/explore/models/search", params={"family": "swin_transformer", "q": "tiny"}).json()
+    assert 0 < inside["total"] < swin["n_models"]
+    assert {m["family"] for m in inside["models"]} == {"swin_transformer"}

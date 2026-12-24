@@ -411,6 +411,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore/models/families": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every family of timm
+         * @description The whole catalogue by family, each with the outline of its most downloaded network.
+         */
+        get: operations["explore_families_api_explore_models_families_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/explore/models/search": {
         parameters: {
             query?: never;
@@ -4684,6 +4704,68 @@ export interface components {
             /** Shelves */
             shelves: components["schemas"]["DatasetShelf"][];
         };
+        /** ExploreFamilies */
+        ExploreFamilies: {
+            /** Built */
+            built: string;
+            /**
+             * Families
+             * @description The most downloaded first.
+             */
+            families: components["schemas"]["ExploreFamily"][];
+            /**
+             * Total
+             * @description Networks in all of them.
+             */
+            total: number;
+        };
+        /**
+         * ExploreFamily
+         * @description A family of networks of timm.
+         */
+        ExploreFamily: {
+            /**
+             * Downloads
+             * @description Downloads of all its weights in a month.
+             */
+            downloads: number;
+            /**
+             * Face
+             * @description The network that is drawn: its most downloaded one.
+             */
+            face: string;
+            /**
+             * Idea
+             * @description What sets it apart, in the language of the request ('' if not described).
+             */
+            idea: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** N Models */
+            n_models: number;
+            /**
+             * N Runs
+             * @description Runs of this project with one of its networks.
+             */
+            n_runs: number;
+            /** Outline */
+            outline: components["schemas"]["OutlineRun"][];
+            /**
+             * Params M
+             * @description Smallest and largest, in millions of parameters.
+             */
+            params_m: [
+                number,
+                number
+            ];
+            /**
+             * Top1
+             * @description Best ImageNet-1k accuracy (%) published by timm in the family.
+             */
+            top1: number | null;
+        };
         /**
          * ExploreModel
          * @description A network of timm the project can train.
@@ -4700,6 +4782,11 @@ export interface components {
              */
             created: string;
             download: components["schemas"]["DownloadState"];
+            /**
+             * Downloads
+             * @description Downloads of its weights in the month before the catalogue was built.
+             */
+            downloads: number;
             /** Family */
             family: string;
             /** Family Label */
@@ -4723,6 +4810,11 @@ export interface components {
             name: string;
             /** Non Commercial */
             non_commercial: boolean;
+            /**
+             * Outline
+             * @description Its blocks, measured at its own image size; empty if it could not be.
+             */
+            outline: components["schemas"]["OutlineRun"][];
             /** Params M */
             params_m: number;
             /**
@@ -6402,6 +6494,26 @@ export interface components {
             threshold_note: string | null;
             /** Threshold Warning */
             threshold_warning: string | null;
+        };
+        /**
+         * OutlineRun
+         * @description Equal blocks in a row.
+         */
+        OutlineRun: {
+            /**
+             * Attention
+             * @description They have attention between positions.
+             */
+            attention: boolean;
+            /** Blocks */
+            blocks: number;
+            /** Channels */
+            channels: number;
+            /**
+             * Grid
+             * @description Positions per side of what they work on.
+             */
+            grid: number;
         };
         /**
          * OverheadView
@@ -9668,12 +9780,33 @@ export interface operations {
             };
         };
     };
+    explore_families_api_explore_models_families_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreFamilies"];
+                };
+            };
+        };
+    };
     search_models_api_explore_models_search_get: {
         parameters: {
             query?: {
                 q?: string;
                 limit?: number;
                 offset?: number;
+                family?: string;
             };
             header?: never;
             path?: never;

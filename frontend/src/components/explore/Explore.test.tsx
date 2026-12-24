@@ -6,7 +6,7 @@ import { AppRoutes, Providers, createQueryClient } from "../../App";
 import { LangProvider, setCurrentLang } from "../../i18n";
 import { ThemeProvider } from "../../lib/theme";
 import { datasetRows } from "../../test/datasetFixtures";
-import { absent, dataset, exploreDatasets, exploreModels, network } from "../../test/exploreFixtures";
+import { absent, dataset, exploreDatasets, exploreFamilies, exploreModels, network } from "../../test/exploreFixtures";
 import { hubDataset, hubDetail } from "../../test/hubFixtures";
 import { launchOptions } from "../../test/launchFixtures";
 import { catalog } from "../../test/modelFixtures";
@@ -206,6 +206,7 @@ describe("Explore models", () => {
   it("shows shelves with their figures and searches all of timm from the map", async () => {
     mockApi({ "/api/explore/models": exploreModels(), "/api/explore/models/search": found });
     renderAt("/models?view=explore");
+    await userEvent.click(await screen.findByRole("button", { name: "Recommended" }));
     const shelf = await screen.findByRole("list", { name: "Small and good" });
     expect(within(shelf).getByRole("heading", { name: "EdgeNeXt-Small" })).toBeInTheDocument();
     expect(within(shelf).getByText("81.1% at 256 px")).toBeInTheDocument();
@@ -217,5 +218,38 @@ describe("Explore models", () => {
     await userEvent.click(screen.getByRole("button", { name: "Show more" }));
     await waitFor(() => expect(within(results).getAllByRole("listitem")).toHaveLength(30));
     expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+  });
+
+  const names = () => within(screen.getByRole("list", { name: "Families of networks" })).getAllByRole("heading").map((x) => x.textContent);
+
+  it("opens on the families, with their outline, and orders and filters them", async () => {
+    mockApi({ "/api/explore/models/families": exploreFamilies() });
+    renderAt("/models?view=explore");
+    await screen.findByRole("heading", { name: "ViT" });
+    expect(names()).toEqual(["ViT", "ResNet", "CoAtNet, MaxViT", "CrossViT"]);
+    expect(screen.getByRole("img", { name: /14 blocks, 9 with attention; positions per side from 56 to 14; channels from 256 to 384/ })).toBeInTheDocument();
+    expect(screen.getByText("Without a drawing: its shape does not fit in one")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Most accurate" }));
+    expect(names()).toEqual(["ViT", "CoAtNet, MaxViT", "ResNet", "CrossViT"]);
+    await userEvent.click(screen.getByRole("button", { name: "Mixed" }));
+    expect(names()).toEqual(["CoAtNet, MaxViT"]);
+    await userEvent.click(screen.getByRole("button", { name: "Without attention" }));
+    expect(names()).toEqual(["ResNet"]);
+  });
+
+  it("a family shows its own networks, and going back returns to all of them", async () => {
+    const asked: (string | null)[] = [];
+    mockApi({
+      "/api/explore/models/families": exploreFamilies(),
+      "/api/explore/models/search": (q: URLSearchParams) => (asked.push(q.get("family")), { total: 1, models: [network()] }),
+    });
+    renderAt("/models?view=explore");
+    await userEvent.click(await screen.findByRole("button", { name: "CoAtNet, MaxViT" }));
+    expect(await screen.findByText(/9 of the 14 blocks have attention between positions/)).toBeInTheDocument();
+    expect(within(await screen.findByRole("list", { name: "Networks found" })).getByRole("heading", { name: "EdgeNeXt-Small" })).toBeInTheDocument();
+    expect(asked).toEqual(["maxxvit"]);
+    await userEvent.click(screen.getByRole("button", { name: "All the families" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/models?view=explore");
+    expect(await screen.findByRole("list", { name: "Families of networks" })).toBeInTheDocument();
   });
 });

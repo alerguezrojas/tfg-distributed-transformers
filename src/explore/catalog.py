@@ -15,6 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 
 CATALOG_PATH = Path(__file__).with_name("timm_catalog.json")
+SHAPES_PATH = Path(__file__).with_name("timm_shapes.json")
 TRAIN_SIDE = 224
 SHELF = 6                            # how many networks each shelf shows
 REFERENCE = "vit_base_patch16_224.augreg2_in21k_ft_in1k"      # the weights the project trains most
@@ -37,6 +38,7 @@ class TimmModel:
     license: str
     created: str                     # date its weights were published on Hugging Face
     checked: bool
+    downloads: int = 0               # of the month before the catalogue was built
 
     @property
     def architecture(self) -> str:
@@ -68,6 +70,59 @@ def built() -> str:
 
 def models() -> dict[str, TimmModel]:
     return _load()[1]
+
+
+@dataclass(frozen=True)
+class Shape:
+    """The outline of a network, measured by ``scripts/build_timm_shapes.py``."""
+
+    img_size: int
+    runs: tuple[tuple[int, int, int, bool], ...]    # equal blocks in a row: how many, grid, channels, attention
+
+    @property
+    def depth(self) -> int:
+        return sum(r[0] for r in self.runs)
+
+    @property
+    def attending(self) -> int:
+        """Blocks with attention between positions."""
+        return sum(r[0] for r in self.runs if r[3])
+
+
+@lru_cache(maxsize=1)
+def shapes() -> dict[str, Shape]:
+    """By architecture. A few networks cannot be told by one outline and are not here."""
+    raw = json.loads(SHAPES_PATH.read_text(encoding="utf-8"))
+    return {name: Shape(size, tuple((n, g, c, bool(a)) for n, g, c, a in runs)) for name, (size, runs) in raw.items()}
+
+
+@dataclass(frozen=True)
+class Family:
+    key: str
+    models: tuple[TimmModel, ...]
+
+    @property
+    def downloads(self) -> int:
+        return sum(m.downloads for m in self.models)
+
+    @property
+    def face(self) -> TimmModel:
+        """The network that is drawn for the family: the most downloaded one with an outline."""
+        return max(self.models, key=lambda m: (m.architecture in shapes(), m.downloads, m.name))
+
+    @property
+    def best(self) -> TimmModel | None:
+        scored = [m for m in self.models if m.top1 is not None]
+        return max(scored, key=lambda m: (m.top1, -m.params_m), default=None)
+
+
+@lru_cache(maxsize=1)
+def by_family() -> tuple[Family, ...]:
+    """Every family of the catalogue, the most downloaded first."""
+    found: dict[str, list[TimmModel]] = {}
+    for m in models().values():
+        found.setdefault(m.family, []).append(m)
+    return tuple(sorted((Family(k, tuple(v)) for k, v in found.items()), key=lambda f: (-f.downloads, f.key)))
 
 
 def unlabelled(model: TimmModel) -> str | None:
@@ -127,10 +182,10 @@ def shelves(tried: Collection[str] = (), tried_families: Collection[str] = ()) -
     return {k: v for k, v in out.items() if v}
 
 
-def search(text: str = "", limit: int = 24, offset: int = 0) -> tuple[int, list[TimmModel]]:
-    """The networks whose name, family or license hold every word; the most accurate first."""
+def search(text: str = "", limit: int = 24, offset: int = 0, family: str = "") -> tuple[int, list[TimmModel]]:
+    """The networks whose name, family or license hold every word; the most accurate first. ``family``: only its own."""
     words = text.lower().split()
     found = [m for m in models().values()
-             if all(w in f"{m.name} {m.family} {m.license}".lower() for w in words)]
+             if (not family or m.family == family) and all(w in f"{m.name} {m.family} {m.license}".lower() for w in words)]
     found.sort(key=lambda m: (-(m.top1 or 0), m.params_m, m.name))
     return len(found), found[offset:offset + limit]
