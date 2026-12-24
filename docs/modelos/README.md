@@ -62,9 +62,16 @@ No hace falta `find_unused_parameters`.
 
 ## Explorar y descargar redes de timm
 
-En la web, *Modelos* tiene la pestaña *Explorar*: estantes de redes que ningún run ha entrenado
-todavía, un mapa de acierto en ImageNet frente a tamaño y un buscador en todo el catálogo. Desde una
-tarjeta se descargan los pesos o se abre *Lanzar* con esa red.
+En la web, *Modelos* tiene la pestaña *Explorar*, con dos vistas y un buscador en todo el catálogo. Desde
+la tarjeta de una red se descargan los pesos o se abre *Lanzar* con ella.
+
+- **Todas las familias:** cada una con una frase, sus descargas, su mejor acierto en ImageNet y un dibujo.
+- **Recomendadas:** estantes de redes que ningún run ha entrenado todavía y un mapa de acierto frente a tamaño.
+
+**Cómo se lee el dibujo.** Es la red más descargada de la familia, con una columna por bloque, de la entrada a la
+salida. La altura es la rejilla: en cuántas posiciones por lado divide la imagen (escala logarítmica). El color dice si
+el bloque tiene atención entre posiciones. Un ViT es una banda plana, porque su rejilla no cambia; Swin y las
+convolucionales bajan por escalones. La atención solo entre canales (*squeeze-excite*) no cuenta como atención.
 
 ```bash
 uv run paravit.py download model <nombre_timm.con_su_etiqueta>   # p. ej. vit_base_patch16_224.augreg2_in21k_ft_in1k
@@ -72,6 +79,8 @@ uv run paravit.py download model <nombre_timm.con_su_etiqueta>   # p. ej. vit_ba
 
 - **Catálogo:** `src/explore/timm_catalog.json`, que prepara `scripts/build_explore_catalog.py` a
   partir de timm y de Hugging Face. Solo se descarga lo que está en él.
+- **Dibujos:** `src/explore/timm_shapes.json`, que mide `scripts/build_timm_shapes.py` al construir cada red sin pesos.
+  Hay que rehacerlo si cambia el catálogo. CrossViT no tiene: sus dos ramas usan rejillas distintas.
 - **Recomendaciones:** reglas fijas (`src/explore/catalog.py`) sobre redes con licencia declarada y
   marcadas como comprobadas: se construyeron y procesaron una imagen de 224 px. Comprobada no
   significa entrenada ni validada en sus datos.

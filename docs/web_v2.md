@@ -862,6 +862,18 @@ entra directamente con ese enlace y desde el menú. La marca del menú vuelve a 
 - **Explorar** (`src/explore/`, `src/api/explore.py`): en *Dataset* y *Modelos*, estantes con lo que aún
   no se ha probado (redes de timm y datasets de MedMNIST) y por qué se recomienda cada uno, además del
   buscador. `GET /api/explore/models`, `/explore/models/search` y `/explore/datasets`.
+- **Familias de timm** (`GET /api/explore/models/families`; `family` en `/explore/models/search`): la frase de cada una
+  está en `src/explore/families.py` y su dibujo, en `timm_shapes.json`
+  ([cómo se lee](modelos/README.md#explorar-y-descargar-redes-de-timm)).
+- **Datasets de Hugging Face** (`src/explore/hub.py`, `src/api/explore_hub.py`):
+  `GET /api/explore/hub/{search,dataset,samples,picture}`. Usa el buscador y el visor públicos, sin cuenta.
+  - Privacidad: solo sale de la máquina el texto buscado, al pulsar *Buscar* o un tema, o el nombre del dataset que
+    se abre. Ni token ni cabeceras propias.
+  - Las fotos las pide la API y las sirve reducidas y vueltas a codificar; solo sigue enlaces de Hugging Face. El
+    navegador no habla con otro origen (la CSP no cambia).
+  - Las respuestas se guardan 15 minutos en memoria: el visor admite 500 peticiones cada 5 minutos.
+  - `fit` dice si sirve para clasificar: tiene clases, hay que elegir la columna, no las tiene, no hay imágenes, pide
+    cuenta o el visor no lo tiene preparado. Los marcados como no aptos para todos los públicos no se enseñan.
 - **Descargar** (`src/jobs/downloads.py`): `POST /api/downloads` y `/downloads/{id}/stop`, como proceso
   aparte y con la misma protección que Lanzar. En la terminal, `paravit download`.
 - **Comprobar un run** (`src/runs/run_check.py`, `GET /api/runs/{id}/check`): lo medido en el

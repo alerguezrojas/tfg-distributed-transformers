@@ -10,6 +10,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   que se mueve durante el entrenamiento. Dice cuántos vecinos de cada imagen son de su clase, qué clases se mezclan y
   qué imágenes están entre las de otras. Al pulsar un punto se ve su foto y su camino
   ([`docs/diseno_nube.md`](docs/diseno_nube.md)). La red en 3D sigue en su pestaña.
+- **Buscar datasets en Hugging Face** (*Dataset* → *Explorar*): por texto o por tema, con sus fotos. Al abrir uno se ve
+  si tiene clases para entrenar, cuántas imágenes hay de cada una, su tamaño y su licencia, sin descargarlo ni tener
+  cuenta. Todavía no se descargan desde la web.
+- **El catálogo de timm por familias** (*Modelos* → *Explorar*): 93 familias con una frase, sus descargas, su mejor
+  acierto y un dibujo de la red bloque a bloque (rejilla y atención), medido al construirla. Se filtran por si tienen
+  atención y al pulsar una se ven sus redes ([cómo se lee](docs/modelos/README.md#explorar-y-descargar-redes-de-timm)).
 
 ### Cambiado
 
