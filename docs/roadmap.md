@@ -20,7 +20,7 @@ cambió el código).
 
 **Hecho después (25/12/2026, en `develop`, sin publicar):**
 
-- [x] Completar los runs ya terminados con los pesos que guardaron: `paravit inspect` y el botón *Calcularlo* ([`inspeccion.md`](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Los runs del autor están sin completar: se hace con el botón, uno a uno.
+- [x] Completar los runs ya terminados con los pesos que guardaron: `paravit inspect` y el botón *Calcularlo* ([`inspeccion.md`](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Completados los 89 runs del autor que conservaban pesos (los datos están solo en su máquina: `inspect_*/` no se versiona).
 
 **Hecho en la 1.20.0 (24/12/2026, a petición del autor):**
 

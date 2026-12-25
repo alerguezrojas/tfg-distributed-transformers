@@ -16,6 +16,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 - La nube de *Cómo aprende* no enseña el reproductor cuando solo hay una época.
 
+### Corregido
+
+- `paravit inspect` fallaba con «Too many open files» en los datasets con muchas imágenes de validación.
+
 ## [1.20.0] - 2026-12-24
 
 ### Añadido

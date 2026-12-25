@@ -264,3 +264,11 @@ def test_what_a_killed_try_left_is_swept(make):
     alive.mkdir()
     run.capture()
     assert not dead.exists() and alive.exists() and run.folder.exists()
+
+
+def test_a_large_validation_does_not_keep_a_file_open_per_batch(make):
+    """The labels come from the workers in shared memory: kept as they are, 1024 batches exhaust the usual limit."""
+    run = make(False)
+    opened = []
+    afterwards._validate(run.loaded(), run.val, run.task, 1, 1, say=lambda _: opened.append(len(os.listdir("/proc/self/fd"))))
+    assert len(opened) == 2 and opened[-1] - opened[0] < len(run.val) // 2

@@ -54,6 +54,18 @@ def _views(ld: Loaded | None, has_groups: bool, source: str) -> list[S.ErrorView
     return [S.ErrorView(key=k, label=labels[k], available=bool(a), needs=n) for k, a, n in spec]
 
 
+def _val_detail(has_monitor: bool, read_later: bool, has_csv: bool) -> str | None:
+    if read_later:
+        return tr("The predictions read from its weights once it had ended.",
+                  "Las predicciones leídas de sus pesos cuando ya había terminado.")
+    if has_monitor:
+        return tr("The prediction monitor, one epoch at a time.", "El monitor de predicciones, época a época.")
+    if has_csv:
+        return tr("The confusion and per-class CSVs written during training.",
+                  "Los CSV de confusión y por clase escritos durante el entrenamiento.")
+    return None
+
+
 def overview(store: RunStore, run: RunInfo, source: str | None, epoch: int | None) -> S.ErrorsOverview:
     root = store.root
     state = store.state(run)
@@ -66,13 +78,7 @@ def overview(store: RunStore, run: RunInfo, source: str | None, epoch: int | Non
     has_test = test_path is not None
     sources = [
         S.ErrorSource(key=VAL, label=tr("Validation", "Validación"), available=has_val,
-                      detail=(tr("The predictions read from its weights once it had ended.",
-                                 "Las predicciones leídas de sus pesos cuando ya había terminado.") if read_later else
-                              tr("The prediction monitor, one epoch at a time.",
-                                 "El monitor de predicciones, época a época.") if has_monitor else
-                              tr("The confusion and per-class CSVs written during training.",
-                                 "Los CSV de confusión y por clase escritos durante el entrenamiento.")
-                              if has_csv else None)),
+                      detail=_val_detail(has_monitor, read_later, has_csv)),
         S.ErrorSource(key=TEST, label="Test", available=has_test,
                       detail=tr("The evaluation saved by `eval --save-predictions`.",
                                 "La evaluación guardada por `eval --save-predictions`.")
