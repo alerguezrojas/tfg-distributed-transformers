@@ -11,7 +11,7 @@ from src.analysis.confusion import confusion
 from src.analysis.thresholds import threshold_sweep
 from src.api import cases
 from src.api import error_schemas as S
-from src.api.error_csv import csv_overview, csv_paths
+from src.api.error_csv import csv_only_epochs, csv_overview, csv_paths
 from src.api.error_data import (
     TEST,
     TOP_CONFUSIONS,
@@ -84,11 +84,14 @@ def overview(store: RunStore, run: RunInfo, source: str | None, epoch: int | Non
     chosen = source if (source == VAL and has_val) or (source == TEST and has_test) else (VAL if has_val else TEST)
     if chosen == VAL and not has_monitor:
         return csv_overview(store, run, sources, epoch)
+    told = csv_only_epochs(run, directory) if chosen == VAL else []
+    if epoch in told:
+        return csv_overview(store, run, sources, epoch, read=list(cases._epoch_files(directory)))
     ld = load(store, run, chosen, epoch if chosen == VAL else None)
     thr = None if ld.task == "multiclass" or ld.threshold is None else float(ld.threshold)
     return S.ErrorsOverview(
         available=True, task=ld.task, ordinal=ld.ordinal, classes=class_names(ld), sources=sources,
-        source=chosen, epochs=ld.epochs, epoch=ld.epoch, best_epoch=ld.best_epoch,
+        source=chosen, epochs=sorted({*ld.epochs, *told}), epoch=ld.epoch, best_epoch=ld.best_epoch,
         n_monitored=None if ld.is_test else int(ld.probs.shape[0]),
         n_full=None if ld.full is None else int(ld.full[0].shape[0]),
         n_test=int(ld.probs.shape[0]) if ld.is_test else None,

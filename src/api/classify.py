@@ -28,6 +28,7 @@ from PIL import Image, UnidentifiedImageError
 from src.data.cards import card_of
 from src.i18n import tr
 from src.run_manifest import for_this_machine, read_manifest
+from src.runs import weights
 from src.runs.run_registry import RunInfo
 
 ROOT = Path(__file__).resolve().parents[2]          # the code; the runs may live under another root
@@ -45,8 +46,6 @@ NICENESS = 10                                       # it gives way to whatever e
 DEFAULT_DATASET = "bigearthnet"                    # src/data/registry.py
 #: Datasets whose images are not medical; any other carries the "not for diagnosis" notice.
 NOT_MEDICAL = (DEFAULT_DATASET,)
-_WEIGHTS = ("best.pt", "last.pt")                   # src/training/checkpoints.py, which imports torch
-_EPOCH_WEIGHTS = "checkpoint_epoch_*.pt"            # the same, with checkpoint.keep: all
 _MOSAIC = re.compile(r"(\d+)x(\d+)$")                # mosaics_l1_16x256: 16 tiles of 256 px
 _THRESHOLD = re.compile(r"^Umbral\s*:\s*([0-9.]+)", re.MULTILINE)
 _BUSY = threading.Lock()
@@ -80,37 +79,6 @@ class Setup:
     dataset: str
     task: str
     expects: str                    # which image the model was trained on, in words
-
-
-def _weights(folder: Path) -> Path | None:
-    """The file ``predict.py`` would take of a run's folder: ``best.pt``, ``last.pt`` or, with
-    ``checkpoint.keep: all``, the newest ``checkpoint_epoch_NNN.pt``."""
-    for name in _WEIGHTS:
-        if (folder / name).is_file():
-            return folder / name
-    epochs = [f for f in folder.glob(_EPOCH_WEIGHTS) if f.is_file()]
-    return max(epochs, key=lambda f: (f.stat().st_mtime, f.name)) if epochs else None
-
-
-def _find_checkpoint(run: RunInfo, root: Path, cfg: dict) -> Path | None:
-    """In ``<checkpoint.dir>/<dataset>/<mode>/<model>/<stamp>``, the part after ``checkpoint.dir``
-    being the one of the logs under ``logs/<env>/`` (TrainingSessionBuilder). The manifest cannot
-    lead outside ``checkpoints/``: the path is checked as written, without following links (a
-    folder of ``checkpoints/`` may well be a link to another disk)."""
-    where = (run.manifest_path or run.log_path).parent
-    try:
-        env, *inside = where.relative_to(root / "logs").parts
-    except ValueError:
-        return None
-    allowed = os.path.normpath(root / "checkpoints") + os.sep
-    declared = (cfg.get("checkpoint") or {}).get("dir")
-    bases = [os.path.expanduser(str(declared))] if declared else []
-    bases.append(os.path.join("checkpoints", env))
-    for base in bases:
-        folder = os.path.normpath(os.path.join(root, base, *inside, run.timestamp))
-        if folder.startswith(allowed) and (found := _weights(Path(folder))):
-            return found
-    return None
 
 
 def expected_input(name: str, data: dict, in_channels: int) -> str:
@@ -156,7 +124,7 @@ def setup_of(run: RunInfo, root: Path, datasets: dict[str, dict] | None, *, loos
         raise Unavailable(tr("The samples of {d} are not a single image file: loose images cannot be classified.",
                              "Las muestras de {d} no son un único fichero de imagen: no se pueden clasificar imágenes sueltas.",
                              d=name))
-    checkpoint = _find_checkpoint(run, root, cfg)
+    checkpoint = weights.find(run, root, cfg)
     if checkpoint is None:
         raise Unavailable(tr("There is no checkpoint of this run under checkpoints/ on this machine.",
                              "No hay ningún checkpoint de este run en checkpoints/ en esta máquina."))

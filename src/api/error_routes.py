@@ -8,7 +8,7 @@ from starlette.responses import Response
 
 from src.api import cases
 from src.api import error_schemas as S
-from src.api.error_csv import CsvData, csv_confusion, csv_load, csv_per_class
+from src.api.error_csv import CsvData, csv_confusion, csv_load, csv_only_epochs, csv_per_class
 from src.api.error_data import (
     MAX_PAGE,
     THUMB_SIDE,
@@ -19,6 +19,7 @@ from src.api.error_data import (
     Source,
     Unavailable,
     load,
+    monitor_dir,
 )
 from src.api.error_samples import (
     Flip,
@@ -60,10 +61,13 @@ def _guard(store: RunStore, run_id: str, source: str, epoch: int | None,
            csv: Callable[[CsvData], Any] | None = None):
     """Load the data and build a view; ``empty(reason)`` answers when the run has none. ``csv``
     is the fallback of a validation view for a run with the CSVs of `--layers confusion` but
-    without the prediction monitor."""
+    without the prediction monitor, or for an epoch that only they tell."""
     run = _run_or_404(store, run_id)
     try:
         try:
+            directory = monitor_dir(run, store.state(run), store.root) if csv and source == VAL else None
+            if directory is not None and epoch in csv_only_epochs(run, directory):
+                raise Unavailable
             return build(load(store, run, source, epoch))
         except Unavailable:
             if csv is None or source != VAL:

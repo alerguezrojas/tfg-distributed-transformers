@@ -4,6 +4,18 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Completar un run ya terminado con los pesos que guardó**: `paravit inspect <id>`, o el botón *Calcularlo* en *Dentro
+  del modelo* y en *Errores*. En unos segundos añade la nube de imágenes, los errores y dónde se decide cada respuesta a
+  los runs entrenados sin `--monitor`, y lo último a los anteriores a la 1.20.0. Es de una sola época y antes de guardar
+  comprueba que los pesos dan los resultados del run
+  ([`docs/inspeccion.md`](docs/inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)).
+
+### Cambiado
+
+- La nube de *Cómo aprende* no enseña el reproductor cuando solo hay una época.
+
 ## [1.20.0] - 2026-12-24
 
 ### Añadido

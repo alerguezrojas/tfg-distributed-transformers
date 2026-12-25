@@ -237,6 +237,17 @@ def build_predict_cmd(checkpoint: str | list[str], config: str, inputs: list[str
     return cmd + _config_flags(machine, overrides) + [_abspath(i) for i in inputs]
 
 
+def build_inspect_cmd(run: str, *, device: str | None = None, batch_size: int | None = None,
+                      machine: str | None = None) -> list[str]:
+    """Build the inspect_run.py command (what a finished run did not save, from its weights)."""
+    cmd = [sys.executable, "scripts/inspect_run.py", run]
+    if device:
+        cmd += ["--device", device]
+    if batch_size:
+        cmd += ["--batch-size", str(batch_size)]
+    return cmd + _config_flags(machine, None)
+
+
 def build_compare_cmd(a: list[str], b: list[str], *, label_a: str = "A", label_b: str = "B",
                       group: str | None = None, n_boot: int = 2000, seed: int = 0,
                       markdown: bool = False) -> list[str]:

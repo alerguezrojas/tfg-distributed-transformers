@@ -29,7 +29,7 @@ from starlette.types import Scope
 from src.api import (
     benchmark_routes, case_schemas, cases, classify, classify_routes, cloud, cloud_schemas, compare, compare_schemas, comparison_routes, depth, depth_schemas,
     diagnosis, diagnosis_schemas,
-    dataset_routes, datasets, disk, error_routes, explore, explore_hub, explore_routes, flow, import_routes, inside, inside_schemas,
+    dataset_routes, datasets, disk, error_routes, explore, explore_hub, explore_routes, flow, import_routes, inside, inside_schemas, inspection_routes,
     launch_routes, live_stream, model_catalog, model_routes, monitor_views, note_routes, predictor,
     predictor_routes, queue_routes, replay, report_routes, run_schemas, sweep_routes, training, training_schemas,
     xray, xray_schemas,
@@ -626,6 +626,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(benchmark_routes.router)
     app.include_router(classify_routes.router)
     app.include_router(report_routes.router)
+    app.include_router(inspection_routes.router)
 
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")

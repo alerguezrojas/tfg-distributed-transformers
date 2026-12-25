@@ -6,6 +6,7 @@ import { NET_ONLY_PARAMS } from "../components/inside/netParams";
 import { DEPTH_ONLY_PARAMS } from "../components/inside/depthParams";
 import { DepthView } from "../components/inside/DepthView";
 import { DiagnosisView } from "../components/inside/DiagnosisView";
+import { FromWeights } from "../components/inside/FromWeights";
 import { InsideTour } from "../components/inside/InsideTour";
 import { XRAY_ONLY_PARAMS, XrayView } from "../components/inside/XrayView";
 import { Page } from "../components/Layout";
@@ -110,6 +111,7 @@ export function RunInside() {
           onChange={setMode}
         />
       )}
+      <FromWeights key={id} runId={id} blocks={!detail.has_depth || mode === "depth"} />
       <Body mode={mode} detail={detail} best={best} onBench={() => setMode("bench")} runId={id} />
     </Page>
   );

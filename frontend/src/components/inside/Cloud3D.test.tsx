@@ -99,6 +99,14 @@ describe("how the model learns, as a cloud", () => {
     expect(screen.queryByRole("button", { name: "Predicted" })).not.toBeInTheDocument();
   });
 
+  it("with a single epoch there is nothing to play", async () => {
+    const view = cloudView();
+    open("", { ...view, epochs: view.epochs.slice(-1) });
+    expect(await screen.findByText("At epoch 4, the only one with data. At random it would be 33 %.")).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: "Epoch" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Play the training" })).not.toBeInTheDocument();
+  });
+
   it("says why there is no cloud", async () => {
     open("", { available: false, reason: "No embeddings here." });
     expect(await screen.findByText("No embeddings here.")).toBeInTheDocument();

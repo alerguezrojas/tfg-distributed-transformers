@@ -29,9 +29,7 @@ def has_cloud(run: RunInfo) -> bool:
     directory = inspect_dir_of(run)
     if directory is None or not (directory / "monitor_set.npz").is_file():
         return False
-    # The first epoch always keeps its embeddings if any does (``monitor.embeddings_every``).
-    files = sorted(cases._epoch_files(directory).items())
-    return any(cases._epochs_with({e: f}, "embeddings") for e, f in (files[:1] + files[-1:]))
+    return cases.with_key(directory, "embeddings")
 
 
 def _none(reason: str) -> cloud_schemas.CloudView:

@@ -1698,6 +1698,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/inspection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the weights of a run can still tell */
+        get: operations["get_inspection_api_runs__run_id__inspection_get"];
+        put?: never;
+        /**
+         * Read what the run did not save from its weights
+         * @description Starts ``scripts/inspect_run.py`` as a detached process; it only writes if the weights give
+         *     again what the run saved.
+         */
+        post: operations["start_inspection_api_runs__run_id__inspection_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/layer-study": {
         parameters: {
             query?: never;
@@ -2086,6 +2108,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Added */
+        Added: {
+            /**
+             * Epoch
+             * @description The only epoch it tells of: the one the weights are of.
+             */
+            epoch: number;
+            /**
+             * Everything
+             * @description The run was not monitored: all there is comes from its weights. Otherwise, only the blocks of that epoch.
+             */
+            everything: boolean;
+        };
         /** AlertRow */
         AlertRow: {
             /** Batch */
@@ -5665,6 +5700,8 @@ export interface components {
              */
             unplaced: string[];
         };
+        /** InspectionRequest */
+        InspectionRequest: Record<string, never>;
         /**
          * Interval
          * @description A point estimate with its bootstrap interval (``lo`` and ``hi`` are null without one).
@@ -7901,6 +7938,38 @@ export interface components {
             kinds: string[];
             /** Run Id */
             run_id: string;
+        };
+        /** RunInspection */
+        RunInspection: {
+            /** @description What was already added this way. */
+            added?: components["schemas"]["Added"] | null;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /**
+             * Missing
+             * @description What the run did not save and its weights can still give.
+             * @enum {string}
+             */
+            missing: "everything" | "blocks" | "nothing";
+            /**
+             * Possible
+             * @description The run has ended, its weights are here and its dataset is known.
+             */
+            possible: boolean;
+            /**
+             * Share
+             * @description Of the validation already read, while it runs.
+             */
+            share?: number | null;
+            /**
+             * State
+             * @description Of the last attempt.
+             * @enum {string}
+             */
+            state: "none" | "running" | "failed";
         };
         /** RunLayers */
         RunLayers: {
@@ -12156,6 +12225,86 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunHistograms"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_inspection_api_runs__run_id__inspection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInspection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_inspection_api_runs__run_id__inspection_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InspectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInspection"];
+                };
+            };
+            /** @description No such run */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It cannot be done, or the GPU is busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

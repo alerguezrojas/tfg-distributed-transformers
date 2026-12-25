@@ -19,7 +19,7 @@ multi-dataset y mejora del predictor analítico con medidas de más máquinas.
 ```bash
 uv sync                                  # entorno (Python 3.12, gestionado con uv)
 uv run pytest -q                         # tests: solo CPU, sin GPU ni dataset (~1,5 min)
-uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | explain | compare-preds | select-ensemble | arch | runs | report | health | copies | compact | import | web | download | menu
+uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | explain | compare-preds | select-ensemble | arch | runs | report | health | inspect | copies | compact | import | web | download | menu
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 uv run paravit.py train --strategy single --config configs/train.yaml --dry-run   # ver el comando sin ejecutar
 uv run paravit.py web                    # la web (API + frontend construido), en 127.0.0.1:8600
@@ -46,6 +46,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/analysis/diagnosis.py`, `src/api/diagnosis.py` | *Diagnóstico* (Dentro del modelo): siete preguntas sobre un run con su respuesta y qué hacer ([límites](docs/diagnostico.md)) |
 | `src/training/depth.py`, `src/analysis/depth.py`, `src/api/depth.py` | *Dónde se decide* (con `--monitor`): qué respondería la red tras cada bloque y en cuál queda decidida cada imagen ([diseño](docs/diseno_bloques.md)) |
 | `src/analysis/cloud.py`, `src/api/cloud.py` | *Cómo aprende* (con `--monitor`): las imágenes de validación como nube en 3D, época a época, y cuántos vecinos son de su clase ([diseño](docs/diseno_nube.md)) |
+| `src/training/afterwards.py`, `src/runs/weights.py` | Completar un run ya terminado con los pesos que guardó (`paravit inspect`, `scripts/inspect_run.py`; desde la web, `src/jobs/inspections.py`): solo escribe si los pesos dan lo que el run guardó ([qué comprueba](docs/inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)) |
 | `src/training/checkpoints.py` | Política de checkpoints: carpeta por run, `best.pt`/`last.pt` (`checkpoint.keep`), escritura atómica y `resolve_checkpoint` |
 | `src/training/fn_decorators.py` | Decoradores `@` de Python: `timed`, `measure_energy`, `retry_on_cuda_oom`, `retry` (fallos pasajeros de red o disco) |
 | `src/performance_model.py` | **Predictor analítico** (puro: sin torch, sin GPU, sin I/O). Fórmula maestra en [`docs/performance_model.md`](docs/performance_model.md); con AMP y fp32, throughput de tres términos (cómputo + tráfico de memoria + coste por paso, `THROUGHPUT_FITS` y `THROUGHPUT_FITS_FP32`, §8) |

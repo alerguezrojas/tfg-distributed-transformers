@@ -56,14 +56,13 @@ from src.data.image_io import convert_8bit  # noqa: E402
 from src.data.registry import dataset_spec_from_config  # noqa: E402
 from src.explain import full_colour, grid_that_fits, grids_for, occlusion  # noqa: E402
 from src.training.checkpoints import resolve_checkpoint  # noqa: E402
-from src.training.monitor import thumbnails  # noqa: E402
+from src.training.monitor import same_thumbnail  # noqa: E402
 from eval import (load_member, resolve_model_name,  # noqa: E402
                   stored_threshold_metrics)
 
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")
 DEFAULT_THRESHOLD = 0.5
 EXIF_ORIENTATION = 0x0112
-SAME_THUMBNAIL = 2.0                               # mean difference, of 255 levels
 _OTHER_SPLIT = "la validación de esta máquina no es la del entrenamiento"
 MAP_SIDE = 1024                                    # largest side of the pictures of --explain
 _HOLDS, _AGAINST = (214, 84, 26), (38, 98, 168)    # orange: held it up; blue: spoke against it
@@ -211,12 +210,6 @@ class MonitoredSamples(Dataset):
         if not np.array_equal(label, self.stored.targets[pos]) or (thumb is not None and not same_thumbnail(image, thumb)):
             raise ValueError(f"muestra {pos}: {_OTHER_SPLIT}")
         return image
-
-
-def same_thumbnail(image: torch.Tensor, stored: np.ndarray) -> bool:
-    """Whether ``image`` gives the stored thumbnail, but for the rounding of another version of torch."""
-    now = thumbnails(image[None], stored.shape[0])[0].astype(np.int16)
-    return float(np.abs(now - stored.astype(np.int16)).mean()) <= SAME_THUMBNAIL
 
 
 # ── Inference ───────────────────────────────────────────────────────────────────

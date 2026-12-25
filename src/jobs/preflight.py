@@ -17,6 +17,7 @@ MAX_DESKTOP_MB = 2000        # without them, up to here it is only the desktop (
 WARN_ONLY = frozenset({"gpus free"})
 CLASH = "no clash with other jobs"
 BENCHMARKS = "benchmarks"     # folder of the benchmarks (jobs.benchmarks) inside the jobs folder
+INSPECTIONS = "inspections"   # and of the inspections of finished runs (jobs.inspections)
 
 
 @dataclass(frozen=True)
@@ -76,9 +77,9 @@ def occupies(job: dict) -> bool:
 
 
 def gpu_jobs(jobs_dir: Path | None = None) -> list[dict]:
-    """Every job that computes on a GPU: trainings and benchmarks."""
+    """Every job that computes on a GPU: trainings, benchmarks and inspections."""
     base = Path(jobs_dir or runner.JOBS_DIR)
-    return runner.list_jobs(base) + runner.list_jobs(base / BENCHMARKS)
+    return [j for folder in (base, base / BENCHMARKS, base / INSPECTIONS) for j in runner.list_jobs(folder)]
 
 
 def occupying(jobs_dir: Path | None = None) -> list[dict]:

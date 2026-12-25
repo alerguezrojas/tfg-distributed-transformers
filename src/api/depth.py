@@ -27,9 +27,7 @@ def has_depth(run: RunInfo) -> bool:
     directory = inspect_dir_of(run)
     if directory is None or not (directory / "monitor_set.npz").is_file():
         return False
-    # The first epoch always keeps it if any does (``monitor.embeddings_every``).
-    files = sorted(cases._epoch_files(directory).items())
-    return any(cases._epochs_with({e: f}, "depth_blocks") for e, f in (files[:1] + files[-1:]))
+    return cases.with_key(directory, "depth_blocks")
 
 
 def _none(reason: str) -> depth_schemas.DepthView:

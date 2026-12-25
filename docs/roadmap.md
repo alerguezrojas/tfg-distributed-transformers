@@ -6,7 +6,7 @@
 
 ## Estado actual
 
-> Actualizado el 24/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 25/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
@@ -18,6 +18,10 @@ decide*), datasets de Hugging Face y el catálogo de timm por familias.
 Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
 
+**Hecho después (25/12/2026, en `develop`, sin publicar):**
+
+- [x] Completar los runs ya terminados con los pesos que guardaron: `paravit inspect` y el botón *Calcularlo* ([`inspeccion.md`](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Los runs del autor están sin completar: se hace con el botón, uno a uno.
+
 **Hecho en la 1.20.0 (24/12/2026, a petición del autor):**
 
 - [x] *Dentro del modelo* → *Cómo aprende*: las imágenes como nube en 3D ([`diseno_nube.md`](diseno_nube.md)).
@@ -25,7 +29,7 @@ cambió el código).
 - [x] Descargar los de Hugging Face que tengan imagen y clase, y entrenar con ellos ([`huggingface.md`](datasets/huggingface.md)).
 - [x] Explorar modelos: el catálogo de timm a la vista por familias, cada una con el dibujo de su arquitectura.
 - [x] *Dentro del modelo* con menos pestañas: *Cómo aprende*, *Cómo funciona* y *Diagnóstico* ([`diagnostico.md`](diagnostico.md)).
-- [x] En qué bloque se decide la respuesta: *Cómo funciona* → *Dónde se decide*, solo en runs nuevos ([`diseno_bloques.md`](diseno_bloques.md)).
+- [x] En qué bloque se decide la respuesta: *Cómo funciona* → *Dónde se decide* ([`diseno_bloques.md`](diseno_bloques.md)).
 
 **Para retomar (23/12/2026), en este orden:**
 
