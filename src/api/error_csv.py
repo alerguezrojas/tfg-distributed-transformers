@@ -1,6 +1,7 @@
 """Pestaña Errors de los runs que solo tienen los CSV de ``--layers confusion`` (sin monitor)."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -95,6 +96,21 @@ def csv_load(store: RunStore, run: RunInfo, epoch: int | None) -> CsvData:
                    best_epoch=best if best in epochs else None, cm=cm, pc=pc)
 
 
+def csv_only_epochs(run: RunInfo, directory: Path) -> list[int]:
+    """The epochs that only the CSVs tell, for a run whose predictions were read from its weights once
+    it had ended: they are of one epoch, and the CSVs written during the training go on counting."""
+    after = cases.added_after(directory)
+    if after is None or not after[1]:
+        return []
+    found: set[int] = set()
+    for path, parse in zip(csv_paths(run), (parse_confusion_matrix_csv, parse_perclass_csv)):
+        try:
+            found |= {int(e) for e in parse(path)["epoch"].unique()} if path else set()
+        except (OSError, ValueError, KeyError):
+            continue
+    return sorted(found - set(cases._epoch_files(directory)))
+
+
 def _csv_note(c: CsvData) -> str:
     return tr("Read from the CSV written during training, epoch {e}: the prediction monitor was "
               "off for this run, so there are no probabilities behind these figures.",
@@ -103,24 +119,32 @@ def _csv_note(c: CsvData) -> str:
               "probabilidades detrás.", e=c.epoch)
 
 
-def _csv_views(c: CsvData) -> list[S.ErrorView]:
+def _csv_views(c: CsvData, read: list[int]) -> list[S.ErrorView]:
     have = {"confusion": c.cm is not None, "per-class": c.pc is not None}
     return [S.ErrorView(key=k, label=lab, available=have.get(k, False),
-                        needs=_needs_csv() if k in have else needs_monitor())
+                        needs=_needs_csv() if k in have else _only_at(read) if read else needs_monitor())
             for k, lab in view_labels().items()]
 
 
+def _only_at(read: list[int]) -> str:
+    return tr("Only epoch {e} has the predictions of each image.",
+              "Solo la época {e} tiene las predicciones de cada imagen.", e=", ".join(map(str, read)))
+
+
 def csv_overview(store: RunStore, run: RunInfo, sources: list[S.ErrorSource],
-                  epoch: int | None) -> S.ErrorsOverview:
+                 epoch: int | None, read: Sequence[int] = ()) -> S.ErrorsOverview:
+    """``read``: epochs whose predictions were read later from the weights (``csv_only_epochs``)."""
     c = csv_load(store, run, epoch)
+    best = store.summary(run).verdict.best_epoch
+    epochs = sorted({*c.epochs, *read})
     task = c.task
     if task is None and c.cm is not None:
         single = is_single_label(None, matrix_in_order(c.cm, c.epoch, c.classes))
         task = "multiclass" if single else "multilabel"
     return S.ErrorsOverview(
         available=True, task=task, ordinal=c.ordinal, classes=c.classes, sources=sources,
-        source=VAL, epochs=c.epochs, epoch=c.epoch, best_epoch=c.best_epoch,
-        views=_csv_views(c), origin=CSV)
+        source=VAL, epochs=epochs, epoch=c.epoch, best_epoch=best if best in epochs else None,
+        views=_csv_views(c, list(read)), origin=CSV)
 
 
 def csv_confusion(c: CsvData) -> S.ConfusionResult:
@@ -159,12 +183,19 @@ def csv_per_class(c: CsvData) -> S.PerClassResult:
     out = S.PerClassResult(source=VAL, epoch=c.epoch, data="csv", n=0, note=note, origin=CSV,
                            origin_note=note + " " + _csv_threshold(), classes=rows,
                            threshold=None, threshold_note=_csv_threshold())
-    eps = sorted(int(e) for e in c.pc["epoch"].unique())
-    if len(eps) >= 2:
-        out.trend_epochs = eps
-        for r in rows:
-            sub = c.pc[c.pc["class_name"] == r.name].set_index("epoch")
-            col = {k: [_num(sub.at[e, k]) if e in sub.index else None for e in eps]
-                   for k in ("precision", "recall", "f1")}
-            out.trend.append(S.ClassTrend(name=r.name, **col))
+    out.trend_epochs, out.trend = csv_trend(c, [r.name for r in rows])
+    out.trend_origin = CSV
     return out
+
+
+def csv_trend(c: CsvData, names: list[str]) -> tuple[list[int], list[S.ClassTrend]]:
+    """Epochs and scores of each class along them; nothing with fewer than two epochs or other classes."""
+    eps = sorted(int(e) for e in c.pc["epoch"].unique()) if c.pc is not None else []
+    if len(eps) < 2 or not set(names) <= set(c.pc["class_name"]):
+        return [], []
+    out = []
+    for name in names:
+        sub = c.pc[c.pc["class_name"] == name].set_index("epoch")
+        out.append(S.ClassTrend(name=name, **{k: [_num(sub.at[e, k]) if e in sub.index else None for e in eps]
+                                              for k in ("precision", "recall", "f1")}))
+    return eps, out

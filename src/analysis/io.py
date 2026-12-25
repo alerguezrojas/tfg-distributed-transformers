@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 
 _EPOCH_FILE = re.compile(r"^epoch_(\d+)\.npz$")
+#: Written by ``src/training/afterwards.py``: what was taken from the weights once the run had ended.
+AFTER_FILE = "after.json"
 
 
 @dataclass

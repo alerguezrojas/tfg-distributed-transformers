@@ -57,7 +57,8 @@ En un ViT-S entrenado con DermaMNIST (época 6, 512 imágenes), las que quedan d
 ## 3. Datos
 
 En `epoch_<EEE>.npz` ([formato](inspeccion.md)): `depth_blocks`, `depth_probs` y `depth_near`. Se conservan en las mismas
-épocas que los *embeddings* (`monitor.embeddings_every`) y se quitan con `monitor.depth: false`. No se guardan los vecinos con
+épocas que los *embeddings* (`monitor.embeddings_every`) y se quitan con `monitor.depth: false`. A un run ya terminado se le pueden añadir con sus
+pesos, en una sola época ([cómo](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). No se guardan los vecinos con
 más de 2 000 imágenes ni la lectura con más de 4 millones de valores (bloques × imágenes × clases).
 
 **Coste** (ViT-S en DermaMNIST, RTX 3060 Ti, AMP, 24/12/2026): la captura de cada época pasa de 0,64 a unos 0,8 s, con épocas

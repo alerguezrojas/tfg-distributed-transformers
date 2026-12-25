@@ -142,7 +142,7 @@ function View({ runId, data }: { runId: string; data: CloudView }) {
             </span>
           )}
         </div>
-        <Timeline
+        {c.frames.length > 1 && <Timeline
           c={c} now={now} playing={playing}
           onEpoch={(i) => {
             setPlaying(false);
@@ -153,7 +153,7 @@ function View({ runId, data }: { runId: string; data: CloudView }) {
             if (now >= c.frames.length - 1) set({ epoch: c.frames[0]!.epoch });
             setPlaying(true);
           }}
-        />
+        />}
       </div>
       <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto border-t border-rule p-4 lg:border-t-0 lg:border-l">
         {picked !== null && <Picked runId={runId} c={c} frame={frame} index={picked} pos={data.pos![picked]!} onClose={() => set({ pos: null })} />}
@@ -195,7 +195,7 @@ function Timeline({ c, now, playing, onEpoch, onPlay }: { c: Cloud; now: number;
   const where = t("cloud.epoch", { e: c.frames[now]!.epoch });
   return (
     <div className="flex flex-wrap items-end gap-x-5 gap-y-2 border-t border-rule px-4 py-3">
-      <Button onClick={onPlay} disabled={c.frames.length < 2} className="min-w-44 justify-center">
+      <Button onClick={onPlay} className="min-w-44 justify-center">
         {playing ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
         {t(playing ? "net.pause" : "net.play")}
       </Button>
@@ -226,7 +226,7 @@ function Order({ c, now, k, chance }: { c: Cloud; now: number; k: number; chance
     <Group title={t(c.single ? "cloud.score" : "cloud.scoreMulti")}>
       <p className="tnum m-0 text-3xl font-medium">{percent(c.frames[now]!.score)}</p>
       <p className="tnum m-0 text-ui text-ink-2">
-        {t("cloud.scoreNote", { first: percent(first.score), e: first.epoch, chance: chance === null ? "-" : percent(chance) })}
+        {t(c.frames.length > 1 ? "cloud.scoreNote" : "cloud.scoreNoteOne", { first: percent(first.score), e: first.epoch, chance: chance === null ? "-" : percent(chance) })}
       </p>
       <p className="m-0 text-ui text-ink-2">{t(c.single ? "cloud.scoreIs" : "cloud.scoreIsMulti", { k })}</p>
     </Group>

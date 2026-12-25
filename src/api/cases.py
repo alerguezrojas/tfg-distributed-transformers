@@ -9,6 +9,7 @@ Sin torch ni matplotlib: el mapa de color es una LUT de NumPy y las imágenes se
 from __future__ import annotations
 
 import io
+import json
 import re
 import zipfile
 import threading
@@ -20,7 +21,7 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from src.analysis.io import MonitorSet, load_epoch, load_groups, load_monitor_set
+from src.analysis.io import AFTER_FILE, MonitorSet, load_epoch, load_groups, load_monitor_set
 from src.api import case_schemas
 from src.api.service import _num
 from src.run_manifest import read_manifest
@@ -84,6 +85,25 @@ def _epoch_files(directory: Path) -> dict[int, Path]:
         return {}
     return {int(m.group(1)): f for f in sorted(directory.iterdir())
             if (m := _EPOCH_FILE.match(f.name))}
+
+
+def added_after(directory: Path | None) -> tuple[int, bool] | None:
+    """``(epoch, everything)`` of what was read from the weights once the run had ended
+    (``src/training/afterwards.py``): the whole inspection, or only the blocks of that epoch."""
+    try:
+        data = json.loads((directory / AFTER_FILE).read_text(encoding="utf-8")) if directory else None
+        return (int(data["epoch"]), "all" in data["added"]) if data else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def with_key(directory: Path, key: str) -> bool:
+    """Whether some epoch holds ``key``. The first and the last tell for all of them
+    (``monitor.embeddings_every``), and so does the one that was completed later."""
+    files = sorted(_epoch_files(directory).items())
+    after = added_after(directory)
+    looked = {**dict(files[:1] + files[-1:]), **{e: f for e, f in files if after and e == after[0]}}
+    return any(_epochs_with({e: f}, key) for e, f in looked.items())
 
 
 def _epochs_with(files: dict[int, Path], key: str) -> list[int]:

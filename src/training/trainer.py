@@ -287,11 +287,16 @@ class Trainer(BaseTrainer):
         Shared by every strategy: DDP calls it again on the probabilities gathered
         from all ranks, so the metrics and the threshold search are always global.
         """
-        hard = self.task.hard_targets(labels)
-        preds = self.task.predict(probs)
-        result = self.task.metrics(preds, hard)   # f1 @ default threshold = checkpoint criterion
+        return self.metrics_of(self.task, probs, labels)
+
+    @staticmethod
+    def metrics_of(task, probs: torch.Tensor, labels: torch.Tensor) -> dict:
+        """:meth:`_evaluate` without a trainer, for weights that are read once the run has ended."""
+        hard = task.hard_targets(labels)
+        preds = task.predict(probs)
+        result = task.metrics(preds, hard)   # f1 @ default threshold = checkpoint criterion
         result["auc"] = m.roc_auc_macro(probs, hard)   # threshold-free (select_by: auc)
-        found = self.task.search_threshold(probs, hard)
+        found = task.search_threshold(probs, hard)
         if found is not None:
             result["_optimal_threshold"], result["_f1_at_optimal_threshold"] = found
         # Raw tensors for ConfusionMatrixDecorator and the prediction monitor (private

@@ -524,6 +524,8 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
 | `GET /api/runs/{run_id}/classify` | `ClassifyInfo`: `reason` (vacío si se puede), `weights` (`best.pt`, `last.pt` o, con `checkpoint.keep: all`, el `checkpoint_epoch_NNN.pt` más reciente), `expects` (qué imagen espera el modelo), `medical`, `max_bytes` y `samples` (por qué no se pueden explicar las muestras del monitor; vacío si se puede) |
 | `POST /api/runs/{run_id}/classify` | El cuerpo es la imagen (`Content-Type: image/png`, `image/jpeg`, `image/tiff` o `image/bmp`). Devuelve `Classification`: clase o clases predichas, probabilidad de cada una, grado esperado y umbral si proceden |
 | `POST /api/runs/{run_id}/errors/samples/{pos}/explain` | La muestra `pos` del monitor, clasificada y explicada (`Classification` con `explanation`). Sin cuerpo útil (`{}`) y con la misma guardia, `X-Paravit-Action: classify` |
+| `GET /api/runs/{run_id}/inspection` | `RunInspection`: qué le falta al run (`missing`: `everything`, `blocks` o `nothing`), si se puede sacar de sus pesos (`possible`), cómo va el último intento (`state`, `share`, `error`) y qué se añadió después (`added`) |
+| `POST /api/runs/{run_id}/inspection` | Lo calcula en un proceso aparte ([qué comprueba](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Misma guardia (`X-Paravit-Action: inspect`) y cuerpo `{}`; 409 si la GPU está ocupada, si ya lo tiene o si no hay pesos |
 
 - Junto al selector se dice qué imagen espera el modelo, sacada de la ficha del dataset y de `data.*` del
   run (número y tamaño de las teselas del mosaico en PANDA, lado de la imagen en MedMNIST): con otra entrada

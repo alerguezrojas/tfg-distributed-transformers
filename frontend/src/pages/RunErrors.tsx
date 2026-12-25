@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
+import { FromWeights } from "../components/inside/FromWeights";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
 import { DynamicsView } from "../components/inside/DynamicsView";
@@ -133,6 +134,7 @@ export function RunErrors() {
           </div>
         )}
       </PageHead>
+      <FromWeights key={`weights-${id}`} runId={id} blocks={false} />
       {q.isPending && <p className="text-ink-2">{t("err.loading")}</p>}
       {q.error && <Notice>{t("err.loadError", { message: q.error.message })}</Notice>}
       {ov && !ov.available && <Notice>{ov.reason ?? t("err.noData")}</Notice>}

@@ -134,6 +134,7 @@ export type Classification = components["schemas"]["Classification"];
 export type ClassMap = components["schemas"]["ClassMap"];
 export type Explanation = components["schemas"]["Explanation"];
 export type RunReport = components["schemas"]["RunReport"];
+export type RunInspection = components["schemas"]["RunInspection"];
 export type DownloadState = components["schemas"]["DownloadState"];
 export type BenchmarkJob = components["schemas"]["BenchmarkJob"];
 export type BenchmarkRequest = components["schemas"]["BenchmarkRequest"];
@@ -193,7 +194,7 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "report" | "disk-delete" | "classify" | "comparison" | "import";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "report" | "inspect" | "disk-delete" | "classify" | "comparison" | "import";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
@@ -238,6 +239,8 @@ export const api = {
   classify: (id: string, file: Blob, type: string, explain = false) =>
     postFile<Classification>(runPath(id, "classify") + (explain ? "?explain=true" : ""), "classify", file, type),
   report: (id: string) => getJson<RunReport>(runPath(id, "report")),
+  inspection: (id: string) => getJson<RunInspection>(runPath(id, "inspection")),
+  inspect: (id: string) => postJson<RunInspection>(runPath(id, "inspection"), "inspect", {}),
   writeReport: (id: string) => postJson<RunReport>(runPath(id, "report"), "report", {}),
   layers: (id: string) => getJson<RunLayers>(runPath(id, "layers")),
   layerStudy: (id: string) => getJson<LayerStudy>(runPath(id, "layer-study")),

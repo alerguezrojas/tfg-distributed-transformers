@@ -44,6 +44,8 @@ MONITOR_DEFAULTS: dict = {
     "layers": True, "architecture": True, "attention": True, "system_interval_s": 5,
 }
 
+SAME_THUMBNAIL = 2.0                    # mean difference, of 255 levels
+
 #: Defaults of ``monitor.xray`` (docs/diseno_radiografia.md §3).
 XRAY_DEFAULTS: dict = {
     "enabled": False, "samples": 4, "attention_rows": 1, "queries": 6, "key_grid": 16,
@@ -92,6 +94,19 @@ def drop_arrays(path: Path, *keys: str) -> None:
         if not set(keys) & set(z.files):
             return
         arrays = {k: z[k] for k in z.files if k not in keys}
+    _replace(path, arrays)
+
+
+def rewrite_arrays(path: Path, more: dict[str, np.ndarray]) -> None:
+    """Rewrite an ``.npz`` with ``more`` arrays, atomically as well; the ones it had stay as they are."""
+    with np.load(path, allow_pickle=False) as z:
+        if clash := set(more) & set(z.files):
+            raise ValueError(f"{path.name} already has {sorted(clash)}")
+        arrays = {k: z[k] for k in z.files}
+    _replace(path, {**arrays, **more})
+
+
+def _replace(path: Path, arrays: dict[str, np.ndarray]) -> None:
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
         with tmp.open("wb") as f:
@@ -296,6 +311,12 @@ def thumbnails(images: torch.Tensor, side: int) -> np.ndarray:
     return (x.clamp(0, 1) * 255).round().to(torch.uint8).permute(0, 2, 3, 1).cpu().numpy()
 
 
+def same_thumbnail(image: torch.Tensor, stored: np.ndarray) -> bool:
+    """Whether ``image`` gives the stored thumbnail, but for the rounding of another version of torch."""
+    now = thumbnails(image[None], stored.shape[0])[0].astype(np.int16)
+    return float(np.abs(now - stored.astype(np.int16)).mean()) <= SAME_THUMBNAIL
+
+
 def per_sample_loss(logits: torch.Tensor, targets: torch.Tensor,
                     sigmoid_outputs: bool) -> torch.Tensor:
     """Unweighted loss of each sample: mean BCE over classes, or cross-entropy."""
@@ -381,12 +402,14 @@ class PredictionMonitor(TrainingListener):
 
     def on_fit_start(self, epochs):
         try:
-            self._prepare()
+            self.prepare()
         except Exception as exc:  # noqa: BLE001 — never stop the training
             self._indices = None
             self._warn("set-up", exc)
 
-    def _prepare(self) -> None:
+    def prepare(self) -> None:
+        """Choose the images to follow and write ``monitor_set.npz``. It raises: ``on_fit_start`` is
+        what keeps a failure away from the training."""
         self.dir.mkdir(parents=True, exist_ok=True)
         labels = getattr(self._val, "targets", None)
         labels = torch.as_tensor(labels) if labels is not None else None
@@ -470,7 +493,28 @@ class PredictionMonitor(TrainingListener):
                     warnings.warn(f"prediction monitor: the embeddings and blocks of epoch {old} could not be "
                                   f"removed ({exc!r}); the file stays whole", RuntimeWarning, stacklevel=2)
 
+    def follow(self, indices: np.ndarray, targets: np.ndarray) -> None:
+        """The images of a ``monitor_set.npz`` that already exists, without their Grad-CAM panel."""
+        self._indices, self._targets = np.asarray(indices), torch.as_tensor(np.asarray(targets))
+
     def _capture(self, epoch: int, val_m: dict) -> Path:
+        arrays, xray, xray_s = self._read()
+        arrays.update(self._full_val(val_m))
+        path = self._epoch_path(epoch)
+        np.savez_compressed(path, **arrays)
+        self._xray_pending = (epoch, xray, xray_s) if xray is not None else None
+        return path
+
+    def capture(self, epoch: int, val_m: dict) -> Path:
+        """Write ``epoch_<EEE>.npz`` with the weights as they are now, outside a training."""
+        return self._capture(epoch, val_m)
+
+    def read(self) -> dict[str, np.ndarray]:
+        """What :meth:`capture` would write of the followed images, without writing it."""
+        return self._read()[0]
+
+    def _read(self) -> tuple[dict[str, np.ndarray], dict | None, float]:
+        """The arrays of the followed images, those of the X-ray and the seconds this one took."""
         model = forward_module(self._trainer.model)
         core = core_classifier(self._trainer.model)
         device = self._trainer.device
@@ -516,11 +560,7 @@ class PredictionMonitor(TrainingListener):
             if hook is not None:
                 hook.remove()
             model.train(was_training)
-        arrays.update(self._full_val(val_m))
-        path = self._epoch_path(epoch)
-        np.savez_compressed(path, **arrays)
-        self._xray_pending = (epoch, xray, xray_s) if xray is not None else None
-        return path
+        return arrays, xray, xray_s
 
     def _depth_arrays(self, depth, probs: torch.Tensor) -> dict[str, np.ndarray]:
         """What was read after each block. A failure is said once, with its own flag: a capture lost

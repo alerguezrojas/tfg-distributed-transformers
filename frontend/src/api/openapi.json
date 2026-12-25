@@ -1,6 +1,26 @@
 {
   "components": {
     "schemas": {
+      "Added": {
+        "properties": {
+          "epoch": {
+            "description": "The only epoch it tells of: the one the weights are of.",
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "everything": {
+            "description": "The run was not monitored: all there is comes from its weights. Otherwise, only the blocks of that epoch.",
+            "title": "Everything",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "epoch",
+          "everything"
+        ],
+        "title": "Added",
+        "type": "object"
+      },
       "AlertRow": {
         "properties": {
           "batch": {
@@ -8133,6 +8153,12 @@
         "title": "ImportResult",
         "type": "object"
       },
+      "InspectionRequest": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "InspectionRequest",
+        "type": "object"
+      },
       "Interval": {
         "description": "A point estimate with its bootstrap interval (``lo`` and ``hi`` are null without one).",
         "properties": {
@@ -11333,6 +11359,11 @@
             },
             "title": "Trend Epochs",
             "type": "array"
+          },
+          "trend_origin": {
+            "default": "monitor",
+            "title": "Trend Origin",
+            "type": "string"
           }
         },
         "required": [
@@ -11349,7 +11380,8 @@
           "classes",
           "threshold",
           "trend_epochs",
-          "trend"
+          "trend",
+          "trend_origin"
         ],
         "title": "PerClassResult",
         "type": "object"
@@ -13512,6 +13544,70 @@
           "kinds"
         ],
         "title": "RunHistograms",
+        "type": "object"
+      },
+      "RunInspection": {
+        "properties": {
+          "added": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Added"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was already added this way."
+          },
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "missing": {
+            "description": "What the run did not save and its weights can still give.",
+            "enum": [
+              "everything",
+              "blocks",
+              "nothing"
+            ],
+            "title": "Missing",
+            "type": "string"
+          },
+          "possible": {
+            "description": "The run has ended, its weights are here and its dataset is known.",
+            "title": "Possible",
+            "type": "boolean"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the validation already read, while it runs.",
+            "title": "Share"
+          },
+          "state": {
+            "description": "Of the last attempt.",
+            "enum": [
+              "none",
+              "running",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "missing",
+          "possible",
+          "state"
+        ],
+        "title": "RunInspection",
         "type": "object"
       },
       "RunLayers": {
@@ -21728,7 +21824,7 @@
     },
     "/api/runs/{run_id}/errors/per-class": {
       "get": {
-        "description": "Precision, recall and F1 of each class at ``threshold`` (default: the one the epoch\nrecorded; the argmax in multiclass), with the samples of the class (support) and, for\nvalidation, the trend over the inspected epochs (each at its own recorded threshold unless\n``threshold`` is given).",
+        "description": "Precision, recall and F1 of each class at ``threshold`` (default: the one the epoch\nrecorded; the argmax in multiclass), with the samples of the class (support) and, for\nvalidation, the trend over the inspected epochs (each at its own recorded threshold unless\n``threshold`` is given). A run completed from its weights has one: the trend is that of its CSV.",
         "operationId": "get_per_class_api_runs__run_id__errors_per_class_get",
         "parameters": [
           {
@@ -22814,6 +22910,105 @@
         "summary": "Weight and gradient histograms by epoch",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/inspection": {
+      "get": {
+        "operationId": "get_inspection_api_runs__run_id__inspection_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunInspection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What the weights of a run can still tell",
+        "tags": [
+          "inspection"
+        ]
+      },
+      "post": {
+        "description": "Starts ``scripts/inspect_run.py`` as a detached process; it only writes if the weights give\nagain what the run saved.",
+        "operationId": "start_inspection_api_runs__run_id__inspection_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunInspection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such run"
+          },
+          "409": {
+            "description": "It cannot be done, or the GPU is busy"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read what the run did not save from its weights",
+        "tags": [
+          "inspection"
         ]
       }
     },

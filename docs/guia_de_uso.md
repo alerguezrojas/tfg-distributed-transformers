@@ -837,7 +837,7 @@ confunden y qué imágenes conviene revisar; al pulsar un punto se ve su foto ([
 
 **Saber cuánta red hace falta.** *Dentro del modelo* → *Cómo funciona* → *Dónde se decide* dice en qué bloque queda
 decidida la respuesta de cada imagen y qué clases necesitan llegar hasta el final. Si casi todo se decide mucho antes, puede
-bastar una red con menos bloques ([cómo se mide](diseno_bloques.md)). Solo en runs con `--monitor` desde la 1.20.0.
+bastar una red con menos bloques ([cómo se mide](diseno_bloques.md)). En runs con `--monitor` desde la 1.20.0; a los demás se les puede añadir.
 
 **Saber qué fue mal.** *Dentro del modelo* → *Diagnóstico* contesta en frases cortas si al run le faltó entrenar, si
 memoriza, qué clase falla o si la GPU espera por los datos, con lo que conviene hacer y un enlace a la gráfica que lo
@@ -848,6 +848,11 @@ para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la rad
 3D ([inspección](inspeccion.md)). La red en 3D dibuja la arquitectura del run y recorre cada pieza con
 los valores medidos ([contrato](diseno_red3d.md)). Cuando faltan, la página dice qué opción los
 genera. La arquitectura y la API están en [la web por dentro](web_v2.md).
+
+**Completar un run que ya terminó.** Si el run conserva sus pesos, el botón **Calcularlo** (o `uv run paravit.py inspect <id>`)
+añade en unos segundos la nube, los errores y dónde se decide cada respuesta, sin volver a entrenar. Es de una sola época, y
+antes de guardar comprueba que los pesos dan los resultados del run
+([qué se puede recuperar](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)).
 
 **Traer runs de otra máquina:** en *Runs*, el botón **Importar runs** recibe un zip con la carpeta `logs/`
 de esa máquina (por ejemplo, la salida de un kernel de Kaggle). Cada run va a su carpeta y lo que ya

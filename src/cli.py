@@ -38,6 +38,7 @@ from src.commands import (
     build_benchmark_cmd,
     build_compare_cmd,
     build_eval_cmd,
+    build_inspect_cmd,
     build_predict_cmd,
     build_select_ensemble_cmd,
     build_train_cmd,
@@ -570,6 +571,20 @@ def report(
         console.print(f"[red]{exc}[/]")
         raise typer.Exit(1)
     console.print(f"[green]Report written:[/] {out}")
+
+
+@app.command("inspect")
+def inspect_run(
+    run: str = typer.Argument(..., help="Run id (DDMMYYYY_HHMMSS), as `paravit runs` and the web give it."),
+    device: Optional[str] = typer.Option(None, help="cuda or cpu (default: cuda if available)."),
+    batch_size: Optional[int] = typer.Option(None, help="Images per batch (default: the run's, up to 64)."),
+    machine: Optional[str] = typer.Option(None, "--machine", help=_MACHINE_HELP),
+    dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
+) -> None:
+    """Add to a finished run what it did not save, read from the weights it kept: the whole
+    inspection (followed images, cloud, errors) or only the blocks where each answer is decided.
+    Nothing is trained, and nothing is written unless the weights give again what the run saved."""
+    run_command(build_inspect_cmd(run, device=device, batch_size=batch_size, machine=machine), dry_run)
 
 
 @app.command()
