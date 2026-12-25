@@ -198,6 +198,11 @@ def _system(state: RunState | None) -> training_schemas.TrainingSystem:
         unsampled_s=unsampled_s(host["t_s"].sort_values().to_numpy()))
 
 
+def data_wait(run: RunInfo, state: RunState | None, frame: pd.DataFrame) -> float | None:
+    """Share of the time the run spent waiting for data; ``None`` if it was not measured."""
+    return _pace(state, frame, run.batch_csv_path is not None).kpis.data_wait_frac
+
+
 def training_view(run: RunInfo, state: RunState | None, frame: pd.DataFrame,
                   epochs: list[int], live: bool) -> training_schemas.TrainingView:
     return training_schemas.TrainingView(

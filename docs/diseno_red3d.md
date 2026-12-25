@@ -120,7 +120,7 @@ captura) y ViT-B `22122026_193833`.
 
 ## 6. La vista
 
-En *Dentro del modelo*, modo **Red en 3D**, solo si el run tiene fotos. Se dibuja con
+En *Dentro del modelo*, *Cómo funciona* → **En 3D**, solo si el run tiene fotos. Se dibuja con
 [three.js](https://github.com/mrdoob/three.js) (MIT), en un fichero aparte que solo se descarga al
 abrirla.
 
@@ -150,5 +150,5 @@ abrirla.
 
 Código: `lib/net3d/` no conoce React (`viewer.ts` es la puerta de entrada) y
 `components/inside/Net3D.tsx` pide los datos y guarda el estado en la URL: `step`, `sample`, `stop`,
-`block`, `head`, `op` (con él se ven las matrices del bloque; 0, todas) y `at`. Es la entrada de *Dentro
-del modelo* cuando el run tiene fotos; sin ellas, lo es el recorrido (`?mode=tour`).
+`block`, `head`, `op` (con él se ven las matrices del bloque; 0, todas) y `at`. La entrada de *Dentro del
+modelo* es la [nube de imágenes](diseno_nube.md); esta vista, `?mode=net`.

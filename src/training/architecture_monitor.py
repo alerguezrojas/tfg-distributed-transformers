@@ -132,12 +132,12 @@ def _family(core: nn.Module, kinds: dict[str, str]) -> str:
     return "other"
 
 
-def _group_names(core: nn.Module) -> list[str]:
-    """Layer groups of the trainable parameters, in model order."""
+def _group_names(core: nn.Module, frozen: bool = False) -> list[str]:
+    """Layer groups of the trainable parameters (with ``frozen``, of all of them), in model order."""
     names: list[str] = []
     for pname, p in core.named_parameters():
         g = layer_group(pname)
-        if p.requires_grad and g not in names:
+        if (frozen or p.requires_grad) and g not in names:
             names.append(g)
     return names
 
@@ -173,13 +173,14 @@ def _formal_spec(core: nn.Module, body: dict, shapes: dict) -> dict | None:
 
 
 def describe(model: nn.Module, shapes: dict[str, list[int]] | None = None,
-             spec: bool = False) -> dict:
+             spec: bool = False, frozen: bool = False) -> dict:
     """The ``architecture`` event body for ``model`` (DDP/pipeline wrappers unwrapped). With
     ``spec`` it adds the formal specification (``src/models/arch_spec.py``) built from the module
     configuration and the already measured ``shapes``: no forward pass is run. If building it
-    fails the body goes without it (the web falls back to the table of nodes)."""
+    fails the body goes without it (the web falls back to the table of nodes). ``frozen`` also lists
+    the groups that are not trained."""
     core = core_classifier(model)
-    names = _group_names(core)
+    names = _group_names(core, frozen)
     kinds = classify(names, core)
     shapes = shapes or {}
     nodes = []

@@ -11,7 +11,7 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Primeros pasos](primeros_pasos.md) | Instalación, primer entrenamiento, mapa del código y protocolo para comparar modelos |
 | [Guía de uso](guia_de_uso.md) | Comandos, configuración, estrategias, artefactos, web y solución de problemas |
 | [Configuraciones](../configs/README.md) | Qué fichero de `configs/` usar en cada caso |
-| [Datasets](datasets/README.md) | Cómo se describe y se añade un dataset. Fichas: [BigEarthNet-S2](datasets/bigearthnet.md), [MedMNIST](datasets/medmnist.md), [PANDA](datasets/panda.md) y, para validación externa, [SICAPv2](datasets/sicapv2.md) y [Arvaniti](datasets/arvaniti.md). [Copias entre train y test](datasets/copias.md) |
+| [Datasets](datasets/README.md) | Cómo se describe y se añade un dataset. Fichas: [BigEarthNet-S2](datasets/bigearthnet.md), [MedMNIST](datasets/medmnist.md), [PANDA](datasets/panda.md), [los de Hugging Face](datasets/huggingface.md) y, para validación externa, [SICAPv2](datasets/sicapv2.md) y [Arvaniti](datasets/arvaniti.md). [Copias entre train y test](datasets/copias.md) |
 | [Modelos](modelos/README.md) | Cómo se elige y se añade un modelo, sonda lineal frente a ajuste fino, y licencias |
 | [Infraestructura](infraestructura.md) | Máquinas usadas, lanzamiento en cada entorno y errores conocidos |
 | [Clúster con Slurm](../cluster/README.md) | Lanzador, plantillas y receta de Apptainer |
@@ -24,9 +24,12 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Arquitectura](arquitectura.md) | Modelo, bucle de entrenamiento, decoradores, estrategias, benchmark y artefactos |
 | [Diagrama de clases](class_diagram.svg) | Vista general del sistema (fuente: [`class_diagram.puml`](class_diagram.puml)) |
 | [Modelo de rendimiento](performance_model.md) | Fórmulas del predictor, calibración, validación y límites |
+| [Diagnóstico](diagnostico.md) | Las preguntas que la web contesta de cada run, y de dónde salen sus límites |
 | [Inspección](inspeccion.md) | Qué se puede capturar de un entrenamiento y en qué formato |
 | [Explicar una respuesta](explicar.md) | Qué partes de una imagen sostienen la respuesta, cómo se comprueba y por qué no se usa Grad-CAM |
 | [Radiografía](diseno_radiografia.md) | Una muestra y un paso de entrenamiento, módulo a módulo |
+| [Cómo aprende](diseno_nube.md) | Las imágenes como una nube en 3D que se ordena durante el entrenamiento, y cómo se mide |
+| [Dónde se decide](diseno_bloques.md) | En qué bloque de la red queda decidida cada respuesta, y cómo se mide |
 | [La red en 3D](diseno_red3d.md) | Qué hace una imagen dentro del modelo mientras se entrena: neuronas, atención y matrices reales |
 | [Eventos](eventos.md) | Esquema de `events_*.jsonl` y del manifiesto de cada run |
 | [Web](web_v2.md) | Arquitectura, API, sistema visual y cómo desarrollarla |

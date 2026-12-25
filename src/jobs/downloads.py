@@ -68,6 +68,8 @@ def latest(jobs_dir: Path | None = None) -> dict[tuple[str, str], Download]:
 def start(kind: str, name: str, jobs_dir: Path | None = None) -> str:
     """Start the download of a catalogued name and return its id. Raises ``fetch.Refused`` or ``Busy``."""
     size, _ = fetch.check(kind, name)
+    if kind == "hub":
+        name = fetch.hub_plan(name).target
     with _LOCK:
         running = [d for d in all_downloads(jobs_dir) if d.status == runner.RUNNING]
         if any((d.kind, d.name) == (kind, name) for d in running):

@@ -268,7 +268,7 @@ export interface paths {
         put?: never;
         /**
          * Download a network or a dataset
-         * @description Starts it as a detached process. Only names of the catalogue; it checks the free space first.
+         * @description Starts it as a detached process. Only names of the catalogue or datasets of Hugging Face; it checks the free space first.
          */
         post: operations["start_download_api_downloads_post"];
         delete?: never;
@@ -314,6 +314,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore/hub/dataset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A dataset of Hugging Face from the inside
+         * @description Its size, classes and whether a network could learn from it. Nothing is downloaded.
+         */
+        get: operations["get_dataset_api_explore_hub_dataset_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/hub/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One picture of a dataset, small
+         * @description A JPEG of up to 320 px, encoded again here: the browser never talks to Hugging Face.
+         */
+        get: operations["get_picture_api_explore_hub_picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/hub/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pictures from all along a dataset */
+        get: operations["get_samples_api_explore_hub_samples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/hub/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search datasets on Hugging Face
+         * @description Sends the text to Hugging Face. Datasets of image classification first, then others with images.
+         */
+        get: operations["search_api_explore_hub_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/hub/training": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Train with a dataset of Hugging Face
+         * @description Whether it can be brought to this machine to train with it, what its splits will be and how the download goes.
+         */
+        get: operations["hub_training_api_explore_hub_training_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/explore/models": {
         parameters: {
             query?: never;
@@ -326,6 +423,26 @@ export interface paths {
          * @description Shelves of timm networks that no run has trained yet, each with the figures that put it there.
          */
         get: operations["explore_models_api_explore_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/models/families": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every family of timm
+         * @description The whole catalogue by family, each with the outline of its most downloaded network.
+         */
+        get: operations["explore_families_api_explore_models_families_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1118,6 +1235,68 @@ export interface paths {
          *     With ``explain`` it also covers the image part by part to see what held up the answer.
          */
         post: operations["classify_image_api_runs__run_id__classify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/cloud": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The monitored images as a cloud that moves during training
+         * @description Every epoch with embeddings on the same three axes (the principal ones of the last), and how
+         *     much each image has in common with its nearest ones. Without them: 200 with ``available: false``.
+         */
+        get: operations["get_cloud_api_runs__run_id__cloud_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/depth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * In which block each answer is settled
+         * @description What the network would already answer after each block and how ordered the images are there, for
+         *     the epochs that keep it. Runs from before it was saved: 200 with ``available: false``.
+         */
+        get: operations["get_depth_api_runs__run_id__depth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/diagnosis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What went well and wrong, question by question
+         * @description Did it need more training, does it learn by heart, was it stable, which class fails... with what to do.
+         */
+        get: operations["get_diagnosis_api_runs__run_id__diagnosis_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2870,6 +3049,120 @@ export interface components {
              */
             weights: string;
         };
+        /** CloudEpoch */
+        CloudEpoch: {
+            /** Correct */
+            correct: boolean[];
+            /** Epoch */
+            epoch: number;
+            /**
+             * Kept
+             * @description Fraction of the variance of this epoch that the three axes keep.
+             */
+            kept: number;
+            /**
+             * Mixed
+             * @description The classes most mixed with another (one label per image).
+             */
+            mixed: components["schemas"]["CloudMix"][];
+            /**
+             * Pred
+             * @description Predicted class of each image, index in `groups`.
+             */
+            pred: number[];
+            /**
+             * Score
+             * @description Mean of `share`; the mean of the classes when each image has one.
+             */
+            score: number;
+            /** @description `[sample]`: labels each image has in common with its neighbours, from 0 to 1, on the whole vector. */
+            share: components["schemas"]["FlowArray"];
+            /** @description `[sample][3]`: position on the axes common to every epoch. */
+            xyz: components["schemas"]["FlowArray"];
+        };
+        /**
+         * CloudMix
+         * @description A class with more neighbours of another one than chance would give.
+         */
+        CloudMix: {
+            /**
+             * Chance
+             * @description What `share` would be with random neighbours: how big the other class is.
+             */
+            chance: number;
+            /**
+             * Group
+             * @description Index in `groups`.
+             */
+            group: number;
+            /**
+             * Other
+             * @description The other class that is around it most above chance, index in `groups`.
+             */
+            other: number;
+            /**
+             * Share
+             * @description Fraction of its neighbours that are of the other class.
+             */
+            share: number;
+        };
+        /**
+         * CloudView
+         * @description The monitored images as points that move during training (docs/diseno_nube.md).
+         */
+        CloudView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Chance
+             * @description What `score` would be with random neighbours.
+             */
+            chance?: number | null;
+            /**
+             * Epochs
+             * @default []
+             */
+            epochs: components["schemas"]["CloudEpoch"][];
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             * @default []
+             */
+            groups: string[];
+            /**
+             * K
+             * @description Neighbours of each image that are looked at.
+             * @default 0
+             */
+            k: number;
+            /**
+             * Labels
+             * @description True class(es) of each point, index in `groups`; empty for an image without any.
+             * @default []
+             */
+            labels: number[][];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Ordered
+             * @description The classes are the degrees of a scale.
+             * @default false
+             */
+            ordered: boolean;
+            /**
+             * Pos
+             * @description Position of each point in the monitor set.
+             * @default []
+             */
+            pos: number[];
+            /** Reason */
+            reason?: string | null;
+            /** Task */
+            task?: string | null;
+        };
         /** CompareColumn */
         CompareColumn: {
             /**
@@ -3569,6 +3862,38 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * DatasetOrigin
+         * @description Where a dataset brought from Hugging Face comes from.
+         */
+        DatasetOrigin: {
+            /**
+             * Column
+             * @description Column that is the class.
+             */
+            column: string;
+            /**
+             * Config
+             * @description Config that trains on it.
+             */
+            config: string;
+            /** Downloaded */
+            downloaded: string;
+            /** Id */
+            id: string;
+            /**
+             * Notes
+             * @description What has to be known before believing its metrics.
+             */
+            notes: string[];
+            /**
+             * Revision
+             * @description Commit of the files that were downloaded.
+             */
+            revision: string;
+            /** Url */
+            url: string;
+        };
         /** DatasetPreset */
         DatasetPreset: {
             /** Id */
@@ -3758,6 +4083,8 @@ export interface components {
             name: string;
             /** Ordinal */
             ordinal: boolean;
+            /** @description Null when it does not come from Hugging Face. */
+            origin: components["schemas"]["DatasetOrigin"] | null;
             runs: components["schemas"]["DatasetRuns"];
             /** Size Source */
             size_source: string;
@@ -3800,6 +4127,130 @@ export interface components {
         Deleted: {
             /** Freed Bytes */
             freed_bytes: number;
+        };
+        /** DepthEpoch */
+        DepthEpoch: {
+            /**
+             * Block
+             * @description `[image]`: block at which its answer is settled, from 1.
+             */
+            block?: number[] | null;
+            /**
+             * Correct
+             * @description `[image]`: whether its final answer is right.
+             * @default []
+             */
+            correct: boolean[];
+            /** Epoch */
+            epoch: number;
+            /**
+             * Half
+             * @description First block with half of the answers settled, from 1.
+             */
+            half?: number | null;
+            /**
+             * Near
+             * @description `[block]`: labels each image has in common with its neighbours, from 0 to 1, on the mean of its patches.
+             */
+            near?: number[] | null;
+            /**
+             * Right
+             * @description `[block]`: fraction of images whose answer at that block is right.
+             */
+            right?: number[] | null;
+            /**
+             * Settled
+             * @description `[block]`: fraction of images whose answer is already the final one and no later block changes. `null` if the network cannot be read early.
+             */
+            settled?: number[] | null;
+        };
+        /**
+         * DepthView
+         * @description What the network already knows after each block (docs/diseno_bloques.md).
+         */
+        DepthView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Blocks
+             * @description Blocks of the body in depth order.
+             * @default []
+             */
+            blocks: string[];
+            /**
+             * Chance
+             * @description What `near` would be with random neighbours.
+             */
+            chance?: number | null;
+            /**
+             * Epochs
+             * @default []
+             */
+            epochs: components["schemas"]["DepthEpoch"][];
+            /**
+             * Group
+             * @description `[image]`: its true class, index in `groups`.
+             * @default []
+             */
+            group: number[];
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             * @default []
+             */
+            groups: string[];
+            /**
+             * K
+             * @description Neighbours of each image that are looked at.
+             * @default 0
+             */
+            k: number;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Reason */
+            reason?: string | null;
+            /** Task */
+            task?: string | null;
+        };
+        /** Diagnosis */
+        Diagnosis: {
+            /**
+             * Answers
+             * @description What to look at first goes first.
+             */
+            answers: components["schemas"]["DiagnosisAnswer"][];
+            /** Run Id */
+            run_id: string;
+        };
+        /** DiagnosisAnswer */
+        DiagnosisAnswer: {
+            /**
+             * Advice
+             * @description What to do about it; empty if nothing.
+             * @default
+             */
+            advice: string;
+            /**
+             * Level
+             * @description bad: it spoilt the run; warn: worth a look; ok: nothing to do; unknown: the run did not save what it takes.
+             * @enum {string}
+             */
+            level: "bad" | "warn" | "ok" | "unknown";
+            /** Question */
+            question: string;
+            /**
+             * Text
+             * @description The answer, with the figures of this run.
+             */
+            text: string;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "epochs" | "memory" | "stable" | "classes" | "network" | "speed" | "test";
         };
         /** DiskCompact */
         DiskCompact: {
@@ -3916,8 +4367,11 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "model" | "dataset";
-            /** Name */
+            kind: "model" | "dataset" | "hub";
+            /**
+             * Name
+             * @description For hub, `owner/name:column`.
+             */
             name: string;
         };
         /**
@@ -4477,6 +4931,68 @@ export interface components {
             /** Shelves */
             shelves: components["schemas"]["DatasetShelf"][];
         };
+        /** ExploreFamilies */
+        ExploreFamilies: {
+            /** Built */
+            built: string;
+            /**
+             * Families
+             * @description The most downloaded first.
+             */
+            families: components["schemas"]["ExploreFamily"][];
+            /**
+             * Total
+             * @description Networks in all of them.
+             */
+            total: number;
+        };
+        /**
+         * ExploreFamily
+         * @description A family of networks of timm.
+         */
+        ExploreFamily: {
+            /**
+             * Downloads
+             * @description Downloads of all its weights in a month.
+             */
+            downloads: number;
+            /**
+             * Face
+             * @description The network that is drawn: its most downloaded one.
+             */
+            face: string;
+            /**
+             * Idea
+             * @description What sets it apart, in the language of the request ('' if not described).
+             */
+            idea: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** N Models */
+            n_models: number;
+            /**
+             * N Runs
+             * @description Runs of this project with one of its networks.
+             */
+            n_runs: number;
+            /** Outline */
+            outline: components["schemas"]["OutlineRun"][];
+            /**
+             * Params M
+             * @description Smallest and largest, in millions of parameters.
+             */
+            params_m: [
+                number,
+                number
+            ];
+            /**
+             * Top1
+             * @description Best ImageNet-1k accuracy (%) published by timm in the family.
+             */
+            top1: number | null;
+        };
         /**
          * ExploreModel
          * @description A network of timm the project can train.
@@ -4493,6 +5009,11 @@ export interface components {
              */
             created: string;
             download: components["schemas"]["DownloadState"];
+            /**
+             * Downloads
+             * @description Downloads of its weights in the month before the catalogue was built.
+             */
+            downloads: number;
             /** Family */
             family: string;
             /** Family Label */
@@ -4516,6 +5037,11 @@ export interface components {
             name: string;
             /** Non Commercial */
             non_commercial: boolean;
+            /**
+             * Outline
+             * @description Its blocks, measured at its own image size; empty if it could not be.
+             */
+            outline: components["schemas"]["OutlineRun"][];
             /** Params M */
             params_m: number;
             /**
@@ -4864,6 +5390,239 @@ export interface components {
             ridge_epochs: number[];
             /** Series */
             series: components["schemas"]["HistogramEpoch"][];
+        };
+        /** HubClass */
+        HubClass: {
+            /**
+             * Count
+             * @description Images of the class in the split looked at; null if not published.
+             */
+            count: number | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * HubDataset
+         * @description A dataset of Hugging Face as its author describes it.
+         */
+        HubDataset: {
+            /**
+             * At Least
+             * @description Declared number of images, from; null if it does not say.
+             */
+            at_least: number | null;
+            /**
+             * At Most
+             * @description Declared number of images, up to; null if it does not say.
+             */
+            at_most: number | null;
+            /**
+             * Classification
+             * @description Its author files it under image classification.
+             */
+            classification: boolean;
+            /**
+             * Description
+             * @description The start of its card, as written by its author ('' if it has none).
+             */
+            description: string;
+            /**
+             * Downloads
+             * @description Downloads of the last month.
+             */
+            downloads: number;
+            /**
+             * Gated
+             * @description It asks for an account and for accepting its terms.
+             */
+            gated: boolean;
+            /** Id */
+            id: string;
+            /**
+             * License
+             * @description Identifier of the licence; '' if it does not declare one.
+             */
+            license: string;
+            /** Likes */
+            likes: number;
+            /** Non Commercial */
+            non_commercial: boolean;
+            /** Updated */
+            updated: string;
+            /** Url */
+            url: string;
+        };
+        /** HubDetail */
+        HubDetail: {
+            /**
+             * Bytes
+             * @description Size of its download; null if not published.
+             */
+            bytes?: number | null;
+            /**
+             * Config
+             * @description Part of the dataset looked at.
+             * @default
+             */
+            config: string;
+            /**
+             * Configs
+             * @description How many parts it has.
+             * @default 0
+             */
+            configs: number;
+            dataset: components["schemas"]["HubDataset"];
+            /**
+             * Fit
+             * @description labelled: an image and its class; choose: several columns could be the class; unlabelled: no column of classes; no_images: no column of images; several: several images per row; gated: it asks for an account; no_viewer: it cannot be looked at.
+             * @enum {string}
+             */
+            fit: "labelled" | "choose" | "unlabelled" | "no_images" | "several" | "gated" | "no_viewer";
+            /**
+             * Labels
+             * @default []
+             */
+            labels: components["schemas"]["HubLabel"][];
+            /**
+             * Note
+             * @description What that means, in the language of the request.
+             */
+            note: string;
+            /**
+             * Partial
+             * @description The counts come from the first part of the split.
+             * @default false
+             */
+            partial: boolean;
+            /**
+             * Split
+             * @description Split the counts and the pictures come from.
+             * @default
+             */
+            split: string;
+            /**
+             * Splits
+             * @default []
+             */
+            splits: components["schemas"]["HubSplit"][];
+            /**
+             * Width
+             * @description Narrowest and widest image, in px.
+             */
+            width?: [
+                number,
+                number
+            ] | null;
+        };
+        /**
+         * HubLabel
+         * @description A column that could be what the network learns.
+         */
+        HubLabel: {
+            /**
+             * Classes
+             * @description The first thousand, if there are more.
+             */
+            classes: components["schemas"]["HubClass"][];
+            /** Column */
+            column: string;
+            /**
+             * Declared
+             * @description The dataset itself says it is a class; if not, it is a column of text or numbers with few values.
+             */
+            declared: boolean;
+            /**
+             * Multi
+             * @description An image can have several.
+             */
+            multi: boolean;
+            /** N Classes */
+            n_classes: number;
+        };
+        /** HubSample */
+        HubSample: {
+            /**
+             * K
+             * @description Its picture: /api/explore/hub/picture?dataset=...&k=k&spread=true.
+             */
+            k: number;
+            /**
+             * Labels
+             * @description What each label column says of it.
+             */
+            labels: {
+                [key: string]: string;
+            };
+        };
+        /** HubSamples */
+        HubSamples: {
+            /** Samples */
+            samples: components["schemas"]["HubSample"][];
+            /**
+             * Spread
+             * @description Taken at equal steps along the split; if not, its first rows.
+             */
+            spread: boolean;
+        };
+        /** HubSearch */
+        HubSearch: {
+            /** Datasets */
+            datasets: components["schemas"]["HubDataset"][];
+            /** Text */
+            text: string;
+        };
+        /** HubSplit */
+        HubSplit: {
+            /** Images */
+            images: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * HubTraining
+         * @description Whether a dataset of Hugging Face can be brought to train with it, and how it goes.
+         */
+        HubTraining: {
+            /**
+             * Config
+             * @description Config that trains on it.
+             */
+            config: string;
+            download: components["schemas"]["DownloadState"];
+            /**
+             * Grouped By
+             * @description Column whose images stay together in those splits.
+             * @default
+             */
+            grouped_by: string;
+            /**
+             * Made
+             * @description Splits its author does not publish: a tenth of train each.
+             * @default []
+             */
+            made: ("val" | "test")[];
+            /**
+             * Name
+             * @description Its name here; '' if it cannot be brought.
+             */
+            name: string;
+            /**
+             * Partial
+             * @description Hugging Face only prepares the first part of it.
+             * @default false
+             */
+            partial: boolean;
+            /**
+             * Target
+             * @description `name` of the download (kind hub).
+             */
+            target: string;
+            /**
+             * Why Not
+             * @description Why it cannot be brought, in the language of the request; '' if it can.
+             * @default
+             */
+            why_not: string;
         };
         /** ImportResult */
         ImportResult: {
@@ -6020,6 +6779,26 @@ export interface components {
             threshold_warning: string | null;
         };
         /**
+         * OutlineRun
+         * @description Equal blocks in a row.
+         */
+        OutlineRun: {
+            /**
+             * Attention
+             * @description They have attention between positions.
+             */
+            attention: boolean;
+            /** Blocks */
+            blocks: number;
+            /** Channels */
+            channels: number;
+            /**
+             * Grid
+             * @description Positions per side of what they work on.
+             */
+            grid: number;
+        };
+        /**
          * OverheadView
          * @description Coste de registrar, medido (nunca predicho). ``monitor``/``deep`` son ``null`` si la opción
          *     está activa pero no hay runs comparables; ``monitor_on``/``deep_on`` dicen qué opciones lo están.
@@ -7061,6 +7840,18 @@ export interface components {
              * @description GPUs the run really used (world size, `single` = 1...); null when its logs do not say. Compare with `devices` to tell visible from used.
              */
             gpus_used?: number | null;
+            /**
+             * Has Cloud
+             * @description The run saved embeddings (see /cloud).
+             * @default false
+             */
+            has_cloud: boolean;
+            /**
+             * Has Depth
+             * @description The run saved what the network knows after each block (see /depth).
+             * @default false
+             */
+            has_depth: boolean;
             /**
              * Has Flow
              * @description The run recorded the network in motion (see /flow).
@@ -9131,6 +9922,167 @@ export interface operations {
             };
         };
     };
+    get_dataset_api_explore_hub_dataset_get: {
+        parameters: {
+            query: {
+                /** @description ``owner/name`` */
+                dataset: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_picture_api_explore_hub_picture_get: {
+        parameters: {
+            query: {
+                /** @description ``owner/name`` */
+                dataset: string;
+                k?: number;
+                spread?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_samples_api_explore_hub_samples_get: {
+        parameters: {
+            query: {
+                /** @description ``owner/name`` */
+                dataset: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubSamples"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_explore_hub_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubSearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hub_training_api_explore_hub_training_get: {
+        parameters: {
+            query: {
+                /** @description ``owner/name`` */
+                dataset: string;
+                /** @description Column of the class; '' for its usual one. */
+                column?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubTraining"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     explore_models_api_explore_models_get: {
         parameters: {
             query?: never;
@@ -9151,12 +10103,33 @@ export interface operations {
             };
         };
     };
+    explore_families_api_explore_models_families_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreFamilies"];
+                };
+            };
+        };
+    };
     search_models_api_explore_models_search_get: {
         parameters: {
             query?: {
                 q?: string;
                 limit?: number;
                 offset?: number;
+                family?: string;
             };
             header?: never;
             path?: never;
@@ -10400,6 +11373,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Classification"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cloud_api_runs__run_id__cloud_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_depth_api_runs__run_id__depth_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepthView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_diagnosis_api_runs__run_id__diagnosis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diagnosis"];
                 };
             };
             /** @description Validation Error */

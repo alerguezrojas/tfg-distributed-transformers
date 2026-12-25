@@ -31,6 +31,7 @@ from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
 from src.data.cards import CARDS
+from src.data.hf_store import is_hub
 from src.log_storage import PACKED
 from src.run_notes import BACKUP_NAME, FILE_NAME
 from src.training.strategies import available_strategies
@@ -105,7 +106,7 @@ def _folder(parts: tuple[str, ...]) -> tuple[str, ...] | None:
             return folder[i - 1:]
         if folder[i] in _MODES and len(folder) > i + 1:
             # {env}/{mode}/{model} or {env}/{dataset}/{mode}/{model}
-            if folder[i - 1] not in CARDS:
+            if folder[i - 1] not in CARDS and not is_hub(folder[i - 1]):
                 return folder[i - 1:]
             return folder[i - 2:] if i >= 2 else (IMPORTED_ENV, *folder)
     return None

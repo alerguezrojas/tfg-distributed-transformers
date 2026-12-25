@@ -794,14 +794,19 @@ que hace la aplicación y, debajo, la lista de runs.
 | **Comparar** | Hasta 12 runs de un mismo dataset, elegidos en tarjetas: si la diferencia es significativa, qué ajustes cambian y cuánto cuesta cada uno |
 | **Lanzar** | Pestaña de entrenamiento (formulario, estimación y comprobaciones) y pestaña de benchmark de esta máquina |
 | **Predictor** | Tiempo, memoria y energía de una configuración, con su rango probable; los ajustes recomendados para una red, unas GPU y unas horas (*Elegir ajustes*); su error frente a runs reales y los informes de benchmark |
-| **Dataset** | Clases, particiones y resultados de cada dataset; en *Explorar*, los de MedMNIST que se pueden descargar |
-| **Modelos** | Catálogo de redes a la misma escala y ficha de cada una; en *Explorar*, redes de timm para probar |
+| **Dataset** | Clases, particiones y resultados de cada dataset; en *Explorar*, buscar en Hugging Face y descargar uno para entrenar con él, o los de MedMNIST |
+| **Modelos** | Catálogo de redes a la misma escala y ficha de cada una; en *Explorar*, todo timm por familias y redes para probar |
 | **Espacio** | Qué ocupa cada run en `logs/` y `checkpoints/`, y borrar los pesos que ya no hagan falta |
 
-**Explorar.** Cada recomendación dice su motivo. Una descarga sigue aunque se cierre la web, y
+**Explorar.** Los datasets de Hugging Face se buscan por texto o por tema (en inglés se encuentra más); al abrir uno
+se ve si tiene clases, cuántas imágenes hay de cada una y su licencia, sin descargarlo ni tener cuenta. Con *Descargar* queda listo para
+entrenar; su página dice de dónde salen sus particiones y si repiten imágenes ([detalle](datasets/huggingface.md)). Las
+redes de timm están por familias, con un [dibujo de su forma](modelos/README.md#explorar-y-descargar-redes-de-timm).
+
+Cada recomendación dice su motivo. Una descarga sigue aunque se cierre la web, y
 después se puede abrir *Lanzar* ya relleno con ese dataset o esa red. Desde el terminal es
-`uv run paravit.py download model|dataset <nombre>` ([datasets](datasets/medmnist.md#descarga),
-[modelos](modelos/README.md#explorar-y-descargar-redes-de-timm)).
+`uv run paravit.py download model|dataset|hub <nombre>` ([MedMNIST](datasets/medmnist.md#descarga),
+[Hugging Face](datasets/huggingface.md), [modelos](modelos/README.md#explorar-y-descargar-redes-de-timm)).
 
 **Benchmark.** Se lanza en *Lanzar* y solo arranca si la GPU está libre. El informe queda en `logs/`
 y se abre en *Predictor*, pestaña *Benchmarks*.
@@ -816,11 +821,27 @@ de imagen, opciones de memoria, lote y precisión. Si falta algo, la página dic
 
 ![Un paso de entrenamiento, módulo a módulo](img/web/radiografia.png)
 
+![Cómo aprende: las imágenes de validación como nube en 3D](img/web/nube.png)
+
+![Dónde se decide la respuesta, bloque a bloque](img/web/bloques.png)
+
 ![Predicción de una configuración, con su rango probable](img/web/predictor.png)
 
 **En qué se apoya una respuesta.** En *Errores* → *Muestras* (runs con `--monitor`) y en *Probar una imagen*,
 un botón tapa la imagen por partes y colorea las que sostienen la respuesta del modelo. Necesita los pesos
 guardados del run. Dice qué usa el modelo, no si hace bien en usarlo ([cómo leerlo](explicar.md)).
+
+**Ver cómo aprende un modelo.** *Dentro del modelo* se abre con las imágenes de validación como puntos en 3D
+(runs con `--monitor`): al reproducir el entrenamiento, si va bien, las de una misma clase se van juntando. Sirve para ver qué clases se
+confunden y qué imágenes conviene revisar; al pulsar un punto se ve su foto ([cómo se calcula](diseno_nube.md)).
+
+**Saber cuánta red hace falta.** *Dentro del modelo* → *Cómo funciona* → *Dónde se decide* dice en qué bloque queda
+decidida la respuesta de cada imagen y qué clases necesitan llegar hasta el final. Si casi todo se decide mucho antes, puede
+bastar una red con menos bloques ([cómo se mide](diseno_bloques.md)). Solo en runs con `--monitor` desde la 1.20.0.
+
+**Saber qué fue mal.** *Dentro del modelo* → *Diagnóstico* contesta en frases cortas si al run le faltó entrenar, si
+memoriza, qué clase falla o si la GPU espera por los datos, con lo que conviene hacer y un enlace a la gráfica que lo
+enseña ([de dónde salen los límites](diagnostico.md)). *Capa a capa* tiene todas las medidas.
 
 Las pestañas *Errores* y *Dentro del modelo* necesitan datos que se capturan al entrenar: `--monitor`
 para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la radiografía y la red en

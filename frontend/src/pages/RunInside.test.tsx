@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers, createQueryClient } from "../App";
-import type { ArchitectureView, EpochMap, LayerStudy, RunAlerts } from "../lib/api";
+import type { ArchitectureView, DiagnosisAnswer, EpochMap, LayerStudy, RunAlerts } from "../lib/api";
 import { ThemeProvider } from "../lib/theme";
 import { EPOCH_MAP, layerStudy, runAlerts, runDetail } from "../test/fixtures";
 import { xrayAttention, xrayAttentionRect, xrayIndex, xrayIndexRect, xraySample, xraySampleRect, xrayStep } from "../test/xrayFixtures";
@@ -89,7 +89,7 @@ afterEach(() => {
 describe("Inside the model: tour", () => {
   it("opens on the tour with the real network and only the steps this run has data for", async () => {
     mockApi(ROUTES);
-    renderAt(`/runs/${ID}/inside`);
+    renderAt(`/runs/${ID}/inside?mode=tour`);
     expect(await screen.findByRole("heading", { name: "Inside the model, step by step" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "From the image to tokens" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "How big the activations get" })).toBeInTheDocument();
@@ -108,17 +108,17 @@ describe("Inside the model: tour", () => {
 
   it("tells where a block peaked, not only where it ended", async () => {
     mockApi(ROUTES);
-    renderAt(`/runs/${ID}/inside`);
+    renderAt(`/runs/${ID}/inside?mode=tour`);
     expect(await screen.findByText("Block 2 strayed furthest: 2 at epoch 1, a peak of 8 at epoch 2 (× 4), and 2.5 at epoch 3.")).toBeInTheDocument();
     expect(screen.getByText("1 warnings and 0 critical alerts over the run, by epoch. These are the readings in plain words.")).toBeInTheDocument();
   });
 
   it("goes to the workbench from the last step and keeps it in the URL", async () => {
     mockApi(ROUTES);
-    renderAt(`/runs/${ID}/inside`);
+    renderAt(`/runs/${ID}/inside?mode=tour`);
     await userEvent.click(await screen.findByRole("button", { name: "Open the layers" }));
     expect(await screen.findByRole("tab", { name: "Blocks", selected: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Layers" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Layer by layer" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -155,16 +155,54 @@ describe("Inside the model: workbench", () => {
     mockApi(ROUTES);
     renderAt(`/runs/${ID}/inside?tab=llrd`);
     expect(await screen.findByText(/Step size follows 80% of the LLRD schedule/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Layers" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Layer by layer" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("Inside the model: diagnosis", () => {
+  const answers: DiagnosisAnswer[] = [
+    { topic: "classes", level: "warn", question: "Does it fail at any class?", text: "The one it recognises least is ISUP 3.", advice: "Look at the ones it gets wrong." },
+    { topic: "stable", level: "ok", question: "Was the training stable?", text: "Yes.", advice: "" },
+    { topic: "test", level: "unknown", question: "Does it hold up with new images?", text: "It was not evaluated on test.", advice: "Evaluate it: paravit eval." },
+  ];
+
+  it("is the entry, answers each question and says where to look", async () => {
+    mockApi({ ...ROUTES, [`${RUN}/diagnosis`]: { run_id: ID, answers } });
+    renderAt(`/runs/${ID}/inside`);
+    expect(await screen.findByRole("heading", { name: "One thing to look at" })).toBeInTheDocument();
+    const [first, second] = within(screen.getByRole("list", { name: "Diagnosis" })).getAllByRole("listitem");
+    expect(within(first!).getByText("Worth a look")).toBeInTheDocument();
+    expect(within(first!).getByText("Look at the ones it gets wrong.")).toBeInTheDocument();
+    expect(within(first!).getByRole("link", { name: "See the errors" })).toHaveAttribute("href", `/runs/${ID}/errors`);
+    expect(within(second!).queryByText("What to do:")).not.toBeInTheDocument();
+    // Nothing to see where nothing was measured.
+    const untold = screen.getByRole("list", { name: "What cannot be told" });
+    expect(within(untold).getByText("It was not evaluated on test. Evaluate it: paravit eval.")).toBeInTheDocument();
+    expect(within(untold).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("says so when nothing needs a look", async () => {
+    mockApi({ ...ROUTES, [`${RUN}/diagnosis`]: { run_id: ID, answers: answers.slice(1) } });
+    renderAt(`/runs/${ID}/inside`);
+    expect(await screen.findByRole("heading", { name: "Nothing that needs a look" })).toBeInTheDocument();
+  });
+
+  it("does not say all is well when nothing was measured", async () => {
+    mockApi({ ...ROUTES, [`${RUN}/diagnosis`]: { run_id: ID, answers: answers.slice(2) } });
+    renderAt(`/runs/${ID}/inside`);
+    expect(await screen.findByRole("heading", { name: "This run saved too little to tell" })).toBeInTheDocument();
   });
 });
 
 describe("Inside the model without the monitor", () => {
-  it("has no tour and no workbench, only the alerts", async () => {
+  it("only has the diagnosis, and the alerts behind it", async () => {
     mockApi({ ...ROUTES, [RUN]: { ...runDetail(), has_layers: false } });
     renderAt(`/runs/${ID}/inside`);
     expect(await screen.findByRole("heading", { name: "Inside the model" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Tour" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "How it works" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Answers" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Layer by layer" }));
+    expect(await screen.findByText(/trained without the monitor/)).toBeInTheDocument();
   });
 });
 
@@ -191,14 +229,17 @@ describe("Inside the model: X-ray", () => {
   it("offers the mode only when the run has a radiograph", async () => {
     mockApi(ROUTES);
     renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByRole("button", { name: "Answers" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "How it works" }));
     expect(await screen.findByRole("heading", { name: "Inside the model, step by step" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "X-ray" })).not.toBeInTheDocument();
   });
 
   it("opens from the segmented control and keeps the mode in the URL", async () => {
     mockApi(XRAY);
-    renderAt(`/runs/${ID}/inside`);
-    await userEvent.click(await screen.findByRole("button", { name: "X-ray" }));
+    renderAt(`/runs/${ID}/inside?mode=tour`);
+    await userEvent.click(await screen.findByRole("button", { name: "How it works" }));
+    await userEvent.click(screen.getByRole("button", { name: "X-ray" }));
     expect(await screen.findByRole("heading", { name: "One image, block by block" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "One training step, module by module" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "X-ray" })).toHaveAttribute("aria-pressed", "true");
@@ -527,7 +568,8 @@ describe("Inside the model: X-ray", () => {
     mockApi(XRAY);
     renderAt(`/runs/${ID}/inside?mode=xray&epoch=1&block=1&head=2&layer=attn`);
     await screen.findByRole("heading", { name: "One image, block by block" });
-    await userEvent.click(screen.getByRole("button", { name: "Layers" }));
+    await userEvent.click(screen.getByRole("button", { name: "Diagnosis" }));
+    await userEvent.click(screen.getByRole("button", { name: "Layer by layer" }));
     expect(await screen.findByRole("heading", { name: "Block 1" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Alerts of epoch 1" })).toBeInTheDocument();
   });
@@ -542,7 +584,8 @@ describe("Inside the model: X-ray", () => {
     mockApi(XRAY);
     renderAt(`/runs/${ID}/inside?mode=xray&block=2&head=2&layer=attn`);
     await screen.findByRole("heading", { name: "One image, block by block" });
-    await userEvent.click(screen.getByRole("button", { name: "Layers" }));
+    await userEvent.click(screen.getByRole("button", { name: "Diagnosis" }));
+    await userEvent.click(screen.getByRole("button", { name: "Layer by layer" }));
     expect(await screen.findByRole("tab", { name: "Blocks", selected: true })).toBeInTheDocument();
   });
 });

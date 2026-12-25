@@ -40,6 +40,7 @@ monitor:
   thumbnail: 64           # lado de las miniaturas guardadas (px)
   embeddings: true        # vector de la penúltima capa de cada muestra
   embeddings_every: 5     # los conservan la primera época, una cada 5, la mejor y la última (1 = todas)
+  depth: true             # qué sabe la red tras cada bloque, en las mismas épocas que los embeddings
   gradcam: 16             # nº de muestras del panel con mapa Grad-CAM (0 = desactivado)
   full_val_max: 4000000   # guarda probabilidades de toda la validación si N×C ≤ este valor
   layers: true            # estadísticas por grupo de capas (cada log_batch_every batches)
@@ -77,8 +78,8 @@ monitor:
     tensors: true         # weights_max_params: ver diseno_red3d.md) y matrices completas
 ```
 
-**Qué épocas conservan los *embeddings*.** Son casi todo lo que ocupa el monitor y apenas se comprimen.
-Cada época inspeccionada los guarda y, al llegar la siguiente, se quitan de las que ya no hacen falta:
+**Qué épocas conservan los *embeddings* y los bloques.** Son casi todo lo que ocupa el monitor y apenas se
+comprimen. Cada época inspeccionada los guarda y, al llegar la siguiente, se quitan de las que ya no hacen falta:
 quedan la primera, una cada `embeddings_every` épocas, la mejor hasta el momento y la última. Así un
 entrenamiento que se corta antes de tiempo también conserva su mejor época y la última. El resto de datos
 (probabilidades, pérdida, Grad-CAM) sigue en todas. Los runs anteriores a este ajuste los tienen en todas.
@@ -451,6 +452,9 @@ puede ocupar decenas de MB. Ficheros NumPy comprimidos (`np.savez_compressed`):
 | `probs` | `(M, C)` float16 | Probabilidades del subconjunto (sigmoide o *softmax* según la tarea) |
 | `loss` | `(M,)` float32 | Pérdida por muestra (BCE media por clase o entropía cruzada) |
 | `embeddings` | `(M, D)` float16 | Entrada de la última capa lineal (opcional; no en todas las épocas, ver `embeddings_every`) |
+| `depth_blocks` | `(L,)` str | Bloques de la red, en orden (con `monitor.depth`; las mismas épocas que `embeddings`) |
+| `depth_probs` | `(L, M, C)` float16 | Probabilidades que daría la cabeza tras cada bloque (solo redes de ancho constante, como ViT, DeiT o EVA; [detalle](diseno_bloques.md)) |
+| `depth_near` | `(L, M)` float16 | Etiquetas que cada imagen comparte con sus 10 vecinas tras cada bloque, de 0 a 1 |
 | `cam` | `(P, h, w)` uint8 | Grad-CAM de la clase predicha, normalizado a 0-255 (opcional) |
 | `cam_class` | `(P,)` int64 | Clase explicada en cada mapa |
 | `val_probs` | `(N, C)` float16 | Probabilidades de toda la validación (si `N×C ≤ full_val_max`) |

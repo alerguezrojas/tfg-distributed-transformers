@@ -21,6 +21,7 @@ anteriores siguen funcionando sin cambios.
 | `medmnist_organc` | multiclase | 11 | 1 | [medmnist.md](medmnist.md) |
 | `medmnist_organs` | multiclase | 11 | 1 | [medmnist.md](medmnist.md) |
 | `panda` | multiclase | 6 | 3 | [panda.md](panda.md) |
+| `hf_<autor>_<nombre>` (los que se traen de Hugging Face) | multiclase o multi-etiqueta | las suyas | 3 | [huggingface.md](huggingface.md) |
 | `sicapv2` (solo evaluación) | multiclase | 6 | 3 | [sicapv2.md](sicapv2.md) |
 | `arvaniti_tma` (solo evaluación) | multiclase | 6 | 3 | [arvaniti.md](arvaniti.md) |
 
@@ -30,6 +31,8 @@ reutilizan su lector y su tarea (`external_spec` en `src/data/panda.py`), con un
 
 Los subconjuntos de MedMNIST a 28 px se pueden descargar desde la web (*Dataset*, pestaña
 *Explorar*) o con `uv run paravit.py download dataset <nombre>` ([detalle](medmnist.md#descarga)).
+En esa pestaña también se buscan datasets de Hugging Face; los que traen la imagen y su clase se descargan y se entrena
+con ellos sin escribir código ([cómo](huggingface.md)).
 
 ## Qué decide la ficha y qué decide la tarea
 
@@ -50,7 +53,8 @@ un dataset ("Mejor por dataset" y página Dataset). Es una por dataset, la del b
 (QWK en PANDA y los externos de próstata, F1 macro en BigEarthNet, AUC en MedMNIST) y no afecta
 al entrenamiento: cada run sigue eligiendo su mejor época con `select_by`. Un dataset nuevo debe
 fijarla en su ficha; sin ella la web usa la métrica más frecuente de sus runs. La ficha dice
-también si el dataset **se carga entero en memoria** (`in_memory=True`, como los `.npz` de MedMNIST):
+también si el dataset **se carga entero en memoria** (`in_memory=True`, como los `.npz` de MedMNIST) o se lee de un solo
+fichero de imágenes pequeñas (los `hf_*`):
 entonces no se lee un fichero por imagen y el predictor no le pone el suelo de disco
 ([`performance_model.md`](../performance_model.md), "Dataset en memoria"). Un dataset que lee
 una imagen del disco en cada `__getitem__` lo deja en `False`.

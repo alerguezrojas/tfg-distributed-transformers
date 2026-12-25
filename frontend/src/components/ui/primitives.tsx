@@ -2,7 +2,7 @@
 // Cards on the page, each with a one-line head (title, help, actions) and its content right under it. Help is one click away (Info), never a paragraph beside
 // the figure. Colour belongs to the data: the interface marks what is selected with ink and weight,
 // the accent is only for links and the focus ring, and ``action`` for the main button. No upper-case labels or question titles.
-import { useId, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useId, useState, type ComponentProps, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { cn } from "../../lib/utils";
@@ -228,7 +228,7 @@ export function buttonClass({ primary = false, className }: { primary?: boolean;
   );
 }
 
-export function Button({ primary, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) {
+export function Button({ primary, className, ...p }: ComponentProps<"button"> & { primary?: boolean }) {
   return <button className={buttonClass({ primary, className })} {...p} />;
 }
 

@@ -17,6 +17,7 @@ import tempfile
 import threading
 from pathlib import Path
 
+from src.data import hf_store
 from src.performance_model import MODEL_TABLE, ModelSpec
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -134,6 +135,9 @@ class ProfileStore:
         conventions as :meth:`model`)."""
         if not _SAFE_NAME.fullmatch(name):
             return None
+        if hf_store.is_hub(name):                     # its card says it; nothing to import
+            meta = hf_store.read_meta(name)
+            return None if meta is None else (3, len(meta.classes))
         key = f"dataset|{name}"
         cached = self._get(key)
         if cached is _MISSING:
@@ -155,4 +159,11 @@ class ProfileStore:
             cached = self._profile(key, ["catalog"])
             if cached is _MISSING:
                 return None
-        return cached if isinstance(cached, dict) else None
+        return {**cached, **_hub_entries()} if isinstance(cached, dict) else None
+
+
+def _hub_entries() -> dict[str, dict]:
+    """The datasets of Hugging Face on this machine, as the registry describes the others."""
+    metas = [m for n in hf_store.names() if (m := hf_store.read_meta(n)) is not None]
+    return {m.name: {"classes": list(m.classes), "task": m.task, "in_channels": 3, "ordinal": False, "loose_images": True}
+            for m in metas}

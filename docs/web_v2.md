@@ -642,7 +642,7 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   página, separados por reglas. Una tarjeta dentro de otra pierde el marco.
 - **Claro:** página blanca, tarjetas gris claro de 24 px de radio sin borde, botones redondos y azul para la
   métrica de validación. **Oscuro:** casi negro, tarjetas de 12 px con un filete, botones de 6 px,
-  violeta para los datos y lima solo en la acción principal.
+  violeta para los datos y azul solo en la acción principal. Tema e idioma se eligen con `SlideSwitch`.
 - **Letra:** títulos con remates (`.display`: Georgia o la equivalente del sistema) en los dos temas; el
   resto y todas las cifras, en Inter si está instalada y, si no, en Archivo variable, auto-alojada (CSP
   `font-src 'self'`). Cifras
@@ -684,9 +684,13 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   `cam` solo si `has_cam`); con `image_source: "thumbnail"` avisa de que son miniaturas. **Class by
   class** (`ClassSection`) usa `/classes` y, para el ejemplo, el primer caso del panel con esa
   etiqueta. Las dos secciones se ocultan sin datos (sin monitor, multietiqueta o binaria).
-- **Inside, recorrido y banco de trabajo** (`pages/RunInside.tsx`, `components/inside/InsideTour`,
-  `InsideBench`, `NetworkFigure`; lógica en `lib/insideTour.ts`): `/runs/:id/inside` abre el
-  recorrido y `?mode=bench` (o un `?tab=` antiguo) el banco. La figura sale de
+- **Inside, tres secciones** (`pages/RunInside.tsx`, `SECTIONS`): *Cómo aprende* (`cloud`), *Cómo funciona* (`net`, `tour`,
+  `depth`, `xray`) y *Diagnóstico* (`answers`, `bench`). `?mode=` guarda la vista; se entra por la nube si la hay y, si no, por las
+  respuestas. Un `?tab=` antiguo abre `bench`. *Diagnóstico* (`components/inside/DiagnosisView`,
+  `GET /runs/{id}/diagnosis` en `src/api/diagnosis.py`) está en [diagnostico.md](diagnostico.md).
+- **Inside, recorrido y banco de trabajo** (`components/inside/InsideTour`,
+  `InsideBench`, `NetworkFigure`; lógica en `lib/insideTour.ts`): `?mode=tour` abre el
+  recorrido y `?mode=bench` el banco. La figura sale de
   `/architecture` (`table` con `has_spec`, leída por posición de columna porque el servidor traduce
   los nombres) y de los mapas de `/layer-study` con una fila por bloque (`blocks.N`, Swin
   `layers.N.blocks.M`, ResNet `layerN.M`); el color usa el rango de todo el run para que signifique
@@ -697,11 +701,15 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   `IntersectionObserver` en la banda central de la ventana. El banco guarda `metric`, `epoch` y
   `block` (base 1) en la URL; la ficha del bloque pide `/attention?sample=` de la última muestra de
   esa época.
+- **Inside: Cómo aprende** (`components/inside/Cloud3D`; `lib/cloud3d/`; `GET /runs/{id}/cloud` en
+  `src/api/cloud.py`): la entrada de Inside si `RunDetail.has_cloud`. Todo en [diseno_nube.md](diseno_nube.md).
+- **Inside: Dónde se decide** (`components/inside/DepthView`; `lib/depth.ts`; `GET /runs/{id}/depth` en
+  `src/api/depth.py`): `?mode=depth`, si `RunDetail.has_depth`. Todo en [diseno_bloques.md](diseno_bloques.md).
 - **Inside: Red en 3D** (`components/inside/Net3D`, `NetPanels`; motor en `lib/net3d/`; API en
-  `src/api/flow.py`): la entrada de Inside si `RunDetail.has_flow`. Todo en
+  `src/api/flow.py`): `?mode=net`, si `RunDetail.has_flow`. Todo en
   [diseno_red3d.md](diseno_red3d.md), §4 y §6.
 - **Inside: X-ray** (`components/inside/XrayView`, `XraySamplePanel`, `XrayStepPanel`, `XrayParts`;
-  lógica en `lib/xray.ts`; API en `src/api/xray.py`): tercer modo de `RunInside` (`?mode=xray`), solo
+  lógica en `lib/xray.ts`; API en `src/api/xray.py`): en *Cómo funciona* (`?mode=xray`), solo
   si `RunDetail.has_xray`. Rutas: `GET /runs/{id}/xray` (índice: épocas con muestra y con paso,
   muestras con miniatura PNG en data URI y clase real, bloques, rejilla, cabezas, filas de atención,
   reloj), `/xray/sample?epoch=&sample=` (mapas `[bloque][fila][col]`, clase predicha y probabilidades
@@ -860,6 +868,20 @@ entra directamente con ese enlace y desde el menú. La marca del menú vuelve a 
 - **Explorar** (`src/explore/`, `src/api/explore.py`): en *Dataset* y *Modelos*, estantes con lo que aún
   no se ha probado (redes de timm y datasets de MedMNIST) y por qué se recomienda cada uno, además del
   buscador. `GET /api/explore/models`, `/explore/models/search` y `/explore/datasets`.
+- **Familias de timm** (`GET /api/explore/models/families`; `family` en `/explore/models/search`): la frase de cada una
+  está en `src/explore/families.py` y su dibujo, en `timm_shapes.json`
+  ([cómo se lee](modelos/README.md#explorar-y-descargar-redes-de-timm)).
+- **Datasets de Hugging Face** (`src/explore/hub.py`, `src/api/explore_hub.py`):
+  `GET /api/explore/hub/{search,dataset,samples,picture,training}`. Usa el buscador y el visor públicos, sin cuenta.
+  - Privacidad: solo sale de la máquina el texto buscado, al pulsar *Buscar* o un tema, y el nombre de los
+    datasets que se enseñan (tarjetas y el que se abre). Ni token ni cabeceras propias.
+  - Las fotos las pide la API y las sirve reducidas y vueltas a codificar; solo sigue enlaces de Hugging Face. El
+    navegador no habla con otro origen (la CSP no cambia).
+  - Las respuestas se guardan 15 minutos en memoria: la API del buscador admite 500 peticiones cada 5 minutos.
+  - `fit` dice si sirve para clasificar: tiene clases, hay que elegir la columna, no se reconocen, no hay imágenes o vienen varias por fila, pide
+    cuenta o el visor no lo tiene preparado. Los marcados como no aptos para todos los públicos no se enseñan.
+- **Entrenar con uno de Hugging Face** (`src/explore/hub_fetch.py`, [formato y particiones](datasets/huggingface.md)):
+  `training` dice si se puede traer, por qué no y cómo va la descarga (`kind: hub`). Su página enseña `origin`.
 - **Descargar** (`src/jobs/downloads.py`): `POST /api/downloads` y `/downloads/{id}/stop`, como proceso
   aparte y con la misma protección que Lanzar. En la terminal, `paravit download`.
 - **Comprobar un run** (`src/runs/run_check.py`, `GET /api/runs/{id}/check`): lo medido en el

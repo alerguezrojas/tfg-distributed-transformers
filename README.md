@@ -47,8 +47,9 @@ el predictor se pueden explorar sin GPU y sin descargar ningún dataset.
   por capa y una radiografía que mide cada módulo de la red durante un paso real.
 - **Comparación con rigor:** varias semillas por configuración, *bootstrap* emparejado sobre las
   predicciones de test y partición fija entre modelos.
-- **Explorar y descargar:** redes de timm y datasets de MedMNIST, desde la web o con
-  `paravit download`.
+- **Explorar y descargar:** redes de timm por familias y datasets de MedMNIST, desde la web o con
+  `paravit download`; y un buscador de datasets de Hugging Face para verlos por dentro y
+  [entrenar con ellos](docs/datasets/huggingface.md) sin escribir código.
 - **Lo esperado y lo medido:** cada run se enfrenta a su predicción y, si lo hay, a un benchmark de
   la misma configuración.
 - **Local, clúster o Kaggle:** lanzamiento en segundo plano, integración con
@@ -115,6 +116,9 @@ los datasets en una órbita 3D y debajo está la lista de runs.
 | **Seguir un entrenamiento** | **Ver el modelo por dentro** |
 | ![Curvas de pérdida y métricas de un run](docs/img/web/entrenamiento.png) | ![Tiempo de cada módulo en cada bloque de un ViT durante un paso](docs/img/web/radiografia.png) |
 | Curvas, ritmo y uso de la máquina, con una reproducción época a época. | Un paso de entrenamiento real, módulo a módulo, con los tiempos medidos en la GPU. |
+| **Ver cómo aprende** | **Saber dónde se decide** |
+| ![Imágenes de validación como nube de puntos en 3D, coloreadas por clase](docs/img/web/nube.png) | ![Parte de las imágenes con la respuesta ya decidida en cada bloque de la red](docs/img/web/bloques.png) |
+| Las imágenes de validación se agrupan por clase época a época; dice cuáles se mezclan. | En qué bloque de la red queda decidida cada respuesta y qué clases necesitan llegar hasta el final. |
 
 ## Resultados
 

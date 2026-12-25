@@ -13,9 +13,19 @@
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.19.0** (24/12/2026): explicar las muestras del monitor y predecir bien en fp32.
-No queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
+**Dónde estamos:** publicada la **1.20.0** (24/12/2026): entender un entrenamiento por dentro (*Cómo aprende*, *Diagnóstico* y *Dónde se
+decide*), datasets de Hugging Face y el catálogo de timm por familias.
+Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
+
+**Hecho en la 1.20.0 (24/12/2026, a petición del autor):**
+
+- [x] *Dentro del modelo* → *Cómo aprende*: las imágenes como nube en 3D ([`diseno_nube.md`](diseno_nube.md)).
+- [x] Explorar datasets conectado al buscador de Hugging Face: buscar y ver (licencia, tamaño, clases, imágenes).
+- [x] Descargar los de Hugging Face que tengan imagen y clase, y entrenar con ellos ([`huggingface.md`](datasets/huggingface.md)).
+- [x] Explorar modelos: el catálogo de timm a la vista por familias, cada una con el dibujo de su arquitectura.
+- [x] *Dentro del modelo* con menos pestañas: *Cómo aprende*, *Cómo funciona* y *Diagnóstico* ([`diagnostico.md`](diagnostico.md)).
+- [x] En qué bloque se decide la respuesta: *Cómo funciona* → *Dónde se decide*, solo en runs nuevos ([`diseno_bloques.md`](diseno_bloques.md)).
 
 **Para retomar (23/12/2026), en este orden:**
 
@@ -66,9 +76,9 @@ cambió el código).
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
    títulos (paquete nuevo: pedir permiso); y para qué quiere alojar la web (uso propio, enseñarla o las
    dos cosas; preguntar al tutor por un servidor de la Universidad).
-   **CI:** el trabajo `audit` está en rojo desde el 22/12 por CVE-2026-137940 de Pillow (división en
-   `ImageMath`, que el proyecto no usa); Pillow 13.0.0 es la última y no hay versión corregida.
-   Actualizar en cuanto salga.
+   **CI:** `audit` acepta desde el 24/12 un solo aviso, CVE-2026-137940 de Pillow (división en `ImageMath`,
+   que el proyecto no usa); Pillow 13.0.0 es la última y no hay versión corregida. Al actualizar Pillow,
+   quitar `--ignore-vuln` de `.github/workflows/ci.yml`.
 1. **Seguir un entrenamiento en directo: hecho** (19 a 21/12, a petición del autor;
    [`web_v2.md`](web_v2.md), "Flujo en directo" y "Lo que está en curso"): consola con gráficas por batch,
    GPU y predicho frente a medido, desglose del paso, *En curso* con la cola y avisos del navegador,

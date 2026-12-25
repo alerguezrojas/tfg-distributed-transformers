@@ -15,7 +15,7 @@ from src.data.registry import register_dataset
 from src.data.spec import DatasetSpec
 from src.training.builder import TrainingSessionBuilder
 from src.training.monitor import (
-    PredictionMonitor, SpacedEpochs, drop_array, grad_cam, layer_group, panel_positions, select_indices, thumbnails,
+    PredictionMonitor, SpacedEpochs, drop_arrays, grad_cam, layer_group, panel_positions, select_indices, thumbnails,
 )
 
 
@@ -138,6 +138,8 @@ def test_monitor_writes_the_inspection_contract(tmp_path, monkeypatch, toy):
         np.testing.assert_allclose(ep["probs"].astype(np.float32).sum(1), 1, atol=1e-2)
         assert ep["loss"].shape == (12,) and (ep["loss"] >= 0).all()
         assert ep["embeddings"].shape == (12, 512)              # resnet18 features
+        assert ep["depth_near"].shape == (8, 12) and len(ep["depth_blocks"]) == 8
+        assert "depth_probs" not in ep.files                    # its blocks differ in width
         assert ep["cam"].shape[0] == 4 and ep["cam"].dtype == np.uint8
         assert ep["cam_class"].shape == (4,)
         assert ep["val_probs"].shape == (24, 4) and ep["val_targets"].shape == (24, 4)
@@ -279,19 +281,19 @@ def test_which_epochs_keep_their_embeddings(epochs, best, spacing, kept):
     assert _kept(epochs, best, spacing) == kept
 
 
-def test_embeddings_are_spaced_and_nothing_else_is_lost(tmp_path, monkeypatch, toy):
+def test_the_heavy_arrays_are_spaced_and_nothing_else_is_lost(tmp_path, monkeypatch, toy):
     spec = toy("toy_spaced", ("a", "b", "c"), "multiclass")
     base = {"enabled": True, "samples": 6, "gradcam": 2}
     _, every = _train(tmp_path / "every", monkeypatch, spec, epochs=5,
                       monitor={**base, "embeddings_every": 1})
     _, spaced = _train(tmp_path / "spaced", monkeypatch, spec, epochs=5, monitor=base)
     best = {e["epoch"] for e in _events(spaced) if e["type"] == "epoch_end" and e["is_best"]}
-    have = []
+    have, heavy = [], {"embeddings", "depth_blocks", "depth_near"}
     for e in range(1, 6):
         name = f"inspect_t/epoch_{e:03d}.npz"
         with np.load(every / name) as a, np.load(spaced / name) as b:
-            assert "embeddings" in a.files
-            assert set(a.files) - set(b.files) <= {"embeddings"}
+            assert heavy <= set(a.files)
+            assert set(a.files) - set(b.files) in (set(), heavy)        # they go together
             for k in b.files:
                 assert a[k].dtype == b[k].dtype
                 np.testing.assert_array_equal(a[k], b[k])
@@ -334,7 +336,7 @@ def test_a_resumed_run_keeps_its_own_best_epoch(tmp_path):
 
 def test_a_failed_thinning_does_not_hide_a_failed_capture(tmp_path, monkeypatch):
     monitor = _monitor(tmp_path)
-    monkeypatch.setattr("src.training.monitor.drop_array", lambda *_a: (_ for _ in ()).throw(OSError("busy")))
+    monkeypatch.setattr("src.training.monitor.drop_arrays", lambda *_a: (_ for _ in ()).throw(OSError("busy")))
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         for epoch in (1, 2, 3, 4):
@@ -354,7 +356,7 @@ def test_a_failed_rewrite_keeps_the_file(tmp_path, monkeypatch):
         raise OSError("No space left on device")
     monkeypatch.setattr("src.training.monitor.np.savez_compressed", full)
     with pytest.raises(OSError):
-        drop_array(path, "embeddings")
+        drop_arrays(path, "embeddings")
     assert path.read_bytes() == before and list(tmp_path.iterdir()) == [path]
 
 
@@ -466,3 +468,26 @@ def test_gradcam_of_a_pipelined_model_covers_every_image():
     maps = grad_cam(piped, base, torch.randn(8, 3, 224, 224), torch.zeros(8, dtype=torch.long))
     assert maps.shape == (8, 14, 14)
     assert piped.micro_batches == 4
+
+
+def test_a_vit_saves_what_it_would_answer_after_each_block(tmp_path, monkeypatch, toy):
+    spec = toy("toy_depth", ("a", "b"), "multilabel", size=224)
+    _, log_dir = _train(tmp_path, monkeypatch, spec, model="vit_tiny_patch16_224", epochs=1,
+                        monitor={"enabled": True, "samples": 6, "gradcam": 0, "layers": False, "architecture": False})
+    ep = np.load(log_dir / "inspect_t" / "epoch_001.npz")
+    assert ep["depth_probs"].shape == (12, 6, 2) and ep["depth_near"].shape == (12, 6)
+    np.testing.assert_allclose(ep["depth_probs"][-1], ep["probs"], atol=2e-3)
+    assert ep["embeddings"].shape == (6, 192)       # the head's own hook only saw the real pass
+
+
+def test_the_blocks_can_be_turned_off_and_a_failure_does_not_stop_the_training(tmp_path, monkeypatch, toy):
+    spec = toy("toy_nodepth", ("a", "b", "c"), "multiclass")
+    base = {"enabled": True, "samples": 6, "gradcam": 0}
+    _, off = _train(tmp_path / "off", monkeypatch, spec, epochs=1, monitor={**base, "depth": False})
+    assert not [k for k in np.load(off / "inspect_t/epoch_001.npz").files if k.startswith("depth")]
+    monkeypatch.setattr("src.training.depth.likeness", lambda *_a: (_ for _ in ()).throw(MemoryError("full")))
+    with pytest.warns(RuntimeWarning, match="reading the blocks") as said:
+        _, bad = _train(tmp_path / "bad", monkeypatch, spec, epochs=2, monitor=base)
+    assert len([w for w in said if "reading the blocks" in str(w.message)]) == 1
+    files = np.load(bad / "inspect_t/epoch_002.npz").files
+    assert "probs" in files and not [k for k in files if k.startswith("depth")]

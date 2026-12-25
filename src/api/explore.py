@@ -5,13 +5,15 @@ runs ya han probado y el estado de cada descarga.
 """
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 
 from src.api import explore_schemas as es
 from src.api.datasets import DatasetCatalog, headline
 from src.api.service import RunStore
+from src.data import hf_store
 from src.data.cards import card_of
-from src.explore import catalog, families, fetch, local
+from src.explore import catalog, families, fetch, hub_fetch, local
 from src.i18n import fmt_int, pct, tr
 from src.jobs import downloads, runner
 from src.models.cards import split_tag
@@ -68,6 +70,11 @@ def _pct(value: float) -> str:
     return pct(fmt_int(value, 1))
 
 
+def _outline(m: catalog.TimmModel) -> list[es.OutlineRun]:
+    shape = catalog.shape_of(m)
+    return [es.OutlineRun(blocks=n, grid=g, channels=c, attention=a) for n, g, c, a in shape.runs] if shape else []
+
+
 class Explorer:
     """The catalogue of what can be downloaded, with what this machine already has."""
 
@@ -87,7 +94,24 @@ class Explorer:
                 "The download was cut.", "La descarga se cortó."))
         return es.DownloadState(state="absent", total=total)
 
+    def hub_training(self, target: str) -> es.HubTraining:
+        """Whether ``owner/name[:column]`` can be brought to train with it, and how that goes."""
+        try:
+            p = hub_fetch.plan(target)
+        except hub_fetch.CannotTrain as err:
+            return es.HubTraining(target=target, name="", config="", why_not=str(err), download=es.DownloadState(state="absent", total=0))
+        meta = hf_store.read_meta(p.name)
+        here = meta is not None and (meta.id, meta.column) == (p.id, p.label.column)
+        return es.HubTraining(
+            target=p.target, name=p.name, config=f"configs/{hub_fetch.config_path(p.name).name}", made=list(p.made), grouped_by=p.group,
+            partial=p.partial, download=self._state(here, p.bytes, downloads.latest(self._jobs_dir).get(("hub", p.target))),
+            why_not="" if hf_store.root_folder() else tr(
+                "this machine has no folder for them: set data_roots.huggingface in its profile (configs/machines/)",
+                "esta máquina no tiene carpeta para ellos: hay que indicar data_roots.huggingface en su perfil (configs/machines/)"))
+
     def download_state(self, kind: str, name: str) -> es.DownloadState:
+        if kind == "hub":
+            return self.hub_training(name).download
         here = name in local.downloaded_models() if kind == "model" else local.dataset_here(name)
         return self._state(here, fetch.size_of(kind, name), downloads.latest(self._jobs_dir).get((kind, name)))
 
@@ -109,7 +133,7 @@ class Explorer:
             name=m.name, family=m.family, family_label=families.label(m.family), idea=tr(*families.idea(m.family)),
             reason=self._reason(shelf, m), params_m=m.params_m, top1=m.top1, top1_px=m.top1_px, img_size=m.input,
             resize_to=m.resize_to, license=m.license, non_commercial="-nc" in m.license, created=m.created,
-            checked=m.checked, url=f"https://huggingface.co/{m.repo}",
+            checked=m.checked, url=f"https://huggingface.co/{m.repo}", downloads=m.downloads, outline=_outline(m),
             download=self._state(m.name in here, m.bytes, last.get(("model", m.name))))
 
     def models(self) -> es.ExploreModels:
@@ -125,8 +149,20 @@ class Explorer:
         return es.ExploreModels(built=catalog.built(), total=len(catalog.models()), shelves=shelves, points=points,
                                 reference=es.ModelPointXY(name=base.name, params_m=base.params_m, top1=base.top1))
 
-    def search_models(self, text: str, limit: int, offset: int) -> es.ModelSearch:
-        total, found = catalog.search(text, limit, offset)
+    def families(self) -> es.ExploreFamilies:
+        architectures = {m.architecture: m.family for m in catalog.models().values()}
+        runs = Counter(architectures.get(split_tag(r.model)[0]) for r in self._store.runs() if r.model)
+        out = []
+        for f in catalog.by_family():
+            sizes, best = [m.params_m for m in f.models], f.best
+            out.append(es.ExploreFamily(
+                key=f.key, label=families.label(f.key), idea=tr(*families.idea(f.key)), n_models=len(f.models), n_runs=runs[f.key],
+                downloads=f.downloads, params_m=(min(sizes), max(sizes)), top1=best.top1 if best else None,
+                face=f.face.name, outline=_outline(f.face)))
+        return es.ExploreFamilies(built=catalog.built(), total=len(catalog.models()), families=out)
+
+    def search_models(self, text: str, limit: int, offset: int, family: str = "") -> es.ModelSearch:
+        total, found = catalog.search(text, limit, offset, family)
         here, last = local.downloaded_models(), downloads.latest(self._jobs_dir)
         return es.ModelSearch(total=total, models=[self._model(m, "search", here, last) for m in found])
 

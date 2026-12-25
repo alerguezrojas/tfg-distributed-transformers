@@ -395,11 +395,12 @@ def doctor(
 
 @app.command()
 def download(
-    kind: str = typer.Argument(..., help="model | dataset"),
-    name: str = typer.Argument(..., help="timm network with its weights tag, or a MedMNIST dataset (medmnist_blood)."),
+    kind: str = typer.Argument(..., help="model | dataset | hub"),
+    name: str = typer.Argument(..., help="timm network with its weights tag, a MedMNIST dataset (medmnist_blood) or, for hub, "
+                                                "a dataset of Hugging Face (owner/name, or owner/name:column of the class)."),
 ) -> None:
-    """Download the weights of a timm network or a MedMNIST dataset: the same check of space and
-    checksum as the Explore pages of the web."""
+    """Download the weights of a timm network, a MedMNIST dataset or an image dataset of Hugging Face
+    (ready to train with): the same check of space and checksum as the Explore pages of the web."""
     from src.explore import fetch
 
     if kind not in fetch.KINDS:

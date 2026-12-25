@@ -34,12 +34,13 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, Subset
 
+from src.training.depth import KEYS as DEPTH_KEYS, DepthReader
 from src.training.events import TrainingListener
 
 #: Defaults of the ``monitor:`` config section (docs/inspeccion.md).
 MONITOR_DEFAULTS: dict = {
     "enabled": False, "samples": 512, "every": 1, "seed": 0, "thumbnail": 64,
-    "embeddings": True, "embeddings_every": 5, "gradcam": 16, "full_val_max": 4_000_000,
+    "embeddings": True, "embeddings_every": 5, "depth": True, "gradcam": 16, "full_val_max": 4_000_000,
     "layers": True, "architecture": True, "attention": True, "system_interval_s": 5,
 }
 
@@ -63,10 +64,10 @@ def monitor_config(cfg: dict) -> dict:
 # ── Epochs that keep their embeddings ─────────────────────────────────────────
 
 class SpacedEpochs:
-    """Which inspected epochs keep their embeddings: the first one, another every ``spacing``
-    epochs, the best so far and the latest. The last two change as the training goes on, so an
-    epoch is only let go once another takes its place: a run that stops at any point (early
-    stopping, a budget, a crash) still has its best and its last epoch."""
+    """Which inspected epochs keep their heavy arrays (embeddings and blocks): the first
+    one, another every ``spacing`` epochs, the best so far and the latest. The last two change as
+    the training goes on, so an epoch is only let go once another takes its place: a run that stops
+    at any point (early stopping, a budget, a crash) still has its best and its last epoch."""
 
     def __init__(self, spacing: int):
         self._spacing = max(1, spacing)
@@ -75,7 +76,7 @@ class SpacedEpochs:
         self._latest: int | None = None
 
     def add(self, epoch: int, is_best: bool) -> list[int]:
-        """Register an inspected epoch; the epochs that no longer need their embeddings."""
+        """Register an inspected epoch; the epochs that no longer need their heavy arrays."""
         candidates = {self._best, self._latest}
         if not self._kept or epoch - self._kept[-1] >= self._spacing:
             self._kept.append(epoch)
@@ -85,12 +86,12 @@ class SpacedEpochs:
         return sorted(e for e in candidates if e is not None and e not in needed)
 
 
-def drop_array(path: Path, key: str) -> None:
-    """Rewrite an ``.npz`` without ``key``, atomically: a reader sees the old file or the new one."""
+def drop_arrays(path: Path, *keys: str) -> None:
+    """Rewrite an ``.npz`` without ``keys``, atomically: a reader sees the old file or the new one."""
     with np.load(path, allow_pickle=False) as z:
-        if key not in z.files:
+        if not set(keys) & set(z.files):
             return
-        arrays = {k: z[k] for k in z.files if k != key}
+        arrays = {k: z[k] for k in z.files if k not in keys}
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
         with tmp.open("wb") as f:
@@ -349,6 +350,7 @@ class PredictionMonitor(TrainingListener):
         self._targets: torch.Tensor | None = None
         self._panel = np.zeros(0, dtype=np.int64)
         self._cam_ok = True
+        self._depth_warned = False
         self._spaced = SpacedEpochs(int(self._cfg["embeddings_every"]))
         self._selection = selection              # value the best epoch is chosen by
         self._best_value = -math.inf
@@ -436,8 +438,8 @@ class PredictionMonitor(TrainingListener):
         except Exception as exc:  # noqa: BLE001
             self._warn(f"epoch {epoch} capture", exc)
             return
-        if self._cfg["embeddings"]:
-            self._thin_embeddings(epoch, is_best)
+        if self._cfg["embeddings"] or self._cfg["depth"]:
+            self._thin_epochs(epoch, is_best)
         self._sink.emit("inspection", epoch=epoch, file=self._rel(path),
                         seconds=round(time.time() - t0, 3))
         self._emit_xray(epoch)
@@ -456,15 +458,16 @@ class PredictionMonitor(TrainingListener):
         self._best_value = value
         return True
 
-    def _thin_embeddings(self, epoch: int, is_best: bool) -> None:
-        """Take the embeddings out of the epochs that no longer need them (``embeddings_every``)."""
+    def _thin_epochs(self, epoch: int, is_best: bool) -> None:
+        """Take the embeddings and the reading of the blocks out of the epochs that no longer need
+        them (``embeddings_every``)."""
         for old in self._spaced.add(epoch, is_best):
             try:
-                drop_array(self._epoch_path(old), "embeddings")
+                drop_arrays(self._epoch_path(old), "embeddings", *DEPTH_KEYS)
             except Exception as exc:  # noqa: BLE001 — a larger file is no reason to stop
                 if not self._thin_warned:       # its own flag: a lost capture must still be said
                     self._thin_warned = True
-                    warnings.warn(f"prediction monitor: the embeddings of epoch {old} could not be "
+                    warnings.warn(f"prediction monitor: the embeddings and blocks of epoch {old} could not be "
                                   f"removed ({exc!r}); the file stays whole", RuntimeWarning, stacklevel=2)
 
     def _capture(self, epoch: int, val_m: dict) -> Path:
@@ -478,12 +481,14 @@ class PredictionMonitor(TrainingListener):
         hook = (head.register_forward_hook(lambda _m, inp, _o: feats.append(inp[0].detach()))
                 if head is not None else None)
         probs, losses = [], []
+        depth = (DepthReader(core, last_linear(core), self._task.probabilities, len(self._indices))
+                 if self._cfg["depth"] else contextlib.nullcontext())
         model.eval()
         try:
             # Same autocast as eval_epoch, so the subset's probabilities match the
             # validation ones under amp/bf16.
             autocast = getattr(self._trainer, "_autocast", None)
-            with torch.no_grad():
+            with torch.no_grad(), depth:
                 for images, y in self._loader():
                     with autocast() if autocast is not None else contextlib.nullcontext():
                         logits = model(images.to(device))
@@ -501,6 +506,7 @@ class PredictionMonitor(TrainingListener):
             if hook is not None:
                 hook.remove()
                 hook = None
+            arrays.update(self._depth_arrays(depth, torch.cat(probs)))
             if len(self._panel) and self._cam_ok:
                 arrays.update(self._cams(model, core, device, arrays["probs"]))
             t_xray = time.time()
@@ -515,6 +521,18 @@ class PredictionMonitor(TrainingListener):
         np.savez_compressed(path, **arrays)
         self._xray_pending = (epoch, xray, xray_s) if xray is not None else None
         return path
+
+    def _depth_arrays(self, depth, probs: torch.Tensor) -> dict[str, np.ndarray]:
+        """What was read after each block. A failure is said once, with its own flag: a capture lost
+        later must still be said."""
+        if not isinstance(depth, DepthReader):
+            return {}
+        arrays = depth.arrays(probs.numpy(), self._targets.numpy())
+        if depth.error is not None and not self._depth_warned:
+            self._depth_warned = True
+            warnings.warn(f"prediction monitor: reading the blocks failed ({depth.error!r}); the "
+                          "training continues", RuntimeWarning, stacklevel=2)
+        return arrays
 
     def panel_images(self, n: int) -> tuple[torch.Tensor | None, np.ndarray]:
         """The first ``n`` images of the panel and their positions in ``monitor_set.npz``
