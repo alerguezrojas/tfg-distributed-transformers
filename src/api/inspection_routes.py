@@ -45,10 +45,11 @@ def _view(run: RunInfo, request: Request, store: RunStore, state: LaunchState) -
     last = inspections.latest(run.run_id, state.jobs_dir)
     status = last.status if last else "none"
     after = cases.added_after(inspect_dir_of(run))
+    error = (last.error or tr("the process was cut short.", "el proceso se cortó sin terminar.")) if status == "failed" else ""
     return ins.RunInspection(
         missing=missing, possible=missing != "nothing" and not _why_not(run, request, store),
         state=status if status in ("running", "failed") and missing != "nothing" else "none",
-        share=last.share if last else None, error=last.error if last else "",
+        share=last.share if last else None, error=error if missing != "nothing" else "",
         added=ins.Added(epoch=after[0], everything=after[1]) if after else None)
 
 

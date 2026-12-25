@@ -1464,7 +1464,7 @@ export interface paths {
          * @description Precision, recall and F1 of each class at ``threshold`` (default: the one the epoch
          *     recorded; the argmax in multiclass), with the samples of the class (support) and, for
          *     validation, the trend over the inspected epochs (each at its own recorded threshold unless
-         *     ``threshold`` is given).
+         *     ``threshold`` is given). A run completed from its weights has one: the trend is that of its CSV.
          */
         get: operations["get_per_class_api_runs__run_id__errors_per_class_get"];
         put?: never;
@@ -6978,6 +6978,11 @@ export interface components {
             trend: components["schemas"]["ClassTrend"][];
             /** Trend Epochs */
             trend_epochs: number[];
+            /**
+             * Trend Origin
+             * @default monitor
+             */
+            trend_origin: string;
         };
         /**
          * PredictionSetup

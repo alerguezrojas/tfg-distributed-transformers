@@ -9,6 +9,7 @@ import sys
 import time
 
 import numpy as np
+import pandas as pd
 import pytest
 
 pytest.importorskip("fastapi")
@@ -143,7 +144,13 @@ def test_a_failure_says_why_and_can_be_tried_again(env):
     client, url, root, fake, _ = env
     fake("import sys; sys.exit('ERROR: los pesos no dan las respuestas. No se ha guardado nada.')")
     client.post(url, json={}, headers=GOOD)
-    assert _wait(client, url, "failed")["error"] == "los pesos no dan las respuestas. No se ha guardado nada."
+    assert _wait(client, url, "failed")["error"] == "los pesos no dan las respuestas."      # the page says the rest
+    fake("import os; print('Validación 3/4', flush=True); os.kill(os.getpid(), 9)")
+    client.post(url, json={}, headers=GOOD)
+    assert _wait(client, url, "failed")["error"] == "el proceso se cortó sin terminar."
+    fake("raise ValueError('bad file')")
+    client.post(url, json={}, headers=GOOD)
+    assert _wait(client, url, "failed")["error"] == "ValueError: bad file"
     fake(SLOW)
     assert client.post(url, json={}, headers=GOOD).json()["state"] == "running"
     assert len(runner.list_jobs(root / "jobs" / "inspections")) == 1                        # only the last try is kept
@@ -192,6 +199,22 @@ def test_the_epoch_completed_later_counts_although_it_is_in_the_middle(tmp_path)
     assert cases.with_key(folder, "depth_blocks") and cases.added_after(folder) == (2, False)
     (folder / "after.json").write_text("half a fi", encoding="utf-8")
     assert cases.added_after(folder) is None and cases.added_after(None) is None
+
+
+@pytest.mark.parametrize("epoch, metrics, found", [
+    (2, {"loss": 0.5, "f1": 0.7}, 2),
+    (12, {"loss": 0.50001, "f1": 0.7, "accuracy": 0.1}, 2),      # resumed: 10 epochs before; the log rounds
+    (3, {"f1": 0.7}, 3),                                          # two epochs would do and it says which
+    (13, {"f1": 0.7}, None),
+    (1, {"loss": 0.5, "f1": 0.7}, 2),
+    (2, {"loss": 0.6, "f1": 0.7}, None),
+    (2, {"qwk": 0.3}, None),                                      # nothing in common with the table
+    (2, {"loss": float("nan")}, None),
+])
+def test_which_epoch_the_weights_are_of(epoch, metrics, found):
+    table = pd.DataFrame({"epoch": [1, 2, 3], "val_loss": [0.9, 0.5, 0.4], "val_f1": [0.2, 0.7, 0.7]})
+    assert weights.epoch_of(table, epoch, metrics) == found
+    assert weights.epoch_of(pd.DataFrame(), epoch, metrics) is None
 
 
 def test_which_weights_are_taken(tmp_path):

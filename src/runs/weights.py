@@ -1,13 +1,20 @@
-"""Which weights of a run are kept on this machine. Without torch: it only looks for the file."""
+"""Which weights of a run are kept on this machine, and of which epoch. Without torch: it only looks for
+the file."""
 from __future__ import annotations
 
+import math
 import os
+from collections.abc import Mapping
 from pathlib import Path
+
+import pandas as pd
 
 from src.runs.run_registry import RunInfo
 
 _WEIGHTS = ("best.pt", "last.pt")                   # src/training/checkpoints.py, which imports torch
 _EPOCH_WEIGHTS = "checkpoint_epoch_*.pt"            # the same, with checkpoint.keep: all
+_TOLD = ("loss", "f1", "auc", "qwk")                # in the checkpoint; ``val_<name>`` in the epoch table
+_ROUNDING = 6e-5                                    # the log prints four decimals
 
 
 def in_folder(folder: Path) -> Path | None:
@@ -39,3 +46,18 @@ def find(run: RunInfo, root: Path, cfg: dict) -> Path | None:
         if folder.startswith(allowed) and (found := in_folder(Path(folder))):
             return found
     return None
+
+
+def epoch_of(table: pd.DataFrame, epoch: int, metrics: Mapping[str, object]) -> int | None:
+    """The epoch of the run whose validation gave ``metrics``, those of the checkpoint. ``epoch`` is what
+    it says, which in a run resumed with ``--resume`` goes on counting from the run before, unlike its table.
+    None if the table does not tell, or if several other epochs would do."""
+    told = {f"val_{k}": float(metrics[k]) for k in _TOLD  # type: ignore[arg-type]
+            if metrics.get(k) is not None and f"val_{k}" in table.columns}
+    told = {k: v for k, v in told.items() if math.isfinite(v)}
+    if not told or "epoch" not in table.columns:
+        return None
+    same = [int(row["epoch"]) for _, row in table.iterrows() if all(abs(float(row[k]) - v) <= _ROUNDING for k, v in told.items())]
+    if epoch in same:
+        return epoch
+    return same[0] if len(same) == 1 else None

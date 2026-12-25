@@ -42,9 +42,12 @@ def folder(jobs_dir: Path | None = None) -> Path:
 
 
 def _error(text: str) -> str:
-    """The message the script leaves with, or the exception of a traceback."""
+    """The message the script leaves with, or the exception of a traceback. Empty if it was cut short: the last
+    line is then how far it had got."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    return lines[-1].removeprefix("ERROR: ")[-_ERROR_CHARS:] if lines else ""
+    if not lines or not (lines[-1].startswith("ERROR: ") or "Traceback (most recent call last)" in text):
+        return ""
+    return lines[-1].removeprefix("ERROR: ").removesuffix(" No se ha guardado nada.")[-_ERROR_CHARS:]
 
 
 def _read(job: dict, base: Path) -> Inspection:

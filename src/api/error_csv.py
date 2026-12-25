@@ -183,12 +183,19 @@ def csv_per_class(c: CsvData) -> S.PerClassResult:
     out = S.PerClassResult(source=VAL, epoch=c.epoch, data="csv", n=0, note=note, origin=CSV,
                            origin_note=note + " " + _csv_threshold(), classes=rows,
                            threshold=None, threshold_note=_csv_threshold())
-    eps = sorted(int(e) for e in c.pc["epoch"].unique())
-    if len(eps) >= 2:
-        out.trend_epochs = eps
-        for r in rows:
-            sub = c.pc[c.pc["class_name"] == r.name].set_index("epoch")
-            col = {k: [_num(sub.at[e, k]) if e in sub.index else None for e in eps]
-                   for k in ("precision", "recall", "f1")}
-            out.trend.append(S.ClassTrend(name=r.name, **col))
+    out.trend_epochs, out.trend = csv_trend(c, [r.name for r in rows])
+    out.trend_origin = CSV
     return out
+
+
+def csv_trend(c: CsvData, names: list[str]) -> tuple[list[int], list[S.ClassTrend]]:
+    """Epochs and scores of each class along them; nothing with fewer than two epochs or other classes."""
+    eps = sorted(int(e) for e in c.pc["epoch"].unique()) if c.pc is not None else []
+    if len(eps) < 2 or not set(names) <= set(c.pc["class_name"]):
+        return [], []
+    out = []
+    for name in names:
+        sub = c.pc[c.pc["class_name"] == name].set_index("epoch")
+        out.append(S.ClassTrend(name=name, **{k: [_num(sub.at[e, k]) if e in sub.index else None for e in eps]
+                                              for k in ("precision", "recall", "f1")}))
+    return eps, out

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import math
 import os
 import shutil
 import time
@@ -99,8 +100,9 @@ def add_blocks(folder: Path, epoch: int, loaded: Loaded, val, task, batch: int, 
     found = {k: arrays[k] for k in DEPTH_KEYS if k in arrays}
     if not found:
         raise Refused("los bloques de esta red no se pueden leer")
-    rewrite_arrays(folder / f"epoch_{epoch:03d}.npz", found)
+    # Signed first: blocks without a signature could not be found, and a signature without blocks says nothing.
     _sign(folder, epoch, list(found))
+    rewrite_arrays(folder / f"epoch_{epoch:03d}.npz", found)
 
 
 def capture(folder: Path, epoch: int, loaded: Loaded, val, task, classes, metrics: dict, batch: int, workers: int,
@@ -109,17 +111,19 @@ def capture(folder: Path, epoch: int, loaded: Loaded, val, task, classes, metric
     if folder.exists():
         raise Refused(f"ya hay una carpeta {folder.name} sin ninguna época: hay que quitarla o moverla antes")
     val_m = _validate(loaded, val, task, batch, workers, say)
-    gaps = {k: abs(float(val_m[k]) - float(metrics[k])) for k in CHECKED if k in val_m and metrics.get(k) is not None}
-    if not gaps:
+    pairs = {k: (float(val_m[k]), float(metrics[k])) for k in CHECKED if k in val_m and metrics.get(k) is not None}
+    # Not defined now nor then (one class only): it does not tell.
+    pairs = {k: p for k, p in pairs.items() if not (math.isnan(p[0]) and math.isnan(p[1]))}
+    if not pairs:
         raise Refused("el checkpoint no guarda ninguna métrica con la que comprobar los pesos")
-    worst = max(gaps, key=lambda k: gaps[k])
-    if not gaps[worst] <= METRIC_GAP:
-        raise Refused(f"la validación de esta máquina da {worst} {float(val_m[worst]):.4f} y la del entrenamiento fue "
-                      f"{float(metrics[worst]):.4f}")
+    for name, (now, then) in pairs.items():
+        if not abs(now - then) <= METRIC_GAP:
+            raise Refused(f"la validación de esta máquina da {name} {now:.4f} y la del entrenamiento fue {then:.4f}")
     if metrics.get("optimal_threshold") is not None:
         val_m["_optimal_threshold"] = metrics["optimal_threshold"]
     cfg = monitor_config({})
     parent = folder.parent
+    _sweep(folder)
     stamp = f"{folder.name.removeprefix('inspect_')}.{os.getpid()}.tmp"
     monitor = _monitor(loaded, val, task, classes, parent, stamp, cfg, batch, workers)
     try:
@@ -149,6 +153,16 @@ def _validate(loaded: Loaded, val, task, batch: int, workers: int, say) -> dict:
     return Trainer.metrics_of(task, torch.cat(probs), torch.cat(labels))
 
 
+def _sweep(folder: Path) -> None:
+    """The temporary folders of tries that were killed half way."""
+    for left in folder.parent.glob(f"{folder.name}.*.tmp"):
+        pid = left.name.removeprefix(f"{folder.name}.").removesuffix(".tmp")
+        if pid.isdigit() and not Path("/proc", pid).exists():
+            shutil.rmtree(left, ignore_errors=True)
+
+
 def _sign(folder: Path, epoch: int, added: list[str]) -> None:
     text = json.dumps({"epoch": epoch, "added": added, "date": time.strftime("%Y-%m-%dT%H:%M:%S")})
-    (folder / AFTER_FILE).write_text(text + "\n", encoding="utf-8")
+    tmp = folder / f".{AFTER_FILE}.{os.getpid()}.tmp"
+    tmp.write_text(text + "\n", encoding="utf-8")
+    os.replace(tmp, folder / AFTER_FILE)

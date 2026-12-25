@@ -24,6 +24,7 @@ predict = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(predict)
 
 from src.data.registry import dataset_spec_from_config  # noqa: E402
+from src.training.monitor import thumbnails  # noqa: E402
 from src.training.tasks import MultiLabelTask  # noqa: E402
 from eval import build_eval_model  # noqa: E402
 
@@ -230,7 +231,7 @@ def _monitor(folder, val, indices=(3, 1)):
     folder.mkdir()
     at = list(indices)
     np.savez(folder / "monitor_set.npz", indices=np.array(at), targets=val.y[at].numpy().astype(np.uint8),
-             thumbs=predict.thumbnails(val.x[at], 16), classes=np.array(["a", "b", "c"]), task=np.array("multilabel"))
+             thumbs=thumbnails(val.x[at], 16), classes=np.array(["a", "b", "c"]), task=np.array("multilabel"))
     return folder
 
 

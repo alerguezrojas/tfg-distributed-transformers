@@ -537,12 +537,16 @@ guardó, sin volver a entrenar: `paravit inspect <id>`, o el botón **Calcularlo
 | Sin monitor | `inspect_<ts>/` con `monitor_set.npz` y la época de los pesos, con toda la validación | La AUC, el F1, la exactitud y el QWK (los que haya) son los del checkpoint, con 0,005 de margen |
 | Con monitor, sin `depth_*` | Solo `depth_*`, en la época de los pesos | 16 imágenes repartidas tienen la misma etiqueta y miniatura, y las probabilidades se separan de las guardadas menos de 0,01 de media |
 
-- **Siempre es una sola época**, la de los pesos (`best.pt`, si no `last.pt`). Las alertas, las estadísticas por capa, la
+- **Siempre es una sola época**, la de los pesos (`best.pt`, si no `last.pt`): la del run cuyas métricas de validación son
+  las del checkpoint, porque en un run reanudado este lleva otra cuenta. Las alertas, las estadísticas por capa, la
   radiografía y la red en 3D se miden durante el entrenamiento: no se pueden recuperar.
-- Si la comprobación falla no se escribe nada y se dice por qué. La carpeta nueva aparece entera, de una vez.
+- Si la comprobación falla, o el run no ha terminado, no se escribe nada y se dice por qué. La carpeta nueva
+  aparece entera, de una vez.
 - `after.json` (`epoch`, `added`, `date`) deja escrito qué se añadió después; `added` es `["all"]` si fue todo. La web lo
-  dice en la página. *Errores* sigue enseñando las demás épocas si el run tiene los CSV de `--layers confusion`.
-- Usa la primera GPU libre, o la CPU si la máquina no tiene. No arranca mientras otro trabajo ocupe la GPU.
+  dice en la página. *Errores* sigue enseñando las demás épocas, y la evolución por clase, si el run tiene los CSV de
+  `--layers confusion`.
+- El botón usa la primera GPU libre, o la CPU si la máquina no tiene, y no arranca mientras otro trabajo ocupe la GPU. La
+  orden no lo mira: con la GPU ocupada, `--device cpu`.
 
 **Medido el 25/12/2026** (RTX 3060 Ti): de 6 a 22 s según el dataset. Las probabilidades recalculadas se separan de las
 guardadas 0,000 en la GPU y entre 0,0001 y 0,0044 en la CPU; las de los mismos pesos frente a otra época del run, 0,013 o

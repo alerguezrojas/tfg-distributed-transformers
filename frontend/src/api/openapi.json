@@ -11359,6 +11359,11 @@
             },
             "title": "Trend Epochs",
             "type": "array"
+          },
+          "trend_origin": {
+            "default": "monitor",
+            "title": "Trend Origin",
+            "type": "string"
           }
         },
         "required": [
@@ -11375,7 +11380,8 @@
           "classes",
           "threshold",
           "trend_epochs",
-          "trend"
+          "trend",
+          "trend_origin"
         ],
         "title": "PerClassResult",
         "type": "object"
@@ -21818,7 +21824,7 @@
     },
     "/api/runs/{run_id}/errors/per-class": {
       "get": {
-        "description": "Precision, recall and F1 of each class at ``threshold`` (default: the one the epoch\nrecorded; the argmax in multiclass), with the samples of the class (support) and, for\nvalidation, the trend over the inspected epochs (each at its own recorded threshold unless\n``threshold`` is given).",
+        "description": "Precision, recall and F1 of each class at ``threshold`` (default: the one the epoch\nrecorded; the argmax in multiclass), with the samples of the class (support) and, for\nvalidation, the trend over the inspected epochs (each at its own recorded threshold unless\n``threshold`` is given). A run completed from its weights has one: the trend is that of its CSV.",
         "operationId": "get_per_class_api_runs__run_id__errors_per_class_get",
         "parameters": [
           {

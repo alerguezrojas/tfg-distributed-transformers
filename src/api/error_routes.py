@@ -168,9 +168,12 @@ def get_per_class(run_id: str, source: Source = VAL, epoch: int | None = EPOCH,
     """Precision, recall and F1 of each class at ``threshold`` (default: the one the epoch
     recorded; the argmax in multiclass), with the samples of the class (support) and, for
     validation, the trend over the inspected epochs (each at its own recorded threshold unless
-    ``threshold`` is given)."""
-    return _guard(store, run_id, source, epoch, _none(S.PerClassResult),
-                  lambda ld: per_class_view(ld, data, threshold), csv=csv_per_class)
+    ``threshold`` is given). A run completed from its weights has one: the trend is that of its CSV."""
+    def build(ld: Loaded) -> S.PerClassResult:
+        run = _run_or_404(store, run_id)
+        only = csv_only_epochs(run, ld.directory) if ld.directory is not None else []
+        return per_class_view(ld, data, threshold, csv_load(store, run, only[0]) if only else None)
+    return _guard(store, run_id, source, epoch, _none(S.PerClassResult), build, csv=csv_per_class)
 
 
 @router.get("/runs/{run_id}/errors/curves", response_model=S.CurvesResult,

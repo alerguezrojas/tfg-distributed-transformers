@@ -611,5 +611,9 @@ def test_a_run_completed_from_its_weights_keeps_the_epochs_of_the_csvs(tmp_path)
     assert not views["samples"]["available"] and views["samples"]["needs"] == "Solo la época 2 tiene las predicciones de cada imagen."
     assert client.get(url("/confusion", epoch=1)).json()["matrix"][2] == [0.0, 0.5, 0.5]
     assert client.get(url("/per-class", epoch=1)).json()["origin"] == "csv"
+    assert ov["sources"][0]["detail"].startswith("The predictions read from its weights")
+    now = client.get(url("/per-class")).json()          # one epoch has predictions: how they moved is in the CSV
+    assert (now["origin"], now["epoch"], now["trend_origin"], now["trend_epochs"]) == ("monitor", 2, "csv", [1, 2])
+    assert [c["f1"] for c in now["trend"]] == [[0.7, 0.9], [0.8, 0.85], [0.6, 0.8]]
     assert client.get(url("/confusion", epoch=2)).json()["origin"] == "monitor"
     assert client.get(url("/confusion", epoch=9)).status_code == 400

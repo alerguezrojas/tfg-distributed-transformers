@@ -11,8 +11,9 @@ from src.analysis.confusion import confusion
 from src.analysis.thresholds import threshold_sweep
 from src.api import cases
 from src.api import error_schemas as S
-from src.api.error_csv import csv_only_epochs, csv_overview, csv_paths
+from src.api.error_csv import CsvData, csv_only_epochs, csv_overview, csv_paths, csv_trend
 from src.api.error_data import (
+    CSV,
     TEST,
     TOP_CONFUSIONS,
     VAL,
@@ -58,13 +59,16 @@ def overview(store: RunStore, run: RunInfo, source: str | None, epoch: int | Non
     state = store.state(run)
     directory = monitor_dir(run, state, root)
     has_monitor = directory is not None and bool(cases._epoch_files(directory))
+    read_later = has_monitor and (cases.added_after(directory) or (0, False))[1]
     has_csv = csv_paths(run) != (None, None)
     has_val = has_monitor or has_csv
     test_path = test_preds_path(run)
     has_test = test_path is not None
     sources = [
         S.ErrorSource(key=VAL, label=tr("Validation", "Validación"), available=has_val,
-                      detail=(tr("The prediction monitor, one epoch at a time.",
+                      detail=(tr("The predictions read from its weights once it had ended.",
+                                 "Las predicciones leídas de sus pesos cuando ya había terminado.") if read_later else
+                              tr("The prediction monitor, one epoch at a time.",
                                  "El monitor de predicciones, época a época.") if has_monitor else
                               tr("The confusion and per-class CSVs written during training.",
                                  "Los CSV de confusión y por clase escritos durante el entrenamiento.")
@@ -172,7 +176,8 @@ def _per_class_threshold_note(ld: Loaded, thr: float | None, requested: float | 
                      "coincidan.")
 
 
-def per_class_view(ld: Loaded, data: str | None, threshold: float | None) -> S.PerClassResult:
+def per_class_view(ld: Loaded, data: str | None, threshold: float | None, written: CsvData | None = None) -> S.PerClassResult:
+    """``written``: the CSV of a run whose predictions are of one epoch only, for how each class moved."""
     p, y, used = pick_arrays(ld, data, "full")
     thr = resolve_threshold(ld, threshold)
     prec, rec, f1 = _class_scores(p, y, ld.task, thr)
@@ -182,7 +187,10 @@ def per_class_view(ld: Loaded, data: str | None, threshold: float | None) -> S.P
                        recall=_num(rec[i]), f1=_num(f1[i])) for i in range(len(names))]
     out = S.PerClassResult(**header_of(ld, used, len(p)), classes=rows, threshold=thr,
                            threshold_note=_per_class_threshold_note(ld, thr, threshold))
-    if ld.is_test or len(ld.epochs) < 2:
+    if written is not None:
+        out.trend_epochs, out.trend = csv_trend(written, names)
+        out.trend_origin = CSV
+    if written is not None or ld.is_test or len(ld.epochs) < 2:
         return out
     # The same three scores at every inspected epoch, each with the threshold that epoch recorded.
     eps, cols = [], []

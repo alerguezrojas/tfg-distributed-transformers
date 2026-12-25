@@ -35,7 +35,7 @@ describe("what the weights of a run can still tell", () => {
     );
     const button = await screen.findByRole("button", { name: "Work it out" });
     await vi.waitFor(() => expect(button).toBeEnabled());
-    expect(screen.getByText(/trained without --monitor/)).toBeInTheDocument();
+    expect(screen.getByText(/predictions of each image are missing/)).toBeInTheDocument();
     await userEvent.click(button);
     const [url, init] = api.mock.calls.find(([, i]) => i?.method === "POST")!;
     expect(url).toBe("/api/runs/r1/inspection");

@@ -1,8 +1,10 @@
 """``paravit inspect``: what a finished run did not save, read from its weights. It must give what the monitor
 would have saved, and write nothing when the weights or the validation set are not those of the run."""
 import json
+import os
 import random
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -168,9 +170,16 @@ def test_a_failure_half_way_leaves_no_trace(make, monkeypatch):
     assert not [p for p in run.logs.iterdir() if p.is_dir()]
 
 
+def ended(run):
+    """A log just written is a run in progress."""
+    for path in run.logs.glob(f"*_{STAMP}.*"):
+        os.utime(path, (time.time() - 86_400,) * 2)
+
+
 def test_the_script_from_the_id_of_the_run(make, capsys, monkeypatch):
     monkeypatch.setenv("PARAVIT_MACHINE", "local")
     run = make(False)
+    ended(run)
     call = [STAMP, "--root", str(run.root), "--device", "cpu"]
     inspect_run.main(call)
     out = capsys.readouterr().out
@@ -185,3 +194,73 @@ def test_the_script_from_the_id_of_the_run(make, capsys, monkeypatch):
         other.unlink()
     with pytest.raises(SystemExit, match="no hay pesos"):
         inspect_run.main(call)
+
+
+@pytest.mark.parametrize("monitored", [True, False])
+def test_a_resumed_run_keeps_its_own_count_of_epochs(make, monkeypatch, monitored):
+    """``--resume``: the checkpoint goes on counting from the run before, unlike the table and the monitor."""
+    monkeypatch.setenv("PARAVIT_MACHINE", "local")
+    run = make(monitored)
+    ended(run)
+    torch.save({**run.ckpt, "epoch": 4}, run.weights)
+    if monitored:
+        drop_arrays(run.folder / "epoch_001.npz", *BLOCKS)
+    call = [STAMP, "--root", str(run.root), "--device", "cpu"]
+    inspect_run.main(call)
+    assert list_epochs(run.folder) == [1] and load_epoch(run.folder, 1).depth_blocks
+
+
+def test_weights_of_no_epoch_of_the_run(make, monkeypatch):
+    monkeypatch.setenv("PARAVIT_MACHINE", "local")
+    run = make(False)
+    ended(run)
+    torch.save({**run.ckpt, "metrics": {**run.ckpt["metrics"], "loss": 9.0}}, run.weights)
+    with pytest.raises(SystemExit, match="de qué época"):
+        inspect_run.main([STAMP, "--root", str(run.root), "--device", "cpu"])
+    assert not run.folder.exists()
+
+
+def test_a_run_in_progress_is_not_completed(make, monkeypatch):
+    monkeypatch.setenv("PARAVIT_MACHINE", "local")
+    run = make(False)
+    events = run.logs / f"events_{STAMP}.jsonl"
+    events.write_text("".join(x for x in events.read_text().splitlines(True) if json.loads(x)["type"] != "run_end"))
+    with pytest.raises(SystemExit, match="no ha terminado"):
+        inspect_run.main([STAMP, "--root", str(run.root), "--device", "cpu"])
+    assert not run.folder.exists()
+
+
+def test_a_signature_that_cannot_be_written_adds_no_blocks(make, monkeypatch):
+    run = make(True)
+    drop_arrays(run.folder / "epoch_001.npz", *BLOCKS)
+    before = _files(run.folder)
+    with monkeypatch.context() as m:
+        m.setattr(afterwards, "_sign", lambda *_: (_ for _ in ()).throw(OSError("disk full")))
+        with pytest.raises(OSError):
+            run.blocks()
+    assert _files(run.folder) == before
+    run.blocks()
+    assert load_epoch(run.folder, 1).depth_blocks
+
+
+def test_the_metrics_that_are_not_defined_do_not_count(make):
+    run = make(False)
+    now = run.ckpt["metrics"]
+    real = afterwards.Trainer.metrics_of
+    try:
+        afterwards.Trainer.metrics_of = staticmethod(lambda *a: {**real(*a), "auc": float("nan")})
+        with pytest.raises(Refused, match="da auc nan"):
+            run.capture()
+        run.capture(auc=float("nan"))
+    finally:
+        afterwards.Trainer.metrics_of = staticmethod(real)
+    assert now["f1"] is not None and list_epochs(run.folder) == [1]
+
+
+def test_what_a_killed_try_left_is_swept(make):
+    run = make(False)
+    dead, alive = (run.logs / f"{run.folder.name}.{pid}.tmp" for pid in (2**22 + 7, os.getppid()))
+    dead.mkdir()
+    alive.mkdir()
+    run.capture()
+    assert not dead.exists() and alive.exists() and run.folder.exists()

@@ -28,7 +28,10 @@ from src.analysis.io import list_epochs  # noqa: E402
 from src.data.registry import dataset_spec_from_config  # noqa: E402
 from src.run_manifest import for_this_machine, read_manifest  # noqa: E402
 from src.runs import weights  # noqa: E402
+from src.runs.log_parser import load_epoch_frame  # noqa: E402
 from src.runs.run_registry import RunInfo, discover_runs  # noqa: E402
+from src.runs.run_status import RUNNING  # noqa: E402
+from src.runs.run_summary import fold_events, summarize  # noqa: E402
 from src.training import afterwards  # noqa: E402
 from src.training.config_overrides import (add_machine_options, apply_set_overrides,  # noqa: E402
                                            resolve_machine, resolve_metadata)
@@ -62,6 +65,9 @@ def run_config(run: RunInfo, args) -> tuple[dict, str]:
 
 def inspect(run: RunInfo, args) -> str:
     """Do it and say what was added. Raises ``Refused``."""
+    table = load_epoch_frame(str(run.log_path), str(run.epoch_csv_path) if run.epoch_csv_path else None)
+    if summarize(run, table, fold_events(run.events_path) if run.events_path else None).state == RUNNING:
+        raise afterwards.Refused("el run no ha terminado")
     cfg, kind = run_config(run, args)
     checkpoint = weights.find(run, args.root, cfg)
     if checkpoint is None:
@@ -71,7 +77,10 @@ def inspect(run: RunInfo, args) -> str:
     device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
     print(f"Pesos: {checkpoint}   Dispositivo: {device}   Precisión: {kind if device.type == 'cuda' else 'fp32'}", flush=True)
     model, ckpt = load_member(checkpoint, cfg, resolve_model_name(None, cfg, [checkpoint]), spec, device)
-    epoch = int(ckpt["epoch"])
+    epoch = weights.epoch_of(table, int(ckpt["epoch"]), ckpt.get("metrics") or {})
+    if epoch is None:
+        raise afterwards.Refused("no se puede saber de qué época del run son los pesos: sus métricas no son las de "
+                                 "ninguna, o son las de varias")
     val = spec.dataset(cfg["data"], "val")
     if device.type == "cuda":
         precision.apply_backend_flags(kind)
