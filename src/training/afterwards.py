@@ -146,7 +146,7 @@ def _validate(loaded: Loaded, val, task, batch: int, workers: int, say) -> dict:
         with loaded._autocast():
             logits = loaded.model(images.to(loaded.device))
         probs.append(task.probabilities(logits.float()).cpu())
-        labels.append(y)
+        labels.append(y.clone())        # y itself is shared with the worker: it would keep a file open per batch
         if i in (1, len(loader)) or time.monotonic() - told > 5:
             told = time.monotonic()
             say(f"Validación {i}/{len(loader)}")

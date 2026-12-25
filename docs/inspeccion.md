@@ -548,7 +548,8 @@ guardó, sin volver a entrenar: `paravit inspect <id>`, o el botón **Calcularlo
 - El botón usa la primera GPU libre, o la CPU si la máquina no tiene, y no arranca mientras otro trabajo ocupe la GPU. La
   orden no lo mira: con la GPU ocupada, `--device cpu`.
 
-**Medido el 25/12/2026** (RTX 3060 Ti): de 6 a 22 s según el dataset. Las probabilidades recalculadas se separan de las
+**Medido el 25/12/2026** (RTX 3060 Ti): de 6 a 22 s por run en MedMNIST, PANDA y un subconjunto de BigEarthNet; unos
+4 minutos con toda la validación de BigEarthNet y ViT-B. Las probabilidades recalculadas se separan de las
 guardadas 0,000 en la GPU y entre 0,0001 y 0,0044 en la CPU; las de los mismos pesos frente a otra época del run, 0,013 o
 más. De ahí sale el margen de 0,01.
 
