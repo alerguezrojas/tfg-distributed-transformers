@@ -1,0 +1,10 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Prototipo</title>
+<style>body{margin:0;background:#08090a;color:#e8e9ea;font:14px Inter,system-ui;height:100vh;display:grid;grid-template-columns:1fr 280px;grid-template-rows:1fr auto}
+#host{position:relative;overflow:hidden;min-height:0}.net3d-label{position:absolute;left:0;top:0;white-space:pre;text-align:center;font-size:12px;color:#aeb4bd;pointer-events:none;line-height:1.35}
+aside{grid-row:1/3;grid-column:2;border-left:1px solid #1d2126;padding:18px;overflow:auto}aside p{color:#9aa1ab;margin:4px 0 18px;line-height:1.4}h2{font-size:14px;margin:0}b{font-size:28px;font-weight:500}
+#l button{display:flex;gap:8px;align-items:center;background:none;border:0;color:inherit;font:inherit;padding:3px 0;text-align:left;cursor:pointer}#l i{width:10px;height:10px;border-radius:9px;flex:none}
+footer{border-top:1px solid #1d2126;padding:12px 18px;display:flex;gap:16px;align-items:center}footer button{background:#4f62d9;color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit}footer input{flex:1}
+@media(max-width:700px){body{grid-template-columns:1fr;grid-template-rows:62vh auto auto;height:auto}aside{grid-row:3;grid-column:1;border:0}}</style>
+<div id="host"></div><footer><button id="p">Ver el entrenamiento</button><span id="w"></span><input id="r" type="range" min="0" value="0"></footer>
+<aside><h2>Aciertos</h2><b id="a"></b><p>De las imágenes seguidas.</p><h2>Vecinos de su clase</h2><p><span id="o"></span>. Al azar sería <span id="z"></span>. Es la cifra que va bajo cada lámina.</p><h2>Cada lámina es un bloque</h2><p>Los puntos son las imágenes y cada línea es el centro de una clase. Cuanto más iluminada está una lámina, más ha cambiado en esa época lo que sale de ese bloque.</p><h2>Clases</h2><div id="l"></div></aside>
+<script type="module" src="./main.ts"></script></html>

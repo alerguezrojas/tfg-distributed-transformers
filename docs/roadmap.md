@@ -22,6 +22,24 @@ cambió el código).
 
 - [x] Completar los runs ya terminados con los pesos que guardaron: `paravit inspect` y el botón *Calcularlo* ([`inspeccion.md`](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Completados los 89 runs del autor que conservaban pesos (los datos están solo en su máquina: `inspect_*/` no se versiona).
 
+**En curso (25/12/2026): más vistas en 3D de *Dentro del modelo*.** Han de servir para cualquier dataset y red, no solo los
+médicos. Rama `feature/laminas`: prototipo de *la red, lámina a lámina* en `frontend/proto/` (sin integrar; el autor lo ha
+visto). Una lámina por bloque con las imágenes seguidas, una línea por clase y luz según cuánto cambia en cada época lo que
+sale del bloque. En PathMNIST con ViT-S, los vecinos de la misma clase pasan de 58 a 95 % en el último bloque y siguen en 59 %
+en el primero. Los pesos no valen para la luz: su cambio refleja sobre todo el *learning rate* de cada bloque.
+
+Ideas propuestas al autor, sin elegir todavía:
+
+- [ ] Láminas: integrarlas, con captura en `--monitor` y en `paravit inspect`; probarlas en imágenes no médicas, CNN y multietiqueta.
+- [ ] Relieve de errores: la nube como suelo y la pérdida de cada imagen como altura (los datos ya se guardan).
+- [ ] Una imagen propia dentro de la nube y de las láminas: entre cuáles cae y si se parece a algo conocido.
+- [ ] Coste de la red en 3D: parámetros, tiempo y memoria de cada bloque, medidos frente a predichos.
+- [ ] Dos runs frente a frente, con las mismas imágenes.
+- [ ] Todos los runs en el espacio tiempo, acierto y energía.
+- [ ] Atención apilada sobre la imagen, bloque a bloque.
+- [ ] Todo lo anterior en directo, durante el entrenamiento.
+- [ ] Varias GPU: cálculo, comunicación y espera (necesita VERODE o Kaggle).
+
 **Hecho en la 1.20.0 (24/12/2026, a petición del autor):**
 
 - [x] *Dentro del modelo* → *Cómo aprende*: las imágenes como nube en 3D ([`diseno_nube.md`](diseno_nube.md)).
