@@ -11405,6 +11405,12 @@
       "Place": {
         "description": "Where the image falls among the ones the monitor follows (``src/analysis/cloud.py``).",
         "properties": {
+          "axes": {
+            "default": 0,
+            "description": "The last epoch of the cloud, which its axes come from. In a run in progress, a new epoch changes them and `xyz` is no longer on those of `/cloud`.",
+            "title": "Axes",
+            "type": "integer"
+          },
           "epoch": {
             "default": 0,
             "description": "The epoch of the weights: only there it can be compared.",

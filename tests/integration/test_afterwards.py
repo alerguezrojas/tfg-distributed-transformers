@@ -62,7 +62,7 @@ class Run:
                 p.add_(torch.randn_like(p))
 
     def blocks(self, start=None):
-        add_blocks(self.folder, 1, self.loaded(), self.val, self.task, 8, 0, start)
+        return add_blocks(self.folder, 1, self.loaded(), self.val, self.task, 8, 0, start)
 
     def capture(self, **metrics):
         capture(self.folder, 1, self.loaded(), self.val, self.task, self.spec.classes, {**self.ckpt["metrics"], **metrics},
@@ -93,7 +93,7 @@ def test_what_is_added_is_what_the_monitor_saves(make, lost, start):
     whole, before = _arrays(epoch), _arrays(first)
     first.unlink()
     drop_arrays(epoch, *lost)
-    run.blocks(Loaded(run.first, CPU, None) if start else None)
+    assert run.blocks(Loaded(run.first, CPU, None) if start else None) == (lost == BLOCKS or "depth_plane" in lost, start)
     now = _arrays(epoch)
     assert set(whole) - set(now) == (set() if start else {"depth_same"})        # nothing to compare with
     for k in now:

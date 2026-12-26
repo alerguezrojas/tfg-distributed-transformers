@@ -75,7 +75,8 @@ muy segura: la de EuroSAT (imágenes de satélite) dice que una foto de piel es 
 
 - **Cómo se mide.** La distancia media a sus 10 más cercanas, con el vector completo, frente a la de cada imagen seguida a las
   suyas ([Sun et al., 2022](https://arxiv.org/abs/2204.06507)). Si es mayor que la del 99 % de ellas, sale el aviso.
-- **Solo en la época de los pesos** que guardó el run. La página va a esa época.
+- **Solo en la época de los pesos** que guardó el run. La página va a esa época. Con el run en marcha, cada época nueva cambia los
+  ejes de la nube: el punto se quita y hay que volver a colocarla.
 - **No se guarda** nada de la imagen, que se clasifica en la CPU como en
   [*Probar una imagen*](web_v2.md#probar-una-imagen) (unos 4 s con ViT-S).
 
@@ -91,8 +92,9 @@ muy segura: la de EuroSAT (imágenes de satélite) dice que una foto de piel es 
 | Ruido | 100 % | 90 % |
 | Un color liso | 74 % | 0 % |
 
-El aviso acierta cuando sale, pero **que no salga no prueba nada**: con ConvNeXt no sale nunca ante un color liso. La página lo
-dice. Con menos de 100 imágenes seguidas salta más a menudo sin motivo: con 50, en una de cada 50.
+**Que no salga el aviso no prueba nada**: con ConvNeXt no sale nunca ante un color liso. La página lo dice. Y que salga no
+prueba que la respuesta esté mal: también salta con imágenes del mismo tipo tomadas o procesadas de otra forma (en una prueba
+orientativa con 48 recortes de satélite de otra fuente, en cerca de la mitad). Con menos de 100 imágenes seguidas salta más a menudo sin motivo: con 50, en una de cada 50.
 
 ![Una foto de piel en la nube de una red entrenada con imágenes de satélite](img/web/imagen_propia.png)
 

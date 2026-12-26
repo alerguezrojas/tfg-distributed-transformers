@@ -93,6 +93,12 @@ def _from_this_machine():
         constants.HF_HUB_OFFLINE = before
 
 
+def added(epoch: int, blocks: bool, before: bool) -> str:
+    if not blocks:
+        return "Añadida la red antes de entrenar"
+    return f"Añadidos los bloques de la época {epoch}" + (" y la red antes de entrenar" if before else "")
+
+
 def inspect(run: RunInfo, args) -> str:
     """Do it and say what was added. Raises ``Refused``."""
     table = load_epoch_frame(str(run.log_path), str(run.epoch_csv_path) if run.epoch_csv_path else None)
@@ -122,8 +128,8 @@ def inspect(run: RunInfo, args) -> str:
     workers = min(int(cfg["data"].get("num_workers", 0)), 4)
     folder = (run.manifest_path or run.log_path).parent / f"inspect_{run.timestamp}"
     if list_epochs(folder):
-        afterwards.add_blocks(folder, epoch, loaded, val, task, batch, workers, start)
-        return f"Añadidos los bloques de la época {epoch}"
+        blocks, before = afterwards.add_blocks(folder, epoch, loaded, val, task, batch, workers, start)
+        return added(epoch, blocks, before)
     afterwards.capture(folder, epoch, loaded, val, task, spec.classes, ckpt.get("metrics") or {}, batch, workers,
                        say=lambda text: print(text, flush=True), start=start)
     return f"Guardada la inspección de la época {epoch}"

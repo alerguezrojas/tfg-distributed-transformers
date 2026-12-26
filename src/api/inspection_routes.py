@@ -36,10 +36,11 @@ def _missing(run: RunInfo) -> str:
 
 
 def _start_here(run: RunInfo) -> bool:
-    """Whether the pretrained weights the run started from are on this machine (of any tag: which one it was only timm
-    knows, and the process says so if it is not here)."""
-    manifest = read_manifest(run.manifest_path) or {}
-    return from_pretrained(manifest) and run.model in {name.split(".")[0] for name in downloaded_models()}
+    """Whether the pretrained weights the run started from are on this machine. A name without its tag matches any: which
+    one it was only timm knows, and the process says so if it is not here."""
+    here = downloaded_models()
+    known = run.model in here or run.model in {name.split(".")[0] for name in here}
+    return known and from_pretrained(read_manifest(run.manifest_path) or {})
 
 
 def _why_not(run: RunInfo, request: Request, store: RunStore) -> str:

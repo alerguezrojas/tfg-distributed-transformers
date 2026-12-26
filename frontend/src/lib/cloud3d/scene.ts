@@ -49,7 +49,7 @@ export class CloudScene {
     const n = (xyz[0]?.length ?? 0) / 3;
     if (n !== this.n) this.build(n);
     this.follow();
-    this.setGuest(this.guest?.at ?? null);
+    this.draw(this.guest?.at ?? null);
   }
 
   private build(n: number): void {
@@ -88,8 +88,14 @@ export class CloudScene {
     this.follow();
   }
 
-  /** An image of the user, tied to the ones it is most like. */
+  /** An image of the user, tied to the ones it is most like. The camera only moves if it is another one. */
   setGuest(at: Guest | null): void {
+    const same = String(at?.xyz) === String(this.guest?.at.xyz);
+    this.draw(at);
+    if (!same) this.recenter();
+  }
+
+  private draw(at: Guest | null): void {
     if (!this.dots) return;
     if (this.guest) {
       for (const o of [this.guest.dot.points, this.guest.ties]) {
@@ -109,7 +115,6 @@ export class CloudScene {
       this.guest = { at, dot, ties };
     }
     this.tie();
-    this.recenter();
     this.stage.draw();
   }
 

@@ -7036,6 +7036,12 @@ export interface components {
          */
         Place: {
             /**
+             * Axes
+             * @description The last epoch of the cloud, which its axes come from. In a run in progress, a new epoch changes them and `xyz` is no longer on those of `/cloud`.
+             * @default 0
+             */
+            axes: number;
+            /**
              * Epoch
              * @description The epoch of the weights: only there it can be compared.
              * @default 0

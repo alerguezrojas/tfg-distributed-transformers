@@ -91,7 +91,7 @@ def _embeddings(c, epoch=3):
 def test_an_image_falls_beside_the_one_it_is_like(place):
     c, found = place(lambda c: _embeddings(c)[7] + 1e-3)
     drawn = c.get(URL).json()["epochs"][-1]
-    assert drawn["epoch"] == found["epoch"] == 3 and found["reason"] == ""
+    assert drawn["epoch"] == found["epoch"] == found["axes"] == 3 and found["reason"] == ""
     assert found["near"][0] == 7 and len(found["near"]) == 10
     np.testing.assert_allclose(found["xyz"], _values(drawn["xyz"])[7], atol=5e-3)
     assert not found["strange"]
