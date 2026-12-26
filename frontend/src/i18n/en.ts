@@ -2146,8 +2146,6 @@ export const en = {
   "ds.worth.time": "Duration",
   "ds.worth.aria": "{metric} of each run against how long it took, on {env}",
   "ds.worth.edge": "Worth it",
-  "ds.worth.yes": "yes",
-  "ds.worth.no": "no",
   "ds.worth.pick": "Each point is a finished run; click it to open it. Only times of the same machine are compared.",
 
   // Inside the model: tour and workbench

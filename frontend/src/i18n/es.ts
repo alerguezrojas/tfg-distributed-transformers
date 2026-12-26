@@ -2147,8 +2147,6 @@ export const es: Record<MessageKey, string> = {
   "ds.worth.time": "Duración",
   "ds.worth.aria": "{metric} de cada run frente a lo que tardó, en {env}",
   "ds.worth.edge": "Compensa",
-  "ds.worth.yes": "sí",
-  "ds.worth.no": "no",
   "ds.worth.pick": "Cada punto es un run terminado; al pulsarlo se abre. Solo se comparan tiempos de la misma máquina.",
 
   // Inside the model: tour and workbench

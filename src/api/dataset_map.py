@@ -121,9 +121,14 @@ def _view(saved: maps.SavedMap) -> ms.DatasetMap:
         split=number[saved.split].tolist(), index=saved.index.tolist(),
         labels=[np.flatnonzero(row).tolist() for row in saved.labels], xyz=_blob(saved.xyz), kept=about.kept,
         near=_blob(saved.near.astype(np.float32)), share=_blob(saved.share),
-        score=round(mean_share(saved.share[held], None if one is None else one[held]), 4) if len(held) else 0.0,
-        chance=round(_chance(saved.labels, one, train, held), 4) if len(held) else 0.0,
-        hard_in=hard_in, least=MIN_CLASS, **(_one_label(saved, one, hard_in) if one is not None else {}))
+        **_score(saved, one, train, held), hard_in=hard_in, least=MIN_CLASS, **(_one_label(saved, one, hard_in) if one is not None else {}))
+
+
+def _score(saved: maps.SavedMap, one: np.ndarray | None, train: np.ndarray, held: np.ndarray) -> dict[str, float]:
+    if not len(held):
+        return {"score": 0.0, "chance": 0.0}
+    classes = None if one is None else one[held]
+    return {"score": round(mean_share(saved.share[held], classes), 4), "chance": round(_chance(saved.labels, one, train, held), 4)}
 
 
 def _round(v: float | None) -> float | None:

@@ -62,7 +62,7 @@ export function worthOption(m: WorthMachine, metric: string, t: ChartTheme): ECh
 export function worthRows(m: WorthMachine, metric: string): TableData {
   return {
     header: [tr("runs.col.run"), tr("ds.worth.time"), metric, tr("ds.worth.edge")],
-    rows: m.runs.map((r) => [`${runName(r)}, ${splitTitle(r.title).details}`, fmtDuration(r.seconds), fmtMetric(r.value), tr(r.edge ? "ds.worth.yes" : "ds.worth.no")]),
+    rows: m.runs.map((r) => [`${runName(r)}, ${splitTitle(r.title).details}`, fmtDuration(r.seconds), fmtMetric(r.value), tr(r.edge ? "pred.c.yes" : "pred.c.no")]),
   };
 }
 
