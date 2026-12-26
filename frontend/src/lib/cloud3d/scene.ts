@@ -7,6 +7,8 @@ import { turnTo, turned, type Turn } from "./turn";
 /** Half the side of the box the cloud is scaled to. */
 const HALF = 10;
 const BOX = 0x23282f;
+/** With more points than these they are drawn smaller, so as not to hide one another. */
+const CROWD = 1500;
 
 /** An image that is not one of the run's: only at one epoch, that of the weights it was read with. */
 export interface Guest {
@@ -14,6 +16,21 @@ export interface Guest {
   xyz: number[];
   /** The images most alike to it. */
   near: number[];
+}
+
+type Ties = THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+
+/** Seen through the points: what has been chosen may be in the middle of the crowd. */
+function inFront<T extends THREE.Points<THREE.BufferGeometry, THREE.Material> | Ties>(o: T): T {
+  o.material.depthTest = false;
+  o.renderOrder = 1;
+  return o;
+}
+
+function makeTies(): Ties {
+  const ties = inFront(new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })));
+  ties.frustumCulled = false;
+  return ties;
 }
 
 /** The images of a run as points in a box. An epoch is a set of positions: going to another moves the points
@@ -25,7 +42,8 @@ export class CloudScene {
   private dots: Dots | null = null;
   private ring: Dots | null = null;
   private trail: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial> | null = null;
-  private guest: { at: Guest; dot: Dots; ties: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> } | null = null;
+  private guest: { at: Guest; dot: Dots; ties: Ties } | null = null;
+  private near: { list: number[]; ties: Ties } | null = null;
   private scale = 1;
   private turn: Turn | null = null;
   private epoch = -1;
@@ -64,10 +82,12 @@ export class CloudScene {
   private build(n: number): void {
     this.n = n;
     this.stage.clear();
-    this.guest = null;
+    this.guest = this.near = null;
     const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * HALF, 2 * HALF, 2 * HALF)), new THREE.LineBasicMaterial({ color: BOX }));
-    this.dots = new Dots(this.stage, n, { fade: 22 });
+    const small = Math.min(1, Math.sqrt(CROWD / n));
+    this.dots = new Dots(this.stage, n, { size: [0.46 * small, 0.3 * small], fade: 22 });
     this.ring = new Dots(this.stage, 1, { size: [1, 1], ring: true });
+    inFront(this.ring.points);
     this.trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff }));
     this.trail.frustumCulled = false;
     this.ring.points.visible = this.trail.visible = false;
@@ -118,8 +138,7 @@ export class CloudScene {
       const dot = new Dots(this.stage, 1, { size: [0.95, 0.95] });
       dot.look(new Float32Array([1, 1, 1]), new Uint8Array([1]));
       dot.move(this.placed(at.xyz));
-      const ties = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
-      ties.frustumCulled = false;
+      const ties = makeTies();
       this.stage.scene.add(ties, dot.points);
       this.guest = { at, dot, ties };
     }
@@ -132,10 +151,32 @@ export class CloudScene {
     const { at, dot, ties } = this.guest;
     dot.points.visible = ties.visible = at.frame === this.epoch;
     if (!ties.visible) return;
-    const from = this.placed(at.xyz);
-    const ends = at.near.flatMap((i) => [...from, ...this.travel.now.subarray(i * 3, i * 3 + 3)]);
+    this.join(ties, this.placed(at.xyz), at.near);
+  }
+
+  private join(ties: Ties, from: Float32Array, to: number[]): void {
+    const ends = to.flatMap((i) => [...from, ...this.travel.now.subarray(i * 3, i * 3 + 3)]);
     ties.geometry.dispose();
     ties.geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ends, 3));
+  }
+
+  /** The images that the selected one is tied to. */
+  setNear(list: number[]): void {
+    if (!this.dots) return;
+    if (!this.near) {
+      this.near = { list, ties: makeTies() };
+      this.stage.scene.add(this.near.ties);
+    }
+    this.near.list = list;
+    this.tieNear();
+    this.stage.draw();
+  }
+
+  private tieNear(): void {
+    if (!this.near) return;
+    const i = this.selected;
+    this.near.ties.visible = i !== null && this.near.list.length > 0;
+    if (i !== null) this.join(this.near.ties, this.travel.now.slice(i * 3, i * 3 + 3), this.near.list);
   }
 
   /** A slow turn while the training plays: with a still camera the depth is not seen. */
@@ -162,6 +203,7 @@ export class CloudScene {
   private put(): void {
     this.dots!.move(this.travel.now);
     this.mark();
+    this.tieNear();
     this.tie();
     this.stage.draw();
   }

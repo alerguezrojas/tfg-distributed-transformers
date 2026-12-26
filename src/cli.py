@@ -39,6 +39,7 @@ from src.commands import (
     build_compare_cmd,
     build_eval_cmd,
     build_inspect_cmd,
+    build_map_cmd,
     build_predict_cmd,
     build_select_ensemble_cmd,
     build_train_cmd,
@@ -585,6 +586,22 @@ def inspect_run(
     inspection (followed images, cloud, errors) or only the blocks where each answer is decided.
     Nothing is trained, and nothing is written unless the weights give again what the run saved."""
     run_command(build_inspect_cmd(run, device=device, batch_size=batch_size, machine=machine), dry_run)
+
+
+@app.command("map")
+def map_dataset(
+    dataset: str = typer.Argument(..., help="Name of the dataset, as in `data.name` (medmnist_derma, panda...)."),
+    network: Optional[str] = typer.Option(None, help="Network of timm, with its tag, already on this machine "
+                                                     "(default: a small ViT)."),
+    device: Optional[str] = typer.Option(None, help="cuda or cpu (default: cuda if available)."),
+    machine: Optional[str] = typer.Option(None, "--machine", help=_MACHINE_HELP),
+    set_: Optional[List[str]] = typer.Option(None, "--set", help=_SET_HELP),
+    dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
+) -> None:
+    """Look at a dataset with a pretrained network before training on it: which classes will be hard
+    to tell apart, which images are worth a look and whether test is like val. The page of the
+    dataset draws it in 3D. Nothing is trained or downloaded."""
+    run_command(build_map_cmd(dataset, network=network, device=device, machine=machine, overrides=set_), dry_run)
 
 
 @app.command()

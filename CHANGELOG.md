@@ -17,6 +17,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - **Imagen a imagen** (*Comparar*): dos runs ante las mismas imágenes de validación. Dice quién acierta cada una, si la
   diferencia puede ser casualidad, si juntar los dos mejora al mejor y si la ventaja va por tipos de imagen
   ([`docs/diseno_frente.md`](docs/diseno_frente.md)).
+- **Antes de entrenar** (página de cada dataset, y `paravit map <dataset>`): las imágenes en 3D como las ve una red preentrenada.
+  Dice qué clases van a costar, qué imágenes conviene mirar, si test se parece a val y qué acierto se tiene ya sin entrenar ([`docs/diseno_mapa.md`](docs/diseno_mapa.md)).
 - **Completar un run ya terminado con los pesos que guardó**: `paravit inspect <id>`, o el botón *Calcularlo* en *Dentro
   del modelo* y en *Errores*. En unos segundos añade la nube de imágenes, los errores y dónde se decide cada respuesta a
   los runs entrenados sin `--monitor`, y lo último a los anteriores a la 1.20.0. Es de una sola época y antes de guardar
