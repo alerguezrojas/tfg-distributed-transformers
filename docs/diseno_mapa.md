@@ -91,6 +91,7 @@ regular los resultados finales (correlación de rangos de 0,67), así que la pá
   guardia de Launch (`src/api/dataset_map.py`, `src/api/map_routes.py`, `src/jobs/maps.py`).
 - Web: `components/dataset/BeforeTraining.tsx` y `Map3D.tsx`, sobre la escena de la nube (`lib/cloud3d/`). Estado en la URL:
   `map`, `only` e `image`.
+- Las fotos salen con los colores de la imagen (se deshace la normalización de cada canal): sirven para juzgar una etiqueta.
 - La red ve las imágenes a su tamaño de entrada (224 en casi todas): en PANDA, el mosaico entero reducido.
 - Lee las particiones que da la configuración por omisión del dataset; otras, con `--set data.splits=…`.
 - Las copias entre particiones se buscan aparte ([cómo](datasets/copias.md)).
