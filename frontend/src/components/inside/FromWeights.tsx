@@ -6,6 +6,8 @@ import { percent } from "../../lib/depth";
 import { useCanWrite } from "../explore/DownloadAction";
 import { Button } from "../ui/primitives";
 
+const OFFER = { everything: "weights.offerAll", blocks: "weights.offerBlocks", start: "weights.offerStart" } as const;
+
 /** What a finished run did not save and the weights it kept can still tell (``paravit inspect``): offers it, follows it
  * and, once added, says which epoch it is of. Nothing at all when there is nothing to add. ``blocks``: the page shows
  * the blocks, so the note about them belongs here. */
@@ -29,15 +31,15 @@ export function FromWeights({ runId, blocks = true }: { runId: string; blocks?: 
     was.current = running;
   }, [running, data?.missing, client]);
   if (!data) return null;
-  const { added } = data;
-  if (data.missing === "nothing" || (data.missing === "blocks" && !blocks)) {
-    if (!added || !(added.everything || blocks)) return null;
-    return <p className="m-0 max-w-3xl text-ui text-ink-2">{t(added.everything ? "weights.added" : "weights.addedBlocks", { e: added.epoch })}</p>;
-  }
+  const { added, missing } = data;
+  const told = added && (added.everything || blocks) && t(added.everything ? "weights.added" : "weights.addedBlocks", { e: added.epoch });
+  const note = told && !(missing === "blocks" && blocks) && <p className="m-0 max-w-3xl text-ui text-ink-2">{told}</p>;
+  if (missing === "nothing" || (missing !== "everything" && !blocks)) return note || null;
   if (!data.possible) return null;
   return (
     <div className="flex max-w-3xl flex-col items-start gap-2 text-ui">
-      <p className="m-0 text-ink-2">{t(data.missing === "everything" ? "weights.offerAll" : "weights.offerBlocks")}</p>
+      {note}
+      <p className="m-0 text-ink-2">{t(OFFER[missing])}</p>
       {running || start.isPending ? (
         <p role="status" className="tnum m-0">
           {data.share == null ? t("weights.running") : t("weights.reading", { share: percent(data.share) })}

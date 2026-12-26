@@ -5,6 +5,7 @@ Layout and keys in ``docs/inspeccion.md``. Arrays keep the dtype they were store
 that are absent come back as ``None``.
 """
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -49,12 +50,13 @@ class EpochData:
     depth_same: np.ndarray | None = None    # (L,) float32: likeness to before the first step (CKA)
 
 
-def _read(path: Path, required: tuple[str, ...]) -> dict[str, np.ndarray]:
-    """All the arrays of an ``.npz`` (read eagerly so the file is closed)."""
+def _read(path: Path, required: tuple[str, ...], optional: Collection[str] | None = None) -> dict[str, np.ndarray]:
+    """The arrays of an ``.npz`` (read eagerly so the file is closed): all of them, or the required ones
+    and those of ``optional``."""
     if not path.is_file():
         raise FileNotFoundError(path)
     with np.load(path, allow_pickle=False) as z:
-        data = {k: z[k] for k in z.files}
+        data = {k: z[k] for k in z.files if optional is None or k in required or k in optional}
     missing = [k for k in required if k not in data]
     if missing:
         raise ValueError(f"{path.name}: missing required keys {missing}")
@@ -77,11 +79,12 @@ def list_epochs(directory) -> list[int]:
     return sorted(int(m.group(1)) for f in d.iterdir() if (m := _EPOCH_FILE.match(f.name)))
 
 
-def load_epoch(directory, epoch: int) -> EpochData:
+def load_epoch(directory, epoch: int, only: Collection[str] | None = None) -> EpochData:
     """Read ``epoch_<EEE>.npz``, or ``start.npz`` for the epoch 0 (``FileNotFoundError`` if that
-    epoch was not inspected)."""
+    epoch was not inspected). With ``only``, those arrays besides ``probs`` and ``loss``: who holds many
+    epochs at once does not need the whole validation of each."""
     name = START_FILE if int(epoch) == 0 else f"epoch_{int(epoch):03d}.npz"
-    d = _read(Path(directory) / name, ("probs", "loss"))
+    d = _read(Path(directory) / name, ("probs", "loss"), only)
     threshold = d.get("threshold")
     return EpochData(epoch=int(epoch), probs=d["probs"], loss=d["loss"],
                      embeddings=d.get("embeddings"), cam=d.get("cam"),

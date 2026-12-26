@@ -548,7 +548,8 @@ guardó, sin volver a entrenar: `paravit inspect <id>`, o el botón **Calcularlo
   las del checkpoint, porque en un run reanudado este lleva otra cuenta. Las alertas, las estadísticas por capa, la
   radiografía y la red en 3D se miden durante el entrenamiento: no se pueden recuperar.
 - **Antes de entrenar** (`start.npz`): se añade también si el run partió de los pesos preentrenados de timm y esos pesos están en la
-  máquina. No se descarga nada. Sin ella no se sabe cuánto ha cambiado cada bloque.
+  máquina. No se descarga nada. Sin ella no se sabe cuánto ha cambiado cada bloque. Si esos pesos llegan más tarde a la máquina,
+  se puede repetir la orden: añade solo lo que falta.
 - Si la comprobación falla, o el run no ha terminado, no se escribe nada y se dice por qué. La carpeta nueva
   aparece entera, de una vez.
 - `after.json` (`epoch`, `added`, `date`) deja escrito qué se añadió después; `added` es `["all"]` si fue todo. La web lo

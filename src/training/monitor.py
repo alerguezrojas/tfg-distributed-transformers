@@ -414,6 +414,7 @@ class PredictionMonitor(TrainingListener):
             self.keep_start()
         except Exception as exc:  # noqa: BLE001
             self._warn("the picture of before training", exc)
+            self._warned = False                    # a lost epoch must still be said
 
     def prepare(self) -> None:
         """Choose the images to follow and write ``monitor_set.npz``. It raises: ``on_fit_start`` is

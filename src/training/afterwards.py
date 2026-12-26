@@ -3,8 +3,8 @@
 
 Two cases, both for the one epoch the checkpoint is of:
 
-* **the run was monitored**: only what its epoch lacks of the blocks is added, once the weights have
-  given again the answers that the monitor stored;
+* **the run was monitored**: only what its epoch lacks of the blocks is added (or, if they are there, how
+  it all was before training), once the weights have given again the answers that the monitor stored;
 * **it was not**: the whole capture, in a new ``inspect_<stamp>/``, once the validation metrics are
   the ones written in the checkpoint.
 
@@ -90,8 +90,10 @@ def add_blocks(folder: Path, epoch: int, loaded: Loaded, val, task, batch: int, 
     except FileNotFoundError:
         raise Refused(f"el monitor no guardó la época {epoch}, que es la de los pesos") from None
     has = [k for k in DEPTH_KEYS if getattr(before, k) is not None]
-    if "depth_plane" in has:
-        raise Refused(f"la época {epoch} ya tiene la lectura de los bloques")
+    whole, started = "depth_plane" in has, (folder / START_FILE).exists()
+    if whole and (started or start is None):
+        raise Refused(f"la época {epoch} ya tiene la lectura de los bloques"
+                      + ("" if started else ", y los pesos de los que partió el run no están en esta máquina"))
     _same_images(stored, val, task)
     cfg = {**monitor_config({}), "gradcam": 0}
     monitor = _monitor(loaded, val, task, stored.classes, folder.parent, "", cfg, batch, workers)
@@ -105,13 +107,14 @@ def add_blocks(folder: Path, epoch: int, loaded: Loaded, val, task, batch: int, 
         raise Refused(f"los pesos no dan las respuestas que guardó el monitor en la época {epoch} "
                       f"(se separan {gap:.3f} de media)")
     found = {k: arrays[k] for k in DEPTH_KEYS if k in arrays and k not in has}
-    if not set(found) - {"depth_blocks"} or (before.depth_blocks or arrays["depth_blocks"].tolist()) != arrays["depth_blocks"].tolist():
+    if not (whole or set(found) - {"depth_blocks"}) or (before.depth_blocks or arrays["depth_blocks"].tolist()) != arrays["depth_blocks"].tolist():
         raise Refused("los bloques de esta red no se pueden leer")
     # Signed first: blocks without a signature could not be found, and a signature without blocks says nothing.
     _sign(folder, epoch, list(found))
-    if first is not None and not (folder / START_FILE).exists():
+    if found:
+        rewrite_arrays(folder / f"epoch_{epoch:03d}.npz", found)
+    if first is not None and not started:       # last: while it is not there, it can be tried again
         write_arrays(folder / START_FILE, first)
-    rewrite_arrays(folder / f"epoch_{epoch:03d}.npz", found)
 
 
 def capture(folder: Path, epoch: int, loaded: Loaded, val, task, classes, metrics: dict, batch: int, workers: int,
@@ -173,9 +176,13 @@ def _sweep(folder: Path) -> None:
 
 
 def _sign(folder: Path, epoch: int, added: list[str]) -> None:
+    """Say what was added, also the times before."""
     path = folder / AFTER_FILE
-    if path.is_file() and "all" in json.loads(path.read_text(encoding="utf-8"))["added"]:
+    signed = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"epoch": epoch, "added": []}
+    if "all" in signed["added"]:
         added = ["all"]                         # it was all added after the run, and what comes now too
+    elif signed["epoch"] == epoch:
+        added = [*signed["added"], *(k for k in added if k not in signed["added"])]
     text = json.dumps({"epoch": epoch, "added": added, "date": time.strftime("%Y-%m-%dT%H:%M:%S")})
     tmp = folder / f".{AFTER_FILE}.{os.getpid()}.tmp"
     tmp.write_text(text + "\n", encoding="utf-8")

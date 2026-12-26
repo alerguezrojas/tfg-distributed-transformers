@@ -17,8 +17,8 @@ class Added(BaseModel):
 
 
 class RunInspection(BaseModel):
-    missing: Literal["everything", "blocks", "nothing"] = Field(
-        description="What the run did not save and its weights can still give.")
+    missing: Literal["everything", "blocks", "start", "nothing"] = Field(
+        description="What the run did not save and its weights can still give; `start`: only how the network was before training.")
     possible: bool = Field(description="The run has ended, its weights are here and its dataset is known.")
     state: Literal["none", "running", "failed"] = Field(description="Of the last attempt.")
     share: float | None = Field(default=None, description="Of the validation already read, while it runs.")

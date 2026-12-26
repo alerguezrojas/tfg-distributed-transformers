@@ -70,7 +70,7 @@ def _build(directory: Path, monitor, files: dict[int, Path], epochs: list[int]) 
         x = d.embeddings
         return x is not None and x.ndim == 2 and len(x) == n and bool(np.isfinite(x).all())
 
-    data = read(directory, files, epochs, usable)
+    data = read(directory, files, epochs, ("embeddings",), usable)
     if not any(data):                       # nothing, or only before training
         return {"epochs": [], "skipped": epochs}
     last = data[max(data)]

@@ -4,7 +4,7 @@ import { useT } from "../../i18n";
 import { api, type SheetsView } from "../../lib/api";
 import { paint } from "../../lib/cloud3d/data";
 import { useLiveMs } from "../../lib/live";
-import { lines, quietBlocks, readSheets, type SheetsFrame } from "../../lib/sheets3d/data";
+import { lines, QUIET, quietBlocks, readSheets, type SheetsFrame } from "../../lib/sheets3d/data";
 import { SheetsScene } from "../../lib/sheets3d/scene";
 import { cn } from "../../lib/utils";
 import { Notice, queryStatus } from "./common";
@@ -56,7 +56,7 @@ function useQuiet(frame: SheetsFrame): string | null {
   const t = useT();
   const n = quietBlocks(frame);
   if (n === null || frame.epoch === 0) return null;
-  if (n === 0) return t("sheets.quietNone");
+  if (n === 0) return frame.change!.every((v) => v! >= QUIET) ? t("sheets.quietNone") : null;    // the table says which
   if (n === frame.change!.length) return t("sheets.quietAll");
   return n === 1 ? t("sheets.quietOne") : t("sheets.quiet", { n });
 }

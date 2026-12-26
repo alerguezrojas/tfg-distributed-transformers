@@ -36,8 +36,8 @@ médicos: las dos primeras están probadas con EuroSAT (ViT y ConvNeXt), BigEart
 - [ ] Todo lo anterior en directo, durante el entrenamiento.
 - [ ] Varias GPU: cálculo, comunicación y espera (necesita VERODE o Kaggle).
 
-Pendiente en la máquina del autor: volver a pasar `paravit inspect` a los 89 runs con pesos, para que tengan láminas y la foto de
-antes de entrenar.
+Pendiente en la máquina del autor: volver a pasar `paravit inspect` a los 89 runs con pesos, para que tengan láminas. La foto de
+antes de entrenar solo la pueden tener 74: los otros 15 (12 de MatViT y 3 de HistoEncoder) no parten de pesos de timm.
 
 **Hecho en la 1.20.0 (24/12/2026, a petición del autor):**
 

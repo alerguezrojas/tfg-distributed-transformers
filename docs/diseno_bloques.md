@@ -64,7 +64,9 @@ más de 2 000 imágenes ni la lectura con más de 4 millones de valores (bloques
 
 **Coste** (ViT-S en DermaMNIST, RTX 3060 Ti, AMP, tres épocas, 26/12/2026), con las láminas incluidas: la captura de cada época
 pasa de 0,57 a 0,83 s, con épocas de 14 s. El fichero de una época pasa de 381 a 480 KB si conserva los datos pesados y de 25 a
-52 KB si no, y `start.npz` ocupa 390 KB. La AUC de validación es la misma con y sin la lectura en las tres épocas.
+52 KB si no, y `start.npz` ocupa 390 KB. La AUC de validación es la misma con y sin la lectura en las tres épocas. Eso es con
+las 512 imágenes de siempre. El tiempo crece con el cuadrado de las imágenes y con los bloques: con el máximo de 2 000, una red
+de 24 bloques y ancho 1 024 necesita unos 13 s de CPU por época.
 
 ## 4. Código
 

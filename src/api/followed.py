@@ -4,7 +4,7 @@ y relieve): qué clase tiene cada una, cuánto se parecen sus etiquetas y qué �
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,13 +23,14 @@ def with_start(directory: Path, files: dict[int, Path]) -> dict[int, Path]:
     return {0: start, **files} if start.is_file() else files
 
 
-def read(directory: Path, files: dict[int, Path], epochs: list[int],
+def read(directory: Path, files: dict[int, Path], epochs: list[int], only: Collection[str],
          usable: Callable[[EpochData], bool]) -> dict[int, EpochData]:
-    """The epochs, in order, without the ones thinned out meanwhile, damaged or not ``usable``."""
+    """The epochs, in order, without the ones thinned out meanwhile, damaged or not ``usable``. All of them are
+    in memory at once: of the arrays, ``only`` those the view needs besides the answers."""
     out = {}
     for e in sorted(epochs):
         try:
-            data = cases._epoch(directory, files, e)
+            data = cases._epoch(directory, files, e, {*only, "threshold"})
         except cases.BadEpoch:
             continue
         if usable(data):
