@@ -33,6 +33,8 @@ médicos: las dos primeras están probadas con EuroSAT (ViT y ConvNeXt), BigEart
 
 - [ ] Coste de la red en 3D: parámetros, tiempo y memoria de cada bloque, medidos frente a predichos.
 - [ ] Mapa de un dataset antes de entrenar: qué clases se parecen, qué imágenes tienen una etiqueta dudosa y si test se parece a train.
+  Probado el 26/12 con una ViT-S preentrenada, sin ajustar (6 s): en DermaMNIST anticipa qué clases confunden después 35 runs
+  (correlación de rangos de 0,89), y las imágenes sin vecinas de su clase fallan el 83 % de las veces; en EuroSAT, 0,55 con 2 runs.
 - [ ] Qué run compensa: acierto frente a tiempo. En dos ejes, no en tres: en los runs guardados la energía va casi a la par del tiempo
   (correlación de 0,96 a 0,997, salvo en DermaMNIST, 0,68).
 - [ ] Varias GPU: cálculo, comunicación y espera (necesita VERODE o Kaggle).

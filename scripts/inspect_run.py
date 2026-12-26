@@ -99,6 +99,10 @@ def added(epoch: int, blocks: bool, before: bool) -> str:
     return f"Añadidos los bloques de la época {epoch}" + (" y la red antes de entrenar" if before else "")
 
 
+def _ready(model, device: torch.device, kind: str) -> afterwards.Loaded | None:
+    return None if model is None else afterwards.Loaded(model.to(device), device, precision.autocast_dtype(kind))
+
+
 def inspect(run: RunInfo, args) -> str:
     """Do it and say what was added. Raises ``Refused``."""
     table = load_epoch_frame(str(run.log_path), str(run.epoch_csv_path) if run.epoch_csv_path else None)
@@ -121,9 +125,7 @@ def inspect(run: RunInfo, args) -> str:
     val = spec.dataset(cfg["data"], "val")
     if device.type == "cuda":
         precision.apply_backend_flags(kind)
-    loaded = afterwards.Loaded(model, device, precision.autocast_dtype(kind))
-    first = starting_model(run, cfg, name, spec)
-    start = None if first is None else afterwards.Loaded(first.to(device), device, precision.autocast_dtype(kind))
+    loaded, start = _ready(model, device, kind), _ready(starting_model(run, cfg, name, spec), device, kind)
     batch = args.batch_size or min(int((cfg.get("training") or {}).get("batch_size", 32)), 64)
     workers = min(int(cfg["data"].get("num_workers", 0)), 4)
     folder = (run.manifest_path or run.log_path).parent / f"inspect_{run.timestamp}"

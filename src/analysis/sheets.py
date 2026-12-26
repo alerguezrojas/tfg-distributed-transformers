@@ -31,7 +31,7 @@ def plane(x: np.ndarray) -> tuple[np.ndarray, float]:
     from the centre, and the fraction of the variance they keep. Zeros if all the images are the same."""
     g = _gram(x)
     total = float(np.trace(g))
-    if not total > 0:
+    if total <= 0 or not np.isfinite(total):
         return np.zeros((len(g), 2)), 0.0
     # Orthogonal iteration from a fixed start: the whole decomposition would take seconds with 2 000 images.
     size = min(2 + _EXTRA, len(g))

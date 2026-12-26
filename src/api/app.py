@@ -480,7 +480,7 @@ def get_compare_speedup(runs: str, baseline: str | None = None,
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.get("/compare/duel", response_model=duel_schemas.DuelView, summary="Two of the compared runs, image by image")
+@router.get("/compare/duel", summary="Two of the compared runs, image by image")
 def get_compare_duel(runs: str, first: str | None = None, second: str | None = None,
                      store: RunStore = Depends(get_store)) -> duel_schemas.DuelView:
     """Who answers each followed image well, whether the difference may be chance and whether the two together do

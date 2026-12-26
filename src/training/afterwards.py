@@ -81,6 +81,16 @@ def _same_images(stored, val, task) -> None:
             raise Refused("la validación de esta máquina no es la del entrenamiento")
 
 
+def _same_answers(probs: np.ndarray, before: np.ndarray, epoch: int) -> None:
+    """The weights are the ones the monitor read at that epoch."""
+    if probs.shape != before.shape:
+        raise Refused("los pesos no tienen las clases que guardó el monitor")
+    gap = float(np.abs(probs.astype(np.float32) - before.astype(np.float32)).mean())
+    if not gap <= MEAN_GAP:
+        raise Refused(f"los pesos no dan las respuestas que guardó el monitor en la época {epoch} "
+                      f"(se separan {gap:.3f} de media)")
+
+
 def add_blocks(folder: Path, epoch: int, loaded: Loaded, val, task, batch: int, workers: int,
                start: Loaded | None = None) -> tuple[bool, bool]:
     """What ``epoch`` of a monitored run lacks of the reading of its blocks. Returns whether the blocks were added, and
@@ -101,12 +111,7 @@ def add_blocks(folder: Path, epoch: int, loaded: Loaded, val, task, batch: int, 
     monitor.follow(stored.indices, stored.targets)
     first = monitor.read_start(start) if start is not None else None
     arrays = monitor.read()
-    if arrays["probs"].shape != before.probs.shape:
-        raise Refused("los pesos no tienen las clases que guardó el monitor")
-    gap = float(np.abs(arrays["probs"].astype(np.float32) - before.probs.astype(np.float32)).mean())
-    if not gap <= MEAN_GAP:
-        raise Refused(f"los pesos no dan las respuestas que guardó el monitor en la época {epoch} "
-                      f"(se separan {gap:.3f} de media)")
+    _same_answers(arrays["probs"], before.probs, epoch)
     found = {k: arrays[k] for k in DEPTH_KEYS if k in arrays and k not in has}
     if not (whole or set(found) - {"depth_blocks"}) or (before.depth_blocks or arrays["depth_blocks"].tolist()) != arrays["depth_blocks"].tolist():
         raise Refused("los bloques de esta red no se pueden leer")
