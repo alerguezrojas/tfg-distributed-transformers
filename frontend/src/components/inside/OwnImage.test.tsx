@@ -61,13 +61,13 @@ describe("an image of the user in the cloud", () => {
     const api = open({ search: "?epoch=1&pos=9" });
     await upload();
     expect(await screen.findByText("The 3 most alike")).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.getByRole("slider", { name: "Epoch" })).toHaveAttribute("aria-valuetext", "Epoch 4"));
     expect(api.mock.calls.find(([, i]) => i?.method === "POST")![0]).toBe(`${RUN}/classify?place=true`);
     expect(scene.setGuest).toHaveBeenLastCalledWith({ frame: 1, xyz: [1, 2, 3], near: [3, 0, 1] });
     const section = await box();
     expect(section.textContent!.replaceAll("\u00a0", " ")).toContain("a (80 %)");
     expect([...section.querySelectorAll("dd")].slice(1).map((d) => d.textContent)).toEqual(["a: 2", "c: 1"]);
     expect(section).toHaveTextContent("It is at a normal distance from its neighbours: 84 % of the followed images are closer to theirs.");
-    expect(screen.getByRole("slider", { name: "Epoch" })).toHaveAttribute("aria-valuetext", "Epoch 4");
     expect(screen.queryByRole("heading", { name: "Image followed" })).not.toBeInTheDocument();
     expect(section).toHaveTextContent(/If the images are medical/);
   });
@@ -88,7 +88,7 @@ describe("an image of the user in the cloud", () => {
     await screen.findByText("The 3 most alike");
     await userEvent.click(screen.getByRole("button", { name: "Play the training" }));
     await userEvent.click(await screen.findByRole("button", { name: /Go to: Epoch 4/ }));
-    expect(screen.getByRole("slider", { name: "Epoch" })).toHaveAttribute("aria-valuetext", "Epoch 4");
+    await vi.waitFor(() => expect(screen.getByRole("slider", { name: "Epoch" })).toHaveAttribute("aria-valuetext", "Epoch 4"));
     await userEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(scene.setGuest).toHaveBeenLastCalledWith(null);
     expect(screen.queryByText("The 3 most alike")).not.toBeInTheDocument();
