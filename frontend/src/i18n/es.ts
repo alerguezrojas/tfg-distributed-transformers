@@ -2139,6 +2139,15 @@ export const es: Record<MessageKey, string> = {
   "ds.runs.none": "Todavía no hay ningún run de este dataset en logs/.",
   "ds.runs.noScored": "{n} runs, ninguno con valor final de validación todavía.",
   "ds.runs.launch": "Lanzar uno",
+  "ds.worth.title": "Qué run compensa",
+  "ds.worth.note": "En {env}. La línea une los runs que ningún otro iguala en menos tiempo.",
+  "ds.worth.enough": "El mejor, {best}, llega a {value} en {time}. A menos de {near} de él se queda {quick}: {quickValue} en {quickTime}, {times} veces menos tiempo.",
+  "ds.worth.only": "El mejor, {best}, llega a {value} en {time}. Ninguno que tarde bastante menos se queda a menos de {near} de él.",
+  "ds.worth.machine": "Máquina",
+  "ds.worth.time": "Duración",
+  "ds.worth.aria": "{metric} de cada run frente a lo que tardó, en {env}",
+  "ds.worth.edge": "Compensa",
+  "ds.worth.pick": "Cada punto es un run terminado; al pulsarlo se abre. Solo se comparan tiempos de la misma máquina.",
 
   // Inside the model: tour and workbench
   "inside.mode": "Vista",

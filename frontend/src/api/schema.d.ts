@@ -4296,11 +4296,22 @@ export interface components {
              */
             n_without_metric: number;
             /**
+             * Near
+             * @description How much below the best one still counts as nearly as good, in the metric.
+             */
+            near: number;
+            /**
              * Primary
              * @description The metric is the fixed one of the dataset's card.
              * @default false
              */
             primary: boolean;
+            /**
+             * Worth
+             * @description Machines with at least three runs, the one with most runs first.
+             * @default []
+             */
+            worth: components["schemas"]["WorthMachine"][];
         };
         /** DatasetShelf */
         DatasetShelf: {
@@ -9937,6 +9948,53 @@ export interface components {
             problems: string[];
             /** Tone */
             tone: string;
+        };
+        /**
+         * WorthMachine
+         * @description The finished runs of the dataset on one machine, by what they reached and how long they took.
+         */
+        WorthMachine: {
+            /**
+             * Best
+             * @description Run id of the one that got furthest.
+             */
+            best: string;
+            /**
+             * Enough
+             * @description Run id of the quickest one within `near` of the best; null if none of them takes clearly less time.
+             */
+            enough: string | null;
+            /** Env */
+            env: string;
+            /**
+             * Runs
+             * @description The quickest first.
+             */
+            runs: components["schemas"]["WorthRun"][];
+        };
+        /** WorthRun */
+        WorthRun: {
+            /**
+             * Edge
+             * @description No other run of the machine gets as far in the same time or less.
+             */
+            edge: boolean;
+            /** Model */
+            model: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Seconds
+             * @description How long the run took.
+             */
+            seconds: number;
+            /** Title */
+            title: string;
+            /**
+             * Value
+             * @description Best validation value of the metric.
+             */
+            value: number;
         };
         /**
          * XrayAttention

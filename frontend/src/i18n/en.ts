@@ -2138,6 +2138,15 @@ export const en = {
   "ds.runs.none": "No run of this dataset in logs/ yet.",
   "ds.runs.noScored": "{n} runs, none with a final validation value yet.",
   "ds.runs.launch": "Launch one",
+  "ds.worth.title": "Which run is worth its time",
+  "ds.worth.note": "On {env}. The line joins the runs that no other one equals in less time.",
+  "ds.worth.enough": "The best one, {best}, gets to {value} in {time}. Within {near} of it there is {quick}: {quickValue} in {quickTime}, {times} times less.",
+  "ds.worth.only": "The best one, {best}, gets to {value} in {time}. None that takes clearly less stays within {near} of it.",
+  "ds.worth.machine": "Machine",
+  "ds.worth.time": "Duration",
+  "ds.worth.aria": "{metric} of each run against how long it took, on {env}",
+  "ds.worth.edge": "Worth it",
+  "ds.worth.pick": "Each point is a finished run; click it to open it. Only times of the same machine are compared.",
 
   // Inside the model: tour and workbench
   "inside.mode": "View",

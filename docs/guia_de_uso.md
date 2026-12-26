@@ -877,6 +877,11 @@ imágenes conviene mirar, si test se parece a val y qué acierto hay que superar
 
 ![Antes de entrenar: las imágenes de PathMNIST vistas por una red preentrenada](img/web/mapa.png)
 
+**Saber qué run compensa.** En la misma página, debajo de *Mejores runs*, cada punto es un run terminado: a la derecha los que más
+tardaron, arriba los que más alcanzaron. La frase dice cuánto costó el mejor y cuál se queda cerca en bastante menos tiempo (al
+menos una cuarta parte menos). *Cerca* es 0,02, o 0,005 si la métrica es el AUC. Solo se comparan tiempos de la misma máquina, y
+hacen falta tres runs terminados en ella. Mira la validación; para dar una diferencia tan pequeña por buena hacen falta varias semillas.
+
 **Completar un run que ya terminó.** Si el run conserva sus pesos, el botón **Calcularlo** (o `uv run paravit.py inspect <id>`)
 añade en unos segundos la nube, los errores y dónde se decide cada respuesta, sin volver a entrenar. Es de una sola época, y
 antes de guardar comprueba que los pesos dan los resultados del run

@@ -1152,6 +1152,8 @@ Rutas `/datasets` (índice) y `/datasets/:name`; API en `src/api/datasets.py` (l
   runs (los 8 primeros por la métrica principal del dataset; mismas cifras que `/api/runs/best`, con
   enlaces a Compare y a `/runs?dataset=`) y ficha (tarea, métrica, pérdida, hospitales, entrada,
   licencia, fuente, perfil de máquina y carpeta).
+- **Qué run compensa:** acierto en validación frente a duración, una máquina a la vez (`runs.worth`, `src/analysis/worth.py`): la
+  frontera de los que ningún otro iguala en menos tiempo y el más rápido que se queda cerca del mejor. Solo runs que acabaron solos.
 - **Copias entre particiones:** cuántas muestras de cada partición están repetidas y cuántas tienen una copia en
   train, leído de `src/explore/copies.json` ([cómo se buscan](datasets/copias.md)). Sin búsqueda hecha, la
   sección no sale.

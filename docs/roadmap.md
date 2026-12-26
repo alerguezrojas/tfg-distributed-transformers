@@ -28,13 +28,13 @@ cambió el código).
 - [x] Las vistas en 3D, en directo: la nube y el relieve siguen el entrenamiento sin saltos entre épocas.
 - [x] El monitor guarda cómo es la red antes de entrenar (`start.npz`), y `paravit inspect` lo añade a los runs antiguos.
 - [x] *Antes de entrenar*, en la página de cada dataset y con `paravit map`: qué clases costarán, qué imágenes mirar y si test se parece a val ([`diseno_mapa.md`](diseno_mapa.md)).
+- [x] *Qué run compensa*, en la página de cada dataset: acierto frente a tiempo, máquina a máquina. En dos ejes, no en tres: en los runs
+  guardados la energía va casi a la par del tiempo (correlación de 0,96 a 0,997, salvo en DermaMNIST, 0,68).
 
 **En curso (26/12/2026): más vistas en 3D de *Dentro del modelo*.** Han de servir para cualquier dataset y red, no solo los
 médicos: las hechas están probadas con EuroSAT (ViT y ConvNeXt), BigEarthNet y PANDA. Siguientes, en este orden:
 
 - [ ] Coste de la red en 3D: parámetros, tiempo y memoria de cada bloque, medidos frente a predichos.
-- [ ] Qué run compensa: acierto frente a tiempo. En dos ejes, no en tres: en los runs guardados la energía va casi a la par del tiempo
-  (correlación de 0,96 a 0,997, salvo en DermaMNIST, 0,68).
 - [ ] Varias GPU: cálculo, comunicación y espera (necesita VERODE o Kaggle).
 
 Descartada la atención apilada sobre la imagen: repite lo que ya enseñan *La red en 3D* y *Atención*.

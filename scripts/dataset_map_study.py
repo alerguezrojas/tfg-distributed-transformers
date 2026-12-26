@@ -121,6 +121,30 @@ def changed_labels(found: maps.SavedMap, classes: np.ndarray) -> None:
         print(f"    {need} of 10 of one other class: points out {n:5.0f}, changed {right:.0%} of them, finds {finds:.0%}")
 
 
+def one_label(found: maps.SavedMap, logs_root: Path) -> None:
+    """What can only be asked of a dataset whose images have one label each."""
+    val, several = found.of("val"), found.labels.shape[1] > 1
+    classes = found.labels.argmax(axis=1) if several else 1 - found.labels[:, 0].astype(int)
+    print(f"  copying the neighbours gets {(found.guess[val] == classes[val]).mean():.1%} of val "
+          f"(always the largest class: {np.bincount(classes[val]).max() / len(val):.1%})")
+    given = answers(logs_root, found) if several else []
+    if given:
+        by_neighbours(found, given, classes[val])
+        by_pairs(found, given, classes[val])
+    changed_labels(found, classes)
+
+
+def study(found: maps.SavedMap, logs_root: Path) -> None:
+    train, val, test = (found.of(s) for s in ("train", "val", "test"))
+    print(f"\n{found.about.dataset} · {found.about.network} · {len(train)} / {len(val)} / {len(test)} images")
+    if found.about.task != "multilabel":
+        one_label(found, logs_root)
+    out = dm.beyond(found.far, val, test)
+    if out is not None:
+        print(f"  test farther from train than 95 % of val: {out:.1%}, warns: {dm.differs(out, len(val), len(test))}. "
+              f"Two equal splits of this size would warn {1000 * false_warnings(len(val), len(test)):.0f} times in 1000")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("datasets", nargs="+")
@@ -131,22 +155,8 @@ def main() -> None:
         found = maps.load(maps.path_of(name, args.maps))
         if found is None:
             print(f"{name}: no map")
-            continue
-        train, val, test = (found.of(s) for s in ("train", "val", "test"))
-        print(f"\n{name} · {found.about.network} · {len(train)} / {len(val)} / {len(test)} images")
-        if found.about.task != "multilabel":
-            classes = found.labels.argmax(axis=1) if found.labels.shape[1] > 1 else 1 - found.labels[:, 0].astype(int)
-            print(f"  copying the neighbours gets {(found.guess[val] == classes[val]).mean():.1%} of val "
-                  f"(always the largest class: {np.bincount(classes[val]).max() / len(val):.1%})")
-            given = answers(args.logs_root, found) if found.labels.shape[1] > 1 else []
-            if given:
-                by_neighbours(found, given, classes[val])
-                by_pairs(found, given, classes[val])
-            changed_labels(found, classes)
-        out = dm.beyond(found.far, val, test)
-        if out is not None:
-            print(f"  test farther from train than 95 % of val: {out:.1%}, warns: {dm.differs(out, len(val), len(test))}. "
-                  f"Two equal splits of this size would warn {1000 * false_warnings(len(val), len(test)):.0f} times in 1000")
+        else:
+            study(found, args.logs_root)
 
 
 if __name__ == "__main__":
