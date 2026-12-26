@@ -550,6 +550,9 @@ pre {
 .net3d-num {
   font-variant-numeric: tabular-nums;
 }
+.net3d-tick {
+  margin-left: -18px;
+}
 .net3d-num.net3d-here {
   font-weight: 700;
   color: #fff;

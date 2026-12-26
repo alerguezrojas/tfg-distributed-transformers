@@ -18,11 +18,13 @@ import { cn } from "../lib/utils";
 
 /** three.js is only downloaded when somebody opens a 3D view. */
 const Cloud3D = lazy(() => import("../components/inside/Cloud3D").then((m) => ({ default: m.Cloud3D })));
+const Sheets3D = lazy(() => import("../components/inside/Sheets3D").then((m) => ({ default: m.Sheets3D })));
+const Relief3D = lazy(() => import("../components/inside/Relief3D").then((m) => ({ default: m.Relief3D })));
 const Net3D = lazy(() => import("../components/inside/Net3D").then((m) => ({ default: m.Net3D })));
 
 /** The three sections of the page and the views of each one, in the order they are offered. ``?mode=`` keeps the view. */
 const SECTIONS = {
-  learns: ["cloud"],
+  learns: ["cloud", "sheets", "relief"],
   works: ["net", "tour", "depth", "xray"],
   diagnosis: ["answers", "bench"],
 } as const;
@@ -33,6 +35,8 @@ const IDS = Object.keys(SECTIONS) as SectionId[];
 /** Title and lead of the page in each view. */
 const HEAD: Record<Mode, [MessageKey, MessageKey]> = {
   cloud: ["cloud.title", "cloud.lead"],
+  sheets: ["cloud.title", "sheets.lead"],
+  relief: ["cloud.title", "relief.lead"],
   net: ["net.title", "net.lead"],
   tour: ["tour.title", "tour.lead"],
   depth: ["insidepage.title", "depth.lead"],
@@ -49,7 +53,10 @@ function modeAsked(params: URLSearchParams): string | null {
   return [...NET_ONLY_PARAMS, "sample", "block", "head"].some((k) => params.has(k)) ? "net" : null;
 }
 
-/** "Inside the model", in three sections: how it learns (the cloud of images, if the run saved their vectors), how it
+/** The views that share the followed images, their colours and the epoch that plays. */
+const FILMS: readonly Mode[] = SECTIONS.learns;
+
+/** "Inside the model", in three sections: how it learns (the followed images as a cloud, block by block and by their error), how it
  * works (the network in 3D, step by step, in which block it decides and the X-ray of a real step) and the diagnosis (what went well and wrong,
  * with every measure layer by layer behind it). Old links with ``?tab=`` open the layers on that view. */
 export function RunInside() {
@@ -59,7 +66,7 @@ export function RunInside() {
   const id = detail.run.id;
   const best = detail.verdict.best_epoch ?? null;
   const has: Record<Mode, boolean> = {
-    cloud: detail.has_cloud, net: detail.has_flow, tour: detail.has_layers, depth: detail.has_depth, xray: detail.has_xray, answers: true, bench: true,
+    cloud: detail.has_cloud, sheets: detail.has_sheets, relief: detail.has_cloud, net: detail.has_flow, tour: detail.has_layers, depth: detail.has_depth, xray: detail.has_xray, answers: true, bench: true,
   };
   const entry: Mode = has.cloud ? "cloud" : "answers";
   const asked = modeAsked(params);
@@ -74,8 +81,8 @@ export function RunInside() {
       (prev) => {
         const next = new URLSearchParams(prev);
         if (m !== "xray") for (const k of XRAY_ONLY_PARAMS) next.delete(k);
-        if (m !== "cloud") for (const k of CLOUD_ONLY_PARAMS) next.delete(k);
-        if (m !== "depth") for (const k of DEPTH_ONLY_PARAMS) next.delete(k);
+        if (!FILMS.includes(m)) for (const k of CLOUD_ONLY_PARAMS) next.delete(k);
+        if (m !== "depth" && m !== "sheets") for (const k of DEPTH_ONLY_PARAMS) next.delete(k);
         if (m !== "net") for (const k of NET_ONLY_PARAMS) next.delete(k);
         if (m !== entry) next.set("mode", m);
         else next.delete("mode");
@@ -88,7 +95,7 @@ export function RunInside() {
   const [title, lead] = HEAD[mode];
 
   return (
-    <Page className={cn("flex flex-col", mode === "net" || mode === "cloud" ? "max-w-none gap-3" : "gap-4")}>
+    <Page className={cn("flex flex-col", mode === "net" || FILMS.includes(mode) ? "max-w-none gap-3" : "gap-4")}>
       <PageHead
         title={t(title)}
         help={t(lead)}
@@ -111,7 +118,7 @@ export function RunInside() {
           onChange={setMode}
         />
       )}
-      <FromWeights key={id} runId={id} blocks={!detail.has_depth || mode === "depth"} />
+      <FromWeights key={id} runId={id} blocks={!detail.has_sheets || mode === "depth" || mode === "sheets"} />
       <Body mode={mode} detail={detail} best={best} onBench={() => setMode("bench")} runId={id} />
     </Page>
   );
@@ -124,6 +131,18 @@ function Body({ mode, detail, runId, best, onBench }: { mode: Mode; detail: RunD
       return (
         <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("cloud.what") })}</p>}>
           <Cloud3D runId={runId} />
+        </Suspense>
+      );
+    case "sheets":
+      return (
+        <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("sheets.what") })}</p>}>
+          <Sheets3D runId={runId} />
+        </Suspense>
+      );
+    case "relief":
+      return (
+        <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("relief.what") })}</p>}>
+          <Relief3D runId={runId} />
         </Suspense>
       );
     case "net":

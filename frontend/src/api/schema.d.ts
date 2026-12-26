@@ -1821,6 +1821,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/relief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The error of the followed images as heights over a map
+         * @description How far each image is from its right answer at every inspected epoch, on the arrangement of the last
+         *     one, and the failures that are alone or together. Without embeddings: 200 with ``available: false``.
+         */
+        get: operations["get_relief_api_runs__run_id__relief_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/replay": {
         parameters: {
             query?: never;
@@ -1878,6 +1899,27 @@ export interface paths {
          * @description The last report written for the run, to open (sandboxed) or, with ``download``, to save.
          */
         get: operations["get_report_html_api_runs__run_id__report_html_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each block makes of the followed images, epoch by epoch
+         * @description The images on the plane of each block, how ordered they are there and how much training changed it.
+         *     Runs from before it was saved: 200 with ``available: false``.
+         */
+        get: operations["get_sheets_api_runs__run_id__sheets_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7552,6 +7594,104 @@ export interface components {
             /** Vram Gb */
             vram_gb: number;
         };
+        /** ReliefEpoch */
+        ReliefEpoch: {
+            /**
+             * Alone
+             * @description High images among low ones, the clearest first.
+             */
+            alone: number[];
+            /** @description `[image]`: mean height of its neighbours. */
+            around: components["schemas"]["FlowArray"];
+            /** Correct */
+            correct: boolean[];
+            /**
+             * Epoch
+             * @description 0 is the network before its first step.
+             */
+            epoch: number;
+            /** @description `[image]`: what the right answer lacks to be sure, from 0 to 1. */
+            height: components["schemas"]["FlowArray"];
+            /**
+             * High
+             * @description Images of 0.5 or more.
+             */
+            high: number;
+            /**
+             * Pred
+             * @description Predicted class of each image, index in `groups`.
+             */
+            pred: number[];
+            /**
+             * Together
+             * @description High images among other high ones, the clearest first.
+             */
+            together: number[];
+        };
+        /**
+         * ReliefView
+         * @description Where the network fails and how that place changes while it trains (docs/diseno_relieve.md).
+         */
+        ReliefView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Drawn
+             * @description Epoch whose arrangement is the map.
+             */
+            drawn?: number | null;
+            /**
+             * Epochs
+             * @default []
+             */
+            epochs: components["schemas"]["ReliefEpoch"][];
+            /** @description `[image][2]`: its place on the map, the same at every epoch. */
+            floor?: components["schemas"]["FlowArray"] | null;
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             * @default []
+             */
+            groups: string[];
+            /**
+             * K
+             * @description Neighbours of each image that are looked at.
+             * @default 0
+             */
+            k: number;
+            /**
+             * Kept
+             * @description Fraction of the variance of that epoch that the map keeps.
+             */
+            kept?: number | null;
+            /**
+             * Labels
+             * @description True class(es) of each image, index in `groups`.
+             * @default []
+             */
+            labels: number[][];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Ordered
+             * @description The classes are the degrees of a scale.
+             * @default false
+             */
+            ordered: boolean;
+            /**
+             * Pos
+             * @description Position of each image in the monitor set.
+             * @default []
+             */
+            pos: number[];
+            /** Reason */
+            reason?: string | null;
+            /** Task */
+            task?: string | null;
+        };
         /**
          * RemoteSync
          * @description A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).
@@ -7905,6 +8045,12 @@ export interface components {
              * @description The run has layer or activation events (see /layers).
              */
             has_layers: boolean;
+            /**
+             * Has Sheets
+             * @description The run saved how each block arranges the images (see /sheets).
+             * @default false
+             */
+            has_sheets: boolean;
             /**
              * Has Xray
              * @description The run has radiograph files (`xray_*` or `step_*`, see /xray): the X-ray mode of Inside the model.
@@ -8541,6 +8687,107 @@ export interface components {
             name: string;
             /** Value */
             value: string;
+        };
+        /** SheetsEpoch */
+        SheetsEpoch: {
+            /** Correct */
+            correct: boolean[];
+            /**
+             * Epoch
+             * @description 0 is the network before its first step.
+             */
+            epoch: number;
+            /**
+             * Kept
+             * @description `[block]`: fraction of the variance that the plane keeps.
+             */
+            kept: number[];
+            /**
+             * Pred
+             * @description Predicted class of each image, index in `groups`.
+             */
+            pred: number[];
+            /**
+             * Same
+             * @description `[block]`: likeness (linear CKA) to the arrangement of before the first step, 1 if nothing changed. `null` if that was not saved.
+             */
+            same?: (number | null)[] | null;
+            /**
+             * Score
+             * @description `[block]`: labels each image has in common with its neighbours, from 0 to 1.
+             */
+            score: number[];
+            /** @description `[block][image][2]`: position on the plane of the block, at a mean square distance of 1 from its centre. Turned so that an image can be followed from one epoch and block to the next. */
+            xy: components["schemas"]["FlowArray"];
+        };
+        /**
+         * SheetsView
+         * @description What each block makes of the followed images, while the network trains (docs/diseno_laminas.md).
+         */
+        SheetsView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Blocks
+             * @description Blocks of the body in depth order.
+             * @default []
+             */
+            blocks: string[];
+            /**
+             * Chance
+             * @description What `score` would be with random neighbours.
+             */
+            chance?: number | null;
+            /**
+             * Epochs
+             * @default []
+             */
+            epochs: components["schemas"]["SheetsEpoch"][];
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             * @default []
+             */
+            groups: string[];
+            /**
+             * K
+             * @description Neighbours of each image that are looked at.
+             * @default 0
+             */
+            k: number;
+            /**
+             * Labels
+             * @description True class(es) of each image, index in `groups`.
+             * @default []
+             */
+            labels: number[][];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Ordered
+             * @description The classes are the degrees of a scale.
+             * @default false
+             */
+            ordered: boolean;
+            /**
+             * Pos
+             * @description Position of each image in the monitor set.
+             * @default []
+             */
+            pos: number[];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Shown
+             * @description Number of each block from 1; not all of them in a very deep network.
+             * @default []
+             */
+            shown: number[];
+            /** Task */
+            task?: string | null;
         };
         /** SpeedupNote */
         SpeedupNote: {
@@ -12483,6 +12730,37 @@ export interface operations {
             };
         };
     };
+    get_relief_api_runs__run_id__relief_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliefView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_replay_api_runs__run_id__replay_get: {
         parameters: {
             query?: never;
@@ -12600,6 +12878,37 @@ export interface operations {
                 };
                 content: {
                     "text/html": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sheets_api_runs__run_id__sheets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetsView"];
                 };
             };
             /** @description Validation Error */
