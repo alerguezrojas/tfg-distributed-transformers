@@ -23,12 +23,12 @@ cambió el código).
 - [x] Completar los runs ya terminados con los pesos que guardaron: `paravit inspect` y el botón *Calcularlo* ([`inspeccion.md`](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Completados los 89 runs del autor que conservaban pesos (los datos están solo en su máquina: `inspect_*/` no se versiona).
 - [x] *Cómo aprende* → *Bloque a bloque*: la red como láminas en 3D, qué bloques separan las clases y cuáles cambia el entrenamiento ([`diseno_laminas.md`](diseno_laminas.md)).
 - [x] *Cómo aprende* → *Relieve de errores*: qué zonas no aprende la red y qué fallos están sueltos ([`diseno_relieve.md`](diseno_relieve.md)).
+- [x] *Cómo aprende* → *Nube* → *Una imagen propia*: entre cuáles cae y si se parece a algo conocido ([`diseno_nube.md`](diseno_nube.md#5-una-imagen-propia)). Solo en la nube: para las láminas habría que guardar los ejes de cada bloque.
 - [x] El monitor guarda cómo es la red antes de entrenar (`start.npz`), y `paravit inspect` lo añade a los runs antiguos.
 
 **En curso (26/12/2026): más vistas en 3D de *Dentro del modelo*.** Han de servir para cualquier dataset y red, no solo los
 médicos: las dos primeras están probadas con EuroSAT (ViT y ConvNeXt), BigEarthNet y PANDA. Siguientes, en este orden:
 
-- [ ] Una imagen propia dentro de la nube y de las láminas: entre cuáles cae y si se parece a algo conocido.
 - [ ] Atención apilada sobre la imagen, bloque a bloque.
 - [ ] Coste de la red en 3D: parámetros, tiempo y memoria de cada bloque, medidos frente a predichos.
 - [ ] Dos runs frente a frente, con las mismas imágenes.

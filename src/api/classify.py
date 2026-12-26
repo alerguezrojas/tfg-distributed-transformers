@@ -139,7 +139,9 @@ def setup_of(run: RunInfo, root: Path, datasets: dict[str, dict] | None, *, loos
                              "No hay ningún checkpoint de este run en checkpoints/ en esta máquina."))
     if manifest.get("model"):           # older runs kept the config's model there, not that of --model
         cfg = {**cfg, "model": {**cfg["model"], "name": manifest["model"]}}
-    if not loose:                       # the script reads the dataset, whose folders are not in the manifest
+    # The folders of the dataset are not in the manifest. The script needs them to read a sample and, if it came from
+    # Hugging Face, also to know its classes.
+    if not loose or is_hub(name):
         cfg = {**cfg, "data": for_this_machine(cfg["data"])}
     return Setup(cfg, checkpoint, name, entry["task"],
                  expected_input(name, cfg["data"], int(entry["in_channels"])))

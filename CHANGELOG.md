@@ -12,6 +12,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - **Relieve de errores** (al lado de la anterior): las imágenes en un mapa, a la altura de su error. Separa las zonas que la red
   no distingue de los fallos sueltos, que suelen ser casos raros o etiquetas dudosas
   ([`docs/diseno_relieve.md`](docs/diseno_relieve.md)).
+- **Una imagen propia en la nube** (*Cómo aprende* → *Nube*): dice entre cuáles la pone la red y avisa si no se parece a nada
+  de lo que conoce, por muy segura que sea la respuesta ([`docs/diseno_nube.md`](docs/diseno_nube.md#5-una-imagen-propia)).
 - **Completar un run ya terminado con los pesos que guardó**: `paravit inspect <id>`, o el botón *Calcularlo* en *Dentro
   del modelo* y en *Errores*. En unos segundos añade la nube de imágenes, los errores y dónde se decide cada respuesta a
   los runs entrenados sin `--monitor`, y lo último a los anteriores a la 1.20.0. Es de una sola época y antes de guardar
@@ -25,6 +27,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- *Probar una imagen* fallaba en los runs entrenados con datasets de Hugging Face.
 - `paravit inspect` fallaba con «Too many open files» en los datasets con muchas imágenes de validación.
 
 ## [1.20.0] - 2026-12-24

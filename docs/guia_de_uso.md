@@ -839,6 +839,10 @@ guardados del run. Dice qué usa el modelo, no si hace bien en usarlo ([cómo le
 (runs con `--monitor`): al reproducir el entrenamiento, si va bien, las de una misma clase se van juntando. Sirve para ver qué clases se
 confunden y qué imágenes conviene revisar; al pulsar un punto se ve su foto ([cómo se calcula](diseno_nube.md)).
 
+**Saber si una imagen es de las que la red conoce.** En la misma nube, *Una imagen propia* coloca cualquier imagen entre las de
+validación y avisa si no se parece a ninguna. Una red responde siempre, también ante lo que nunca ha visto
+([cuánto acierta el aviso](diseno_nube.md#5-una-imagen-propia)). Necesita los pesos guardados del run.
+
 **Ver qué hace cada bloque.** *Cómo aprende* → *Bloque a bloque* pone las mismas imágenes en una lámina por bloque de la red.
 Dice en cuáles se separan las clases y cuáles apenas ha cambiado el entrenamiento, que son los candidatos a congelar
 ([cómo se calcula](diseno_laminas.md)).

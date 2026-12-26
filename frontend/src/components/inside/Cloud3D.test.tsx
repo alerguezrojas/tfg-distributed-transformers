@@ -8,7 +8,7 @@ import { runDetail } from "../../test/fixtures";
 
 // jsdom has no WebGL: the scene is replaced by one that keeps what it is told.
 const scene = vi.hoisted(() => ({
-  setFrames: vi.fn(), setEpoch: vi.fn(), setLook: vi.fn(), setSelected: vi.fn(), spin: vi.fn(), recenter: vi.fn(), dispose: vi.fn(), pick: vi.fn(), broken: false,
+  setFrames: vi.fn(), setEpoch: vi.fn(), setLook: vi.fn(), setSelected: vi.fn(), setGuest: vi.fn(), spin: vi.fn(), recenter: vi.fn(), dispose: vi.fn(), pick: vi.fn(), broken: false,
 }));
 vi.mock("../../lib/cloud3d/scene", () => ({
   CloudScene: vi.fn(function () {

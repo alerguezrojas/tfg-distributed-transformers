@@ -6,6 +6,7 @@ import { around, type CloudFrame } from "../../lib/cloud3d/data";
 import type { Guest } from "../../lib/cloud3d/scene";
 import { IMAGE_TYPES, imageOf, medicalNote } from "../../lib/imageFile";
 import { useCanWrite } from "../explore/DownloadAction";
+import { buttonClass } from "../ui/primitives";
 import { Thumbs, epochName, percent, type Film } from "./film";
 import { Group } from "./slab";
 
@@ -46,17 +47,22 @@ export function OwnImage({ runId, film, onPlace }: { runId: string; film: Film<C
     <Group title={t("own.title")}>
       <p className="m-0 text-ui text-ink-2">{why || t("own.what")}</p>
       {!why && (
-        <label htmlFor={inputId} className="self-start">
-          <span className="sr-only">{t("own.title")}</span>
+        <div className="self-start">
           <input
             id={inputId} type="file" accept={IMAGE_TYPES} disabled={!write.can || run.isPending}
             onChange={(e) => {
               choose(e.target.files?.[0]);
               e.target.value = "";                         // the same file can be tried again
             }}
-            className="max-w-full text-ui text-ink-2 file:mr-3 file:h-8 file:cursor-pointer file:rounded-button file:border file:border-rule file:bg-page file:px-3.5 file:text-ui file:text-ink disabled:opacity-50"
+            className="peer sr-only"
           />
-        </label>
+          <label
+            htmlFor={inputId}
+            className={buttonClass({ className: "cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent peer-disabled:cursor-default peer-disabled:opacity-50" })}
+          >
+            {t(chosen ? "own.another" : "own.choose")}
+          </label>
+        </div>
       )}
       {(refused || run.error) && <p role="alert" className="m-0 text-ui text-critical [overflow-wrap:anywhere]">{refused || run.error!.message}</p>}
       <div role="status" className="flex flex-col gap-2 text-ui empty:hidden">
@@ -79,7 +85,7 @@ export function OwnImage({ runId, film, onPlace }: { runId: string; film: Film<C
               </dl>
             </div>
             {place?.strange && <p className="m-0 font-medium">{t("own.strange")}</p>}
-            {place && <p className="m-0 text-ink-2">{t(place.strange ? "own.strangeWhy" : "own.known", { share: percent(Math.floor(100 * place.rarity!) / 100) })}</p>}
+            {place && <p className="m-0 text-ink-2">{place.rarity === 1 ? t("own.strangeAll") : t(place.strange ? "own.strangeWhy" : "own.known", { share: percent(Math.floor(100 * place.rarity!) / 100) })}</p>}
             {answer.place?.reason && <p className="m-0 text-ink-2">{answer.place.reason}</p>}
             {place && <Thumbs runId={runId} film={film} list={near.slice(0, 8)} />}
             {place && at >= 0 && frame.epoch !== place.epoch && (

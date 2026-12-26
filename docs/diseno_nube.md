@@ -66,3 +66,35 @@ En PANDA, las clases que más se mezclan son grados contiguos (ISUP 4 con 3, 2 c
 - La nube empieza **antes de entrenar** en los runs desde el 26/12/2026 (`start.npz`). En los anteriores empieza en la época 1,
   ya entrenada; `paravit inspect` puede añadir la foto de antes si los pesos preentrenados están en la máquina. La tabla del §3 es
   de runs sin ella.
+
+## 5. Una imagen propia
+
+Se elige una imagen cualquiera y aparece en la nube, unida a sus 10 más parecidas. Contesta a dos preguntas: entre cuáles la pone
+la red y **si se parece a algo que conoce**. La segunda hace falta porque una red responde siempre con una de sus clases, y a veces
+muy segura: la de EuroSAT (imágenes de satélite) dice que una foto de piel es «SeaLake» con un 80 %.
+
+- **Cómo se mide.** La distancia media a sus 10 más cercanas, con el vector completo, frente a la de cada imagen seguida a las
+  suyas ([Sun et al., 2022](https://arxiv.org/abs/2204.06507)). Si es mayor que la del 99 % de ellas, sale el aviso.
+- **Solo en la época de los pesos** que guardó el run. La página va a esa época.
+- **No se guarda** nada de la imagen, que se clasifica en la CPU como en
+  [*Probar una imagen*](web_v2.md#probar-una-imagen) (unos 4 s con ViT-S).
+
+**Probado el 26/12/2026** con dos redes entrenadas en EuroSAT y 512 imágenes seguidas. Parte de las imágenes con aviso:
+
+| Imágenes | ViT-S | ConvNeXt-T |
+|---|---|---|
+| EuroSAT, que la red no había visto | 1 % | 1 % |
+| Piel (DermaMNIST) | 100 % | 99 % |
+| Retina (RetinaMNIST) | 100 % | 100 % |
+| Radiografías (ChestMNIST) | 100 % | 100 % |
+| Tejido (PathMNIST) | 91 % | 67 % |
+| Ruido | 100 % | 90 % |
+| Un color liso | 74 % | 0 % |
+
+El aviso acierta cuando sale, pero **que no salga no prueba nada**: con ConvNeXt no sale nunca ante un color liso. La página lo
+dice. Con menos de 100 imágenes seguidas salta más a menudo sin motivo: con 50, en una de cada 50.
+
+![Una foto de piel en la nube de una red entrenada con imágenes de satélite](img/web/imagen_propia.png)
+
+Código: `newcomer` en `src/analysis/cloud.py`, `place_image` en `src/api/cloud.py` (`POST /api/runs/{id}/classify?place=true`),
+`scripts/predict.py --vectors` y `components/inside/OwnImage.tsx`.
