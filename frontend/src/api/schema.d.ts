@@ -4031,17 +4031,19 @@ export interface components {
             chance: number;
             /**
              * Classes
-             * @description Over val and test, the hardest first (one label per image).
+             * @description The hardest first (one label per image).
+             * @default []
              */
             classes: components["schemas"]["MapClass"][];
             /**
              * Copying
              * @description Accuracy in val of answering `guess`, without training anything.
              */
-            copying: number | null;
+            copying?: number | null;
             /**
              * Doubtful
              * @description Positions of the images whose neighbours are all of one other class, the closest first.
+             * @default []
              */
             doubtful: number[];
             /**
@@ -4052,8 +4054,14 @@ export interface components {
             /**
              * Guess
              * @description Class most of its neighbours are of, index in `groups`; empty with several labels per image.
+             * @default []
              */
             guess: number[];
+            /**
+             * Hard In
+             * @description The split whose images `classes` is about: val when there is one.
+             */
+            hard_in: string;
             /**
              * Index
              * @description Position of each image in its split.
@@ -4078,8 +4086,16 @@ export interface components {
              * Largest
              * @description Accuracy in val of always answering its most common class.
              */
-            largest: number | null;
-            /** N Doubtful */
+            largest?: number | null;
+            /**
+             * Least
+             * @description Images of `hard_in` that a class needs to be in `classes`.
+             */
+            least: number;
+            /**
+             * N Doubtful
+             * @default 0
+             */
             n_doubtful: number;
             /** @description `[image][k]`: positions of its neighbours, the nearest first. */
             near: components["schemas"]["FlowArray"];
@@ -4092,7 +4108,7 @@ export interface components {
             ordered: boolean;
             /**
              * Score
-             * @description Mean of `share` over val and test; the mean of the classes when each image has one.
+             * @description Mean of `share` over val and test: the mean of the classes when each image has one, and of the images with some label when they can have several.
              */
             score: number;
             /** @description `[image]`: labels it has in common with its neighbours, from 0 to 1. */
@@ -6748,6 +6764,8 @@ export interface components {
              * @enum {string}
              */
             state: "none" | "running" | "failed";
+            /** Task */
+            task: string;
         };
         /**
          * MetricSeries
@@ -10707,6 +10725,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description The process could not be started */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

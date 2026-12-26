@@ -430,6 +430,13 @@ def test_thumbnails_scale_each_image_and_replicate_gray():
     assert (t[..., 0] == t[..., 2]).all()
 
 
+def test_thumbnails_with_true_colour_keep_the_hue():
+    x = torch.zeros(1, 3, 8, 8)
+    x[0, 0], x[0, 1, :4] = 1.0, 0.5                            # red, with half of green in the upper half
+    assert thumbnails(x, 8, true_colour=True)[0, 0, 0].tolist() == [255, 128, 0]
+    assert thumbnails(x, 8)[0, 0, 0].tolist() == [0, 255, 0]    # each channel by itself: another colour
+
+
 def test_layer_groups():
     assert layer_group("module.backbone.blocks.3.attn.qkv.weight") == "backbone.blocks.3"
     assert layer_group("base.head.1.bias") == "head.1"

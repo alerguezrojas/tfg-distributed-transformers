@@ -12,7 +12,7 @@ const scene = vi.hoisted(() => ({ setFrames: vi.fn(), setEpoch: vi.fn(), setLook
 vi.mock("../../lib/cloud3d/scene", () => ({ CloudScene: vi.fn(function () { return scene; }) }));
 
 const URL = "/api/datasets/x/map";
-const state = (over: Partial<MapState> = {}): MapState => ({ reason: "", networks: ["resnet", "vit_small"], network: "vit_small", state: "none", share: null, error: "", made: null, made_with: "", stale: false, ...over });
+const state = (over: Partial<MapState> = {}): MapState => ({ task: "multiclass", reason: "", networks: ["resnet", "vit_small"], network: "vit_small", state: "none", share: null, error: "", made: null, made_with: "", stale: false, ...over });
 const MADE = { made: 1_798_000_000, made_with: "vit_small" };
 
 const Address = () => <output data-testid="address">{useLocation().search}</output>;
@@ -86,6 +86,7 @@ describe("the map", () => {
     const hard = screen.getByRole("heading", { name: "Hardest classes" }).closest("section")!;
     expect(within(hard).getAllByRole("listitem")).toHaveLength(1);                         // one is near no other class
     expect(hard).toHaveTextContent(/near a: 80/);
+    expect(hard).toHaveTextContent(/In validation: .*Classes with fewer than 5 images looked at are not listed\./);
     expect(screen.getByText(/^No: test has images unlike/)).toBeInTheDocument();
   });
 
@@ -120,5 +121,12 @@ describe("the map", () => {
     expect(screen.getByRole("button", { name: /^No label in common/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Images worth a look" })).not.toBeInTheDocument();
     expect(screen.queryByText(/the more often the trained networks fail/)).not.toBeInTheDocument();
+    expect(screen.getByText("Two images without any label count as alike.")).toBeInTheDocument();
+  });
+
+  it("does not offer with several labels per image what it will not tell", async () => {
+    open(state({ task: "multilabel" }));
+    expect(await screen.findByText(/^It tells whether similar images share labels/)).toBeInTheDocument();
+    expect(screen.queryByText(/which classes will be hard/)).not.toBeInTheDocument();
   });
 });

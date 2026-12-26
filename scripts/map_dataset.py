@@ -104,15 +104,24 @@ class Reader:
             return self.model(x).float().cpu().numpy()
 
 
-def read(splits: dict, reader: Reader, classes: int, batch: int, workers: int) -> dict:
+def colours(transform) -> tuple[torch.Tensor, torch.Tensor]:
+    """``(std, mean)`` of the last normalization of a transform, to undo it: the labels are judged by the photo, and
+    each channel is normalized by its own. Ones and zeros if there is none."""
+    steps = [t for t in getattr(transform, "transforms", [transform]) if hasattr(t, "mean") and hasattr(t, "std")]
+    std, mean = (steps[-1].std, steps[-1].mean) if steps else ([1.0], [0.0])
+    return tuple(torch.tensor(v, dtype=torch.float32).reshape(-1, 1, 1) for v in (std, mean))
+
+
+def read(splits: dict, reader: Reader, classes: int, batch: int, workers: int, transform=None) -> dict:
     picks = {s: np.unique(np.linspace(0, len(d) - 1, min(MOST[s], len(d))).round().astype(int)) for s, d in splits.items()}
     total, done, last = sum(map(len, picks.values())), 0, 0.0
     vectors, labels, jpegs = [], [], []
+    std, mean = colours(transform)
     for split, pick in picks.items():
         for images, y in DataLoader(Subset(splits[split], pick.tolist()), batch, num_workers=workers):
             vectors.append(reader(images))
             labels.append(y[:, :classes].numpy() > 0)
-            jpegs += [maps.jpeg(t) for t in thumbnails(images, maps.THUMB_SIDE)]
+            jpegs += [maps.jpeg(t) for t in thumbnails(images * std + mean, maps.THUMB_SIDE, true_colour=True)]
             done += len(images)
             if time.monotonic() - last > 0.5 or done == total:
                 last = time.monotonic()
@@ -133,7 +142,7 @@ def make(name: str, args) -> maps.SavedMap:
     print(f"Dataset: {name}   Red: {network}   Dispositivo: {device}", flush=True)
     splits = splits_of(spec, data)
     got = read(splits, Reader(network, spec.in_channels, device), spec.num_classes, args.batch_size,
-               min(int(data.get("num_workers", 4)), 4))
+               min(int(data.get("num_workers", 4)), 4), spec.transforms("val"))
     if not np.isfinite(got["x"]).all():
         raise Refused("la red da valores que no son números")
     x, train = dm.unit(got["x"]), np.flatnonzero(got["split"] == 0)

@@ -32,6 +32,7 @@ class Attempt:
     status: str             # running | finished | failed
     share: float | None     # of the images already read, while it runs
     error: str
+    started: float          # time.time()
 
 
 def _error(text: str) -> str:
@@ -83,7 +84,7 @@ class Kind:
             status = runner.RUNNING
         seen = re.findall(rf"^{self.word} (\d+)/(\d+)$", text, re.MULTILINE)
         share = int(seen[-1][0]) / max(1, int(seen[-1][1])) if seen and status == runner.RUNNING else None
-        return Attempt(job["id"], status, share, _error(text) if status == runner.FAILED else "")
+        return Attempt(job["id"], status, share, _error(text) if status == runner.FAILED else "", job["started"])
 
     def start(self, value: str, command: Callable[[str], list[str]], jobs_dir: Path | None = None) -> str:
         """Start ``command(device)`` detached and return the job id; the one already running for ``value``, as is.

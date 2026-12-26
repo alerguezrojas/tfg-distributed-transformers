@@ -84,3 +84,14 @@ def test_a_sample_spread_over_the_split(machine, tmp_path, monkeypatch):
 def test_the_class_of_a_dataset_of_one_class():
     assert script.one_class(np.array([[1], [0]])).tolist() == [0, 1]
     assert script.one_class(np.array([[0, 1], [1, 0]])).tolist() == [1, 0]
+
+
+def test_the_photo_has_the_colours_of_the_image():
+    """What each dataset subtracts and divides by, a different amount in each channel, is undone."""
+    from torchvision import transforms as T
+    image = torch.rand(3, 8, 8)
+    std, mean = script.colours(T.Compose([T.Resize(8), T.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])]))
+    given = T.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])(image)
+    assert torch.allclose(given * std + mean, image, atol=1e-6)
+    std, mean = script.colours(None)
+    assert torch.equal(image * std + mean, image)

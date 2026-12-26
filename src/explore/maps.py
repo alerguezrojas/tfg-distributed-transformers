@@ -103,5 +103,5 @@ def load(path: Path) -> SavedMap | None:
             about["classes"] = tuple(about["classes"])
             about["stamp"] = tuple(about["stamp"]) if about["stamp"] else None
             return SavedMap(About(**about), jpegs=data["jpegs"], ends=data["ends"], **{k: data[k] for k in _ARRAYS})
-    except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile):
+    except (OSError, EOFError, ValueError, KeyError, TypeError, zipfile.BadZipFile):
         return None

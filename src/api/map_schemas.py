@@ -15,6 +15,7 @@ class MapRequest(BaseModel):
 
 
 class MapState(BaseModel):
+    task: str
     reason: str = Field(default="", description="Why it cannot be made here; empty when it can.")
     networks: list[str] = Field(description="Networks of timm on this machine, any of which can look at it.")
     network: str = Field(description="The one it would be made with if none is chosen.")
@@ -61,11 +62,13 @@ class DatasetMap(BaseModel):
     kept: float = Field(description="Fraction of the differences that the three axes keep.")
     near: FlowArray = Field(description="`[image][k]`: positions of its neighbours, the nearest first.")
     share: FlowArray = Field(description="`[image]`: labels it has in common with its neighbours, from 0 to 1.")
-    guess: list[int] = Field(description="Class most of its neighbours are of, index in `groups`; empty with several labels per image.")
-    score: float = Field(description="Mean of `share` over val and test; the mean of the classes when each image has one.")
+    guess: list[int] = Field(default=[], description="Class most of its neighbours are of, index in `groups`; empty with several labels per image.")
+    score: float = Field(description="Mean of `share` over val and test: the mean of the classes when each image has one, and of the images with some label when they can have several.")
     chance: float = Field(description="What `score` would be with random neighbours.")
-    copying: float | None = Field(description="Accuracy in val of answering `guess`, without training anything.")
-    largest: float | None = Field(description="Accuracy in val of always answering its most common class.")
-    classes: list[MapClass] = Field(description="Over val and test, the hardest first (one label per image).")
-    doubtful: list[int] = Field(description="Positions of the images whose neighbours are all of one other class, the closest first.")
-    n_doubtful: int
+    copying: float | None = Field(default=None, description="Accuracy in val of answering `guess`, without training anything.")
+    largest: float | None = Field(default=None, description="Accuracy in val of always answering its most common class.")
+    hard_in: str = Field(description="The split whose images `classes` is about: val when there is one.")
+    least: int = Field(description="Images of `hard_in` that a class needs to be in `classes`.")
+    classes: list[MapClass] = Field(default=[], description="The hardest first (one label per image).")
+    doubtful: list[int] = Field(default=[], description="Positions of the images whose neighbours are all of one other class, the closest first.")
+    n_doubtful: int = 0

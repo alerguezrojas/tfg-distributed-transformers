@@ -12,7 +12,8 @@ DermaMNIST y 50 s PANDA en una RTX 3060 Ti; casi 3 minutos EuroSAT sin GPU), y c
 - **qué clases van a costar** y con cuál se mezclan;
 - **qué imágenes conviene mirar**: etiquetas que pueden estar mal o casos difíciles;
 - **si test se parece a val**, es decir, si la cifra de validación dirá algo de la de test;
-- **qué acierto se tiene ya sin entrenar**: si un entrenamiento no lo supera, algo falla.
+- **qué acierto se tiene ya sin entrenar**: un entrenamiento que acaba por debajo todavía no mejora a copiar las vecinas (les
+  pasa a varios runs cortos de DermaMNIST que sí estaban aprendiendo).
 
 ## 2. Qué se ve
 
@@ -21,7 +22,7 @@ DermaMNIST y 50 s PANDA en una RTX 3060 Ti; casi 3 minutos EuroSAT sin GPU), y c
 - **Una imagen elegida:** su foto, su etiqueta, su partición y su posición en ella (para encontrarla en el dataset), unida a sus
   10 más parecidas de train.
 - **Acierto sin entrenar:** el de responder la clase que más hay entre las 10 vecinas, y al lado el de responder siempre la clase
-  más común. Con varias etiquetas por imagen, cuántas comparten con sus vecinas frente al azar.
+  más común. Con varias etiquetas por imagen, cuántas comparten con sus vecinas frente al azar, solo en las que tienen alguna.
 - **Clases más difíciles**, **imágenes que conviene mirar** y **si test se parece a val**.
 
 ## 3. Cómo se calcula (`src/analysis/dataset_map.py`)
@@ -29,27 +30,32 @@ DermaMNIST y 50 s PANDA en una RTX 3060 Ti; casi 3 minutos EuroSAT sin GPU), y c
 De cada imagen se toma el vector que da la red antes de su última capa y se buscan sus 10 más parecidas **de train** (coseno, con
 el vector entero y no con el dibujo). Una imagen de train no se cuenta a sí misma.
 
-- **Clase difícil:** pocas vecinas de sus imágenes de val y test son de la clase. La otra que se nombra es la que más hay, aunque
-  sea la grande: acierta con cuál se confunde después en 14 de 24 clases, y la que más sobresale del azar, en 11.
+- **Clase difícil:** pocas vecinas de sus imágenes de val son de la clase (de test, si no hay val). La otra que se nombra es la que
+  más hay, aunque sea la grande. Es con la que más se confunde después en 14 de 24 clases; la que más sobresale del azar lo es en
+  11, y decir siempre la mayor, en 9. Una clase con menos de 5 imágenes miradas no sale, y la página lo dice.
+- **Con varias etiquetas por imagen** cuentan las que se comparten. Dos imágenes sin ninguna cuentan como iguales en el dibujo (la
+  leyenda lo dice), pero no en la cifra: en ChestMNIST, más de la mitad no tiene ninguna. No hay clases difíciles ni imágenes que mirar.
 - **Imagen que mirar:** sus 10 vecinas son de *una misma* clase, y no la suya. Las más cercanas a ellas van primero.
 - **Test distinto de val:** qué parte de test está más lejos de train que el 95 % de val. Si son iguales sale en torno al 5 %. Se
   avisa cuando pasa de tres desviaciones, contando con el azar de la muestra: con dos particiones iguales, simuladas, avisa sin
-  motivo en 5 de cada 1 000 casos con 1 000 imágenes por partición, y en 26 con las 78 y 156 de BreastMNIST.
+  motivo en 5 de cada 1 000 casos con 1 000 imágenes por partición, y en 23 con las 78 y 156 de BreastMNIST. Con tan pocas imágenes, que
+  no avise tampoco prueba que sean iguales: la página dice que no se aprecia diferencia.
 
 ## 4. Cuánto acierta
 
 `scripts/dataset_map_study.py`, con la ViT-S de siempre (`vit_small_patch16_224.augreg_in21k_ft_in1k`), frente a los runs ya
-entrenados que guardaron sus respuestas. Parte de las veces que esos runs **fallan** una imagen de val, según las vecinas que tenía
+entrenados que guardaron sus respuestas (sin contar dos veces los repetidos que responden igual). Parte de las veces que esos runs **fallan** una imagen de val, según las vecinas que tenía
 antes de entrenar:
 
 | Dataset | Runs | Ninguna de su clase | Algunas | Todas | Lo que se mezcla antes y se confunde después |
 |---|---|---|---|---|---|
-| DermaMNIST | 44 | 87 % | 31 % | 0,4 % | 0,91 |
-| PathMNIST | 15 | 17 % | 3 % | 0 % | 0,70 |
-| EuroSAT | 2 | 15 % | 1 % | 0 % | 0,39 |
-| PANDA | 63 | 60 % | 32 % | (2 imágenes) | 0,64 |
+| DermaMNIST | 37 | 87 % (52 imágenes) | 31 % | 0,4 % | 0,91 |
+| PathMNIST | 15 | 17 % (16) | 3 % | 0 % | 0,70 |
+| EuroSAT | 2 | 15 % (10) | 1 % | 0 % | 0,39 |
+| PANDA | 63 | 60 % (98) | 32 % | (2 imágenes) | 0,64 |
 
-La última columna es la correlación de rangos entre pares de clases. En EuroSAT los dos runs fallan menos del 1 %: casi no hay
+Entre paréntesis, cuántas de las 1 000 imágenes miradas de val: en PathMNIST y EuroSAT son muy pocas. La última columna es la
+correlación de rangos entre pares de clases. En EuroSAT los dos runs fallan menos del 1 %: casi no hay
 confusiones que anticipar.
 
 **Etiquetas malas.** Cambiando al azar el 3 % de las de train, qué parte de las imágenes señaladas eran de las cambiadas y cuántas

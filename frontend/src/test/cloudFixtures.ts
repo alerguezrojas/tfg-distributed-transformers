@@ -58,7 +58,7 @@ export function datasetMap(over: Partial<DatasetMap> = {}): DatasetMap {
     split: [0, 0, 0, 0, 1, 2], index: [0, 10, 20, 30, 7, 9], labels: [[0], [0], [1], [2], [1], [2]],
     xyz: blob([6, 3], [0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, -4, 1, 1, 0, 0, 0, 1]), kept: 0.4,
     near: blob([6, 2], [1, 2, 0, 2, 0, 1, 0, 1, 2, 0, 0, 1]), share: blob([6], [0.5, 0.5, 0, 0, 0.5, 0]), guess: [0, 0, 0, 0, 1, 0],
-    score: 0.25, chance: 0.33, copying: 0.73, largest: 0.67,
+    score: 0.25, chance: 0.33, hard_in: "val", least: 5, copying: 0.73, largest: 0.67,
     classes: [{ group: 2, n: 5, share: 0.1, other: 0, other_share: 0.8 }, { group: 0, n: 9, share: 1, other: null, other_share: 0 }],
     doubtful: [5, 3], n_doubtful: 2, ...over,
   };

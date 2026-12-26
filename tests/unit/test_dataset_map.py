@@ -7,6 +7,7 @@ import io
 import json
 import sys
 import time
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -69,8 +70,8 @@ def test_a_label_changed_by_hand_is_pointed_out():
     assert seen.far[odd[0]] <= seen.far[odd[1]]
 
 
-def test_the_nearest_decides_a_draw():
-    """Five neighbours of each class: the one with the nearest wins."""
+def test_a_draw_is_for_the_class_that_is_nearer():
+    """Five neighbours of each class, and one of them always a little ahead."""
     angle = np.concatenate([[0.0], np.linspace(0.01, 0.10, 10), np.linspace(2, 3, 30)])
     x = np.stack([np.cos(angle), np.sin(angle)], axis=1).astype(np.float32)
     classes = np.concatenate([[2], np.tile([1, 0], 5), np.full(30, 2)])
@@ -149,8 +150,10 @@ def test_what_is_saved_is_what_is_read(tmp_path):
 def test_a_damaged_one_or_of_another_version_is_as_if_there_were_none(tmp_path, monkeypatch):
     path = maps.path_of("x", tmp_path)
     maps.save(path, _saved())
-    path.write_bytes(path.read_bytes()[:200])
-    assert maps.load(path) is None
+    whole = path.read_bytes()
+    for left in (whole[:200], b""):
+        path.write_bytes(left)
+        assert maps.load(path) is None
     monkeypatch.setattr(maps, "VERSION", 0)
     maps.save(path, _saved())
     monkeypatch.undo()
@@ -162,8 +165,9 @@ def test_if_it_cannot_be_written_the_previous_one_stays(tmp_path, monkeypatch):
     path = maps.path_of("x", tmp_path)
     maps.save(path, _saved())
     monkeypatch.setattr(maps.np, "savez", lambda *a, **k: (_ for _ in ()).throw(OSError("full")))
+    later = _saved(made=2000.0)
     with pytest.raises(OSError, match="full"):
-        maps.save(path, _saved(made=2000.0))
+        maps.save(path, later)
     assert maps.load(path).about.made == 1000.0 and len(list(path.parent.iterdir())) == 1
 
 
@@ -248,8 +252,8 @@ def test_with_several_labels_there_is_no_accuracy(web):
     maps.save(maps.path_of("medmnist_chest", folder), _saved("medmnist_chest", "multilabel"))
     got = client.get("/api/datasets/medmnist_chest/map/points").json()
     assert got["copying"] is None and got["guess"] == [] and got["classes"] == [] and got["doubtful"] == []
-    # a third of each kind: the same labels, half of them in common, or nothing (two without any are alike)
-    assert got["chance"] == pytest.approx((3 * 1 + 2 * 0.5) / 9, abs=1e-3) and got["score"] == 1.0
+    # of the images with some label: a third have the same ones, a third half of them, and a third nothing
+    assert got["chance"] == pytest.approx(0.5, abs=1e-3) and got["score"] == 1.0
 
 
 def test_another_map_or_another_dataset_is_noticed(web, tmp_path):
@@ -299,6 +303,22 @@ def test_a_failed_one_leaves_the_map_there_was(web):
     fake("raise SystemExit('ERROR: x')")
     client.post(URL, json={}, headers=GOOD)
     assert _wait(client, "failed")["made"] == 1000.0
+    maps.save(maps.path_of("medmnist_derma", folder), _saved(made=time.time()))         # made afterwards by `paravit map`
+    assert client.get(URL).json()["state"] == "none" and client.get(URL).json()["error"] == ""
+
+
+def test_the_hardest_classes_are_those_of_val_when_there_is_one(web):
+    client, folder, *_ = web
+    saved = _saved()
+    test = saved.of("test")
+    saved.near[test] = np.roll(saved.near[test], 1, axis=0)     # test is of another centre: around it there is anything
+    maps.save(maps.path_of("medmnist_derma", folder), saved)
+    got = client.get(URL + "/points").json()
+    assert got["hard_in"] == "val" and got["least"] == 5 and [c["share"] for c in got["classes"]] == [1.0] * 3
+    saved.split[saved.of("val")] = 0
+    maps.save(maps.path_of("medmnist_derma", folder), replace(saved, about=replace(saved.about, made=2000.0)))
+    got = client.get(URL + "/points").json()
+    assert got["hard_in"] == "test" and min(c["share"] for c in got["classes"]) < 1.0 and got["copying"] is None
 
 
 # ── The process ──────────────────────────────────────────────────────────────────
@@ -312,10 +332,10 @@ def test_the_commands(tmp_path):
     cmd = jobs.command("panda", TINY, tmp_path, "cpu")
     assert cmd[2].endswith("scripts/map_dataset.py") and cmd[3:] == ["panda", "--network", TINY, "--out", str(tmp_path), "--device", "cpu"]
     assert build_map_cmd("panda")[1:] == ["scripts/map_dataset.py", "panda"]
-    assert build_map_cmd("panda", network=TINY, device="cpu", machine="local")[1:] == [
-        "scripts/map_dataset.py", "panda", "--network", TINY, "--device", "cpu", "--machine", "local"]
-    res = CliRunner().invoke(cli, ["map", "panda", "--dry-run"])
-    assert res.exit_code == 0 and "not executed" in res.output
+    assert build_map_cmd("panda", network=TINY, device="cpu", machine="local", overrides=["data.splits=x"])[1:] == [
+        "scripts/map_dataset.py", "panda", "--network", TINY, "--device", "cpu", "--machine", "local", "--set", "data.splits=x"]
+    res = CliRunner().invoke(cli, ["map", "panda", "--set", "data.splits=x", "--dry-run"])
+    assert res.exit_code == 0 and "not executed" in res.output and "data.splits=x" in res.output
 
 
 def test_unknown_names_never_reach_a_path(web):

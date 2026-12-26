@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from src.analysis import dataset_map as dm
-from src.analysis.cloud import mean_share
+from src.analysis.cloud import MIN_CLASS, mean_share
 from src.api import cases, map_schemas as ms
 from src.api.datasets import DatasetCatalog
 from src.api.flow import _blob
@@ -48,13 +48,16 @@ def _why_not(catalog: DatasetCatalog, name: str, networks: set[str]) -> str:
 
 
 def state(catalog: DatasetCatalog, name: str, jobs_dir: Path | None) -> ms.MapState:
-    catalog.info(name)
+    info = catalog.info(name)
+    name = info.name                            # from here on, the one of the registry and not the one asked for
     networks = downloaded_models()
     last, saved = jobs.latest(name, jobs_dir), _saved(name, jobs_dir)
     status = last.status if last else "none"
+    if status == "failed" and saved and saved.about.made > last.started:
+        status = "none"                         # it was made afterwards, from the command line
     now = maps.stamp_of(local.key_file(name, catalog.locate(name).layout))
     return ms.MapState(
-        reason=_why_not(catalog, name, networks), networks=sorted(networks), network=jobs.choose_network(networks) or "",
+        task=info.task, reason=_why_not(catalog, name, networks), networks=sorted(networks), network=jobs.choose_network(networks) or "",
         state=status if status in ("running", "failed") else "none", share=last.share if last else None,
         error=(last.error or tr("the process was cut short.", "el proceso se cortó sin terminar.")) if status == "failed" else "",
         made=saved.about.made if saved else None, made_with=saved.about.network if saved else "",
@@ -75,38 +78,52 @@ def thumbnail(name: str, i: int, jobs_dir: Path | None) -> bytes:
     return saved.thumbnail(i)
 
 
-def _view(saved: maps.SavedMap) -> ms.DatasetMap:
-    about = saved.about
-    train, val, test = (saved.of(s) for s in ("train", "val", "test"))
-    held = np.concatenate([val, test]) if len(val) + len(test) else train
-    one = None if about.task == "multilabel" else (
-        saved.labels.argmax(axis=1) if len(about.classes) > 1 else 1 - saved.labels[:, 0].astype(int))
-    names = [*about.classes, "multiple", "none"]
-    shown = [s for s in maps.SPLIT_ORDER if len(saved.of(s))]
-    number = np.array([shown.index(s) if s in shown else -1 for s in maps.SPLIT_ORDER])
+def _one_class(saved: maps.SavedMap) -> np.ndarray | None:
+    """The class of each image, or ``None`` if it can have several; of a dataset of one class, 1 does not have it."""
+    if saved.about.task == "multilabel":
+        return None
+    return saved.labels.argmax(axis=1) if len(saved.about.classes) > 1 else 1 - saved.labels[:, 0].astype(int)
+
+
+def _one_label(saved: maps.SavedMap, one: np.ndarray, hard_in: str) -> dict:
+    """What can only be told when each image has one label."""
+    n_classes = len(saved.about.classes)
 
     def group(g: int) -> int:                   # of a dataset of one class, "not that one" is the last group
-        return int(g) if len(about.classes) > 1 or g == 0 else len(names) - 1
+        return int(g) if n_classes > 1 or g == 0 else n_classes + 1
 
-    seen = dm.Seen(saved.near, saved.share, saved.guess, saved.agree, saved.far)
-    odd = dm.doubtful(seen, one) if one is not None else np.array([], dtype=int)
+    val = saved.of("val")
+    odd = dm.doubtful(dm.Seen(saved.near, saved.share, saved.guess, saved.agree, saved.far), one)
+    return {
+        "guess": [group(g) for g in saved.guess],
+        "copying": round(float((saved.guess[val] == one[val]).mean()), 4) if len(val) else None,
+        "largest": round(float(np.bincount(one[val]).max() / len(val)), 4) if len(val) else None,
+        "classes": [ms.MapClass(group=group(c.group), n=c.n, share=round(c.share, 4), other=None if c.other < 0 else group(c.other),
+                                other_share=round(c.other_share, 4)) for c in dm.by_class(saved.near, one, saved.of(hard_in))],
+        "doubtful": odd[:MAX_DOUBTFUL].tolist(), "n_doubtful": len(odd)}
+
+
+def _view(saved: maps.SavedMap) -> ms.DatasetMap:
+    about, one = saved.about, _one_class(saved)
+    shown = [s for s in maps.SPLIT_ORDER if len(saved.of(s))]
+    number = np.array([shown.index(s) if s in shown else -1 for s in maps.SPLIT_ORDER])
+    train, val, test = (saved.of(s) for s in maps.SPLIT_ORDER)
+    held = np.concatenate([val, test]) if len(val) + len(test) else train
+    if one is None:                             # two images without any label have none in common
+        held = held[saved.labels[held].any(axis=1)]
+    hard_in = next((s for s in ("val", "test") if s in shown), "train")
     out = dm.beyond(saved.far, val, test)
     return ms.DatasetMap(
-        network=about.network, task=about.task, ordered=about.ordinal, groups=names, k=saved.near.shape[1], usual=dm.USUAL,
+        network=about.network, task=about.task, ordered=about.ordinal, groups=[*about.classes, "multiple", "none"],
+        k=saved.near.shape[1], usual=dm.USUAL,
         splits=[ms.MapSplit(split=s, n=len(saved.of(s)), total=about.totals[s], beyond=_round(out) if s == "test" else None,
                             differs=s == "test" and dm.differs(out, len(val), len(test))) for s in shown],
         split=number[saved.split].tolist(), index=saved.index.tolist(),
         labels=[np.flatnonzero(row).tolist() for row in saved.labels], xyz=_blob(saved.xyz), kept=about.kept,
         near=_blob(saved.near.astype(np.float32)), share=_blob(saved.share),
-        guess=[] if one is None else [group(g) for g in saved.guess],
-        score=round(mean_share(saved.share[held], None if one is None else one[held]), 4),
-        chance=round(_chance(saved.labels, one, train, held), 4),
-        copying=None if one is None or not len(val) else round(float((saved.guess[val] == one[val]).mean()), 4),
-        largest=None if one is None or not len(val) else round(float(np.bincount(one[val]).max() / len(val)), 4),
-        classes=[] if one is None else [
-            ms.MapClass(group=group(c.group), n=c.n, share=round(c.share, 4), other=None if c.other < 0 else group(c.other),
-                        other_share=round(c.other_share, 4)) for c in dm.by_class(saved.near, one, held)],
-        doubtful=odd[:MAX_DOUBTFUL].tolist(), n_doubtful=len(odd))
+        score=round(mean_share(saved.share[held], None if one is None else one[held]), 4) if len(held) else 0.0,
+        chance=round(_chance(saved.labels, one, train, held), 4) if len(held) else 0.0,
+        hard_in=hard_in, least=MIN_CLASS, **(_one_label(saved, one, hard_in) if one is not None else {}))
 
 
 def _round(v: float | None) -> float | None:
