@@ -67,6 +67,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/compare/duel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Two of the compared runs, image by image
+         * @description Who answers each followed image well, whether the difference may be chance and whether the two together do
+         *     better. ``first`` and ``second`` are ids of ``runs`` (default: the first two that follow the same images).
+         */
+        get: operations["get_compare_duel_api_compare_duel_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compare/speedup": {
         parameters: {
             query?: never;
@@ -1232,7 +1253,8 @@ export interface paths {
         /**
          * Classify one image
          * @description The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.
-         *     With ``explain`` it also covers the image part by part to see what held up the answer.
+         *     With ``explain`` it also covers the image part by part to see what held up the answer; with ``place``
+         *     it says where the image falls in the cloud of the run.
          */
         post: operations["classify_image_api_runs__run_id__classify_post"];
         delete?: never;
@@ -1821,6 +1843,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/relief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The error of the followed images as heights over a map
+         * @description How far each image is from its right answer at every inspected epoch, on the arrangement of the last
+         *     one, and the failures that are alone or together. Without embeddings: 200 with ``available: false``.
+         */
+        get: operations["get_relief_api_runs__run_id__relief_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/replay": {
         parameters: {
             query?: never;
@@ -1878,6 +1921,27 @@ export interface paths {
          * @description The last report written for the run, to open (sandboxed) or, with ``download``, to save.
          */
         get: operations["get_report_html_api_runs__run_id__report_html_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each block makes of the followed images, epoch by epoch
+         * @description The images on the plane of each block, how ordered they are there and how much training changed it.
+         *     Runs from before it was saved: 200 with ``available: false``.
+         */
+        get: operations["get_sheets_api_runs__run_id__sheets_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3033,6 +3097,8 @@ export interface components {
             expected_grade?: number | null;
             /** @description Only if it was asked for. */
             explanation?: components["schemas"]["Explanation"] | null;
+            /** @description Only if it was asked for. */
+            place?: components["schemas"]["Place"] | null;
             /**
              * Predicted
              * @description One class; for multi-label datasets, those over the threshold.
@@ -3062,10 +3128,11 @@ export interface components {
             max_bytes: number;
             /**
              * Medical
-             * @description Medical images: the answer is not a diagnosis.
-             * @default false
+             * @description Medical images: the answer is not a diagnosis. Unknown for the datasets of Hugging Face.
+             * @default no
+             * @enum {string}
              */
-            medical: boolean;
+            medical: "yes" | "no" | "unknown";
             /**
              * Reason
              * @description Why images cannot be classified with this run; empty if they can.
@@ -4445,6 +4512,181 @@ export interface components {
         };
         /** DownloadStop */
         DownloadStop: Record<string, never>;
+        /** DuelClass */
+        DuelClass: {
+            /**
+             * Group
+             * @description Index in `groups`.
+             */
+            group: number;
+            /** Images */
+            images: number;
+            /**
+             * Right
+             * @description Share of its images in which each network says it.
+             */
+            right: [
+                number,
+                number
+            ];
+        };
+        /** DuelRun */
+        DuelRun: {
+            /**
+             * Epoch
+             * @description Its best epoch or, if the monitor did not save it, the last one it did.
+             */
+            epoch: number;
+            /** Id */
+            id: string;
+        };
+        /** DuelSide */
+        DuelSide: {
+            /** Correct */
+            correct: boolean[];
+            /**
+             * Drawn
+             * @description Epoch whose arrangement is the map.
+             */
+            drawn?: number | null;
+            /** Epoch */
+            epoch: number;
+            /** @description `[image][2]`: the map of the images as this network arranges them. */
+            floor?: components["schemas"]["FlowArray"] | null;
+            /**
+             * Gathered
+             * @description On its map, correlation of the lead of each image with that of its neighbours.
+             */
+            gathered?: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Pred
+             * @description Predicted class of each image followed, index in `groups`.
+             */
+            pred: number[];
+            /**
+             * Random
+             * @description What chance gives 19 times out of 20 for `gathered`.
+             */
+            random?: number | null;
+            /**
+             * Right
+             * @description Share of `images` it answers well.
+             */
+            right: number;
+        };
+        /**
+         * DuelView
+         * @description The same images answered by two networks (docs/diseno_frente.md).
+         */
+        DuelView: {
+            /**
+             * Ahead
+             * @description Images with the clearest lead of each one.
+             * @default [
+             *       [],
+             *       []
+             *     ]
+             */
+            ahead: [
+                number[],
+                number[]
+            ];
+            /** Available */
+            available: boolean;
+            /**
+             * Chance
+             * @description Probability of such a difference if both were as good (exact McNemar test).
+             */
+            chance?: number | null;
+            /**
+             * Classes
+             * @default []
+             */
+            classes: components["schemas"]["DuelClass"][];
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             * @default []
+             */
+            groups: string[];
+            /**
+             * Images
+             * @description How many images those are.
+             * @default 0
+             */
+            images: number;
+            /**
+             * Joint
+             * @description Share answered well by the mean of the two.
+             */
+            joint?: number | null;
+            /**
+             * Joint Chance
+             * @description The same test for the mean against the better one; if both are, the largest.
+             */
+            joint_chance?: number | null;
+            /**
+             * K
+             * @description Neighbours of each image that are looked at.
+             * @default 0
+             */
+            k: number;
+            /**
+             * Labels
+             * @description True class(es) of each image, index in `groups`.
+             * @default []
+             */
+            labels: number[][];
+            /** @description `[image]`, from -1 to 1: how much lower the error of the first is. */
+            lead?: components["schemas"]["FlowArray"] | null;
+            /**
+             * Ordered
+             * @description The classes are the degrees of a scale.
+             * @default false
+             */
+            ordered: boolean;
+            /**
+             * Pos
+             * @description Position of each image in the monitor set.
+             * @default []
+             */
+            pos: number[];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Runs
+             * @description The ones of the selection that can be put face to face: they follow the same images.
+             * @default []
+             */
+            runs: components["schemas"]["DuelRun"][];
+            /**
+             * Sides
+             * @description The two networks.
+             * @default []
+             */
+            sides: components["schemas"]["DuelSide"][];
+            /** Task */
+            task?: string | null;
+            /**
+             * Who
+             * @description Who answers each image well: 0 both, 1 the first, 2 the second, 3 neither.
+             * @default []
+             */
+            who: number[];
+            /**
+             * Whole
+             * @description `right`, `chance`, `joint` and `classes` are of the whole validation; false, of the images the monitor follows.
+             * @default false
+             */
+            whole: boolean;
+            /**
+             * Zones
+             * @description Whether the lead goes by kinds of image; `few`: hardly any image has a clear one. Null without maps.
+             */
+            zones?: ("few" | "no" | "some" | "yes") | null;
+        };
         /** DynamicsSample */
         DynamicsSample: {
             /**
@@ -6985,6 +7227,53 @@ export interface components {
             trend_origin: string;
         };
         /**
+         * Place
+         * @description Where the image falls among the ones the monitor follows (``src/analysis/cloud.py``).
+         */
+        Place: {
+            /**
+             * Axes
+             * @description The last epoch of the cloud, which its axes come from. In a run in progress, a new epoch changes them and `xyz` is no longer on those of `/cloud`.
+             * @default 0
+             */
+            axes: number;
+            /**
+             * Epoch
+             * @description The epoch of the weights: only there it can be compared.
+             * @default 0
+             */
+            epoch: number;
+            /**
+             * Near
+             * @description The most alike images, the first one the most: positions in the monitor set.
+             * @default []
+             */
+            near: number[];
+            /**
+             * Rarity
+             * @description Share of the followed images that are closer to their neighbours than this one is to its own.
+             * @default 0
+             */
+            rarity: number;
+            /**
+             * Reason
+             * @description Why it cannot be placed; empty if it can.
+             */
+            reason: string;
+            /**
+             * Strange
+             * @description It is like nothing the network knows: `rarity` is over 0.99.
+             * @default false
+             */
+            strange: boolean;
+            /**
+             * Xyz
+             * @description On the axes of `/cloud`.
+             * @default []
+             */
+            xyz: number[];
+        };
+        /**
          * PredictionSetup
          * @description The Predictor form filled in from a run (the link "Predict this configuration").
          */
@@ -7552,6 +7841,104 @@ export interface components {
             /** Vram Gb */
             vram_gb: number;
         };
+        /** ReliefEpoch */
+        ReliefEpoch: {
+            /**
+             * Alone
+             * @description High images among low ones, the clearest first.
+             */
+            alone: number[];
+            /** @description `[image]`: mean height of its neighbours. */
+            around: components["schemas"]["FlowArray"];
+            /** Correct */
+            correct: boolean[];
+            /**
+             * Epoch
+             * @description 0 is the network before its first step.
+             */
+            epoch: number;
+            /** @description `[image]`: what the right answer lacks to be sure, from 0 to 1. */
+            height: components["schemas"]["FlowArray"];
+            /**
+             * High
+             * @description Images of 0.5 or more.
+             */
+            high: number;
+            /**
+             * Pred
+             * @description Predicted class of each image, index in `groups`.
+             */
+            pred: number[];
+            /**
+             * Together
+             * @description High images among other high ones, the clearest first.
+             */
+            together: number[];
+        };
+        /**
+         * ReliefView
+         * @description Where the network fails and how that place changes while it trains (docs/diseno_relieve.md).
+         */
+        ReliefView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Drawn
+             * @description Epoch whose arrangement is the map.
+             */
+            drawn?: number | null;
+            /**
+             * Epochs
+             * @default []
+             */
+            epochs: components["schemas"]["ReliefEpoch"][];
+            /** @description `[image][2]`: its place on the map, the same at every epoch. */
+            floor?: components["schemas"]["FlowArray"] | null;
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             * @default []
+             */
+            groups: string[];
+            /**
+             * K
+             * @description Neighbours of each image that are looked at.
+             * @default 0
+             */
+            k: number;
+            /**
+             * Kept
+             * @description Fraction of the variance of that epoch that the map keeps.
+             */
+            kept?: number | null;
+            /**
+             * Labels
+             * @description True class(es) of each image, index in `groups`.
+             * @default []
+             */
+            labels: number[][];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Ordered
+             * @description The classes are the degrees of a scale.
+             * @default false
+             */
+            ordered: boolean;
+            /**
+             * Pos
+             * @description Position of each image in the monitor set.
+             * @default []
+             */
+            pos: number[];
+            /** Reason */
+            reason?: string | null;
+            /** Task */
+            task?: string | null;
+        };
         /**
          * RemoteSync
          * @description A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).
@@ -7906,6 +8293,12 @@ export interface components {
              */
             has_layers: boolean;
             /**
+             * Has Sheets
+             * @description The run saved how each block arranges the images (see /sheets).
+             * @default false
+             */
+            has_sheets: boolean;
+            /**
              * Has Xray
              * @description The run has radiograph files (`xray_*` or `step_*`, see /xray): the X-ray mode of Inside the model.
              * @default false
@@ -7955,10 +8348,10 @@ export interface components {
             error: string;
             /**
              * Missing
-             * @description What the run did not save and its weights can still give.
+             * @description What the run did not save and its weights can still give; `start`: only how the network was before training.
              * @enum {string}
              */
-            missing: "everything" | "blocks" | "nothing";
+            missing: "everything" | "blocks" | "start" | "nothing";
             /**
              * Possible
              * @description The run has ended, its weights are here and its dataset is known.
@@ -8541,6 +8934,107 @@ export interface components {
             name: string;
             /** Value */
             value: string;
+        };
+        /** SheetsEpoch */
+        SheetsEpoch: {
+            /** Correct */
+            correct: boolean[];
+            /**
+             * Epoch
+             * @description 0 is the network before its first step.
+             */
+            epoch: number;
+            /**
+             * Kept
+             * @description `[block]`: fraction of the variance that the plane keeps.
+             */
+            kept: number[];
+            /**
+             * Pred
+             * @description Predicted class of each image, index in `groups`.
+             */
+            pred: number[];
+            /**
+             * Same
+             * @description `[block]`: likeness (linear CKA) to the arrangement of before the first step, 1 if nothing changed. `null` if that was not saved.
+             */
+            same?: (number | null)[] | null;
+            /**
+             * Score
+             * @description `[block]`: labels each image has in common with its neighbours, from 0 to 1.
+             */
+            score: number[];
+            /** @description `[block][image][2]`: position on the plane of the block, at a mean square distance of 1 from its centre. Turned so that an image can be followed from one epoch and block to the next. */
+            xy: components["schemas"]["FlowArray"];
+        };
+        /**
+         * SheetsView
+         * @description What each block makes of the followed images, while the network trains (docs/diseno_laminas.md).
+         */
+        SheetsView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Blocks
+             * @description Blocks of the body in depth order.
+             * @default []
+             */
+            blocks: string[];
+            /**
+             * Chance
+             * @description What `score` would be with random neighbours.
+             */
+            chance?: number | null;
+            /**
+             * Epochs
+             * @default []
+             */
+            epochs: components["schemas"]["SheetsEpoch"][];
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             * @default []
+             */
+            groups: string[];
+            /**
+             * K
+             * @description Neighbours of each image that are looked at.
+             * @default 0
+             */
+            k: number;
+            /**
+             * Labels
+             * @description True class(es) of each image, index in `groups`.
+             * @default []
+             */
+            labels: number[][];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /**
+             * Ordered
+             * @description The classes are the degrees of a scale.
+             * @default false
+             */
+            ordered: boolean;
+            /**
+             * Pos
+             * @description Position of each image in the monitor set.
+             * @default []
+             */
+            pos: number[];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Shown
+             * @description Number of each block from 1; not all of them in a very deep network.
+             * @default []
+             */
+            shown: number[];
+            /** Task */
+            task?: string | null;
         };
         /** SpeedupNote */
         SpeedupNote: {
@@ -9584,6 +10078,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompareView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_compare_duel_api_compare_duel_get: {
+        parameters: {
+            query: {
+                runs: string;
+                first?: string | null;
+                second?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuelView"];
                 };
             };
             /** @description Validation Error */
@@ -11424,6 +11951,7 @@ export interface operations {
         parameters: {
             query?: {
                 explain?: boolean;
+                place?: boolean;
             };
             header?: never;
             path: {
@@ -12483,6 +13011,37 @@ export interface operations {
             };
         };
     };
+    get_relief_api_runs__run_id__relief_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReliefView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_replay_api_runs__run_id__replay_get: {
         parameters: {
             query?: never;
@@ -12600,6 +13159,37 @@ export interface operations {
                 };
                 content: {
                     "text/html": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sheets_api_runs__run_id__sheets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetsView"];
                 };
             };
             /** @description Validation Error */

@@ -56,14 +56,17 @@ En un ViT-S entrenado con DermaMNIST (época 6, 512 imágenes), las que quedan d
 
 ## 3. Datos
 
-En `epoch_<EEE>.npz` ([formato](inspeccion.md)): `depth_blocks`, `depth_probs` y `depth_near`. Se conservan en las mismas
-épocas que los *embeddings* (`monitor.embeddings_every`) y se quitan con `monitor.depth: false`. A un run ya terminado se le pueden añadir con sus
+En `epoch_<EEE>.npz` ([formato](inspeccion.md)): `depth_blocks`, `depth_probs` y `depth_near`. `depth_probs` se conserva en las
+mismas épocas que los *embeddings* (`monitor.embeddings_every`) y el resto, en todas; se quitan con `monitor.depth: false`. De la
+misma lectura salen las láminas de [*Bloque a bloque*](diseno_laminas.md). A un run ya terminado se le pueden añadir con sus
 pesos, en una sola época ([cómo](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). No se guardan los vecinos con
 más de 2 000 imágenes ni la lectura con más de 4 millones de valores (bloques × imágenes × clases).
 
-**Coste** (ViT-S en DermaMNIST, RTX 3060 Ti, AMP, 24/12/2026): la captura de cada época pasa de 0,64 a unos 0,8 s, con épocas
-de 14 s, y el fichero de cada época que conserva los datos, de 380 a 456 KB. La AUC de validación es la misma con y sin ella
-(0,9375).
+**Coste** (ViT-S en DermaMNIST, RTX 3060 Ti, AMP, tres épocas, 26/12/2026), con las láminas incluidas: la captura de cada época
+pasa de 0,57 a 0,83 s, con épocas de 14 s. El fichero de una época pasa de 381 a 480 KB si conserva los datos pesados y de 25 a
+52 KB si no, y `start.npz` ocupa 390 KB. La AUC de validación es la misma con y sin la lectura en las tres épocas. Eso es con
+las 512 imágenes de siempre. El tiempo crece con el cuadrado de las imágenes y con los bloques: con el máximo de 2 000, una red
+de 24 bloques y ancho 1 024 necesita unos 13 s de CPU por época.
 
 ## 4. Código
 

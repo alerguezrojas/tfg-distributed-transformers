@@ -5,7 +5,7 @@ import { Providers, createQueryClient } from "../../App";
 import type { Classification, ClassifyInfo } from "../../lib/api";
 import { TryImage } from "./TryImage";
 
-const INFO: ClassifyInfo = { reason: "", samples: "", weights: "last.pt", expects: "A mosaic of 16 tissue tiles.", medical: true, max_bytes: 20 * 1024 * 1024 };
+const INFO: ClassifyInfo = { reason: "", samples: "", weights: "last.pt", expects: "A mosaic of 16 tissue tiles.", medical: "yes", max_bytes: 20 * 1024 * 1024 };
 const answer = (n: number): Classification => ({
   predicted: [`class ${n - 1}`],
   threshold_stored: true,
@@ -102,7 +102,7 @@ describe("try an image", () => {
   });
 
   it("keeps the ten most probable of many classes", async () => {
-    mockApi({ ...INFO, medical: false }, answer(14));
+    mockApi({ ...INFO, medical: "no" }, answer(14));
     show();
     await upload();
     expect(await screen.findByText("The 10 most probable of 14 classes")).toBeInTheDocument();

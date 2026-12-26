@@ -140,10 +140,15 @@ def test_monitor_writes_the_inspection_contract(tmp_path, monkeypatch, toy):
         assert ep["embeddings"].shape == (12, 512)              # resnet18 features
         assert ep["depth_near"].shape == (8, 12) and len(ep["depth_blocks"]) == 8
         assert "depth_probs" not in ep.files                    # its blocks differ in width
+        assert ep["depth_plane"].shape == (8, 12, 2) and ep["depth_same"].shape == ep["depth_kept"].shape == (8,)
         assert ep["cam"].shape[0] == 4 and ep["cam"].dtype == np.uint8
         assert ep["cam_class"].shape == (4,)
         assert ep["val_probs"].shape == (24, 4) and ep["val_targets"].shape == (24, 4)
         assert float(ep["threshold"]) == pytest.approx(0.5)
+
+    before = np.load(inspect / "start.npz")
+    assert set(before.files) == {"probs", "loss", "embeddings", "depth_blocks", "depth_near", "depth_plane", "depth_kept"}
+    assert before["embeddings"].shape == (12, 512) and before["depth_plane"].shape == (8, 12, 2)
 
     events = _events(log_dir)
     kinds = [e["type"] for e in events]
@@ -288,7 +293,7 @@ def test_the_heavy_arrays_are_spaced_and_nothing_else_is_lost(tmp_path, monkeypa
                       monitor={**base, "embeddings_every": 1})
     _, spaced = _train(tmp_path / "spaced", monkeypatch, spec, epochs=5, monitor=base)
     best = {e["epoch"] for e in _events(spaced) if e["type"] == "epoch_end" and e["is_best"]}
-    have, heavy = [], {"embeddings", "depth_blocks", "depth_near"}
+    have, heavy = [], {"embeddings"}
     for e in range(1, 6):
         name = f"inspect_t/epoch_{e:03d}.npz"
         with np.load(every / name) as a, np.load(spaced / name) as b:
@@ -332,6 +337,29 @@ def test_a_resumed_run_keeps_its_own_best_epoch(tmp_path):
     for epoch, f1 in enumerate([float("nan"), 0.5, 0.8, 0.7, 0.65], start=1):
         monitor.on_epoch_end(epoch, 9, {}, {"f1": f1}, 0.9, False, 1.0)
     assert _has_embeddings(monitor) == [1, 3, 5]
+
+
+@pytest.mark.parametrize("offset", [0, 3])
+def test_a_resumed_run_has_no_picture_of_before_training(tmp_path, offset):
+    monitor = _monitor(tmp_path)
+    monitor._trainer = SimpleNamespace(_epoch_offset=offset)
+    monitor.prepare = lambda: None
+    monitor.read_start = lambda _t: {"probs": np.ones(2)}
+    monitor.on_fit_start(2)
+    assert (monitor.dir / "start.npz").exists() == (offset == 0)
+
+
+def test_a_failed_first_picture_does_not_hide_a_failed_capture(tmp_path):
+    monitor = _monitor(tmp_path)
+    def broken(*_a):
+        raise OSError("disk full")
+    monitor.prepare, monitor.keep_start, monitor._capture = lambda: None, broken, broken
+    with pytest.warns(RuntimeWarning, match="before training"):
+        monitor.on_fit_start(2)
+    with pytest.warns(RuntimeWarning, match="disk full") as said:
+        for epoch in (1, 2):
+            monitor.on_epoch_end(epoch, 9, {}, {}, 0.0, False, 1.0)
+    assert len(said) == 1
 
 
 def test_a_failed_thinning_does_not_hide_a_failed_capture(tmp_path, monkeypatch):
@@ -477,6 +505,7 @@ def test_a_vit_saves_what_it_would_answer_after_each_block(tmp_path, monkeypatch
     ep = np.load(log_dir / "inspect_t" / "epoch_001.npz")
     assert ep["depth_probs"].shape == (12, 6, 2) and ep["depth_near"].shape == (12, 6)
     np.testing.assert_allclose(ep["depth_probs"][-1], ep["probs"], atol=2e-3)
+    assert "depth_probs" not in np.load(log_dir / "inspect_t" / "start.npz").files      # its head knew nothing
     assert ep["embeddings"].shape == (6, 192)       # the head's own hook only saw the real pass
 
 

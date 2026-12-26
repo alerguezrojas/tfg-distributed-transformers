@@ -15,6 +15,7 @@ import zipfile
 import threading
 import zlib
 from collections import OrderedDict
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -89,10 +90,11 @@ def _epoch_files(directory: Path) -> dict[int, Path]:
 
 def added_after(directory: Path | None) -> tuple[int, bool] | None:
     """``(epoch, everything)`` of what was read from the weights once the run had ended
-    (``src/training/afterwards.py``): the whole inspection, or only the blocks of that epoch."""
+    (``src/training/afterwards.py``): the whole inspection, or only the blocks of that epoch. ``None``
+    as well when the run had its blocks and only the comparison with its start was added."""
     try:
         data = json.loads((directory / AFTER_FILE).read_text(encoding="utf-8")) if directory else None
-        return (int(data["epoch"]), "all" in data["added"]) if data else None
+        return (int(data["epoch"]), "all" in data["added"]) if data and set(data["added"]) - {"depth_same"} else None
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
@@ -131,7 +133,7 @@ def _monitor(directory: Path) -> MonitorSet | None:
         return None
 
 
-def _epoch(directory: Path, files: dict[int, Path], epoch: int):
+def _epoch(directory: Path, files: dict[int, Path], epoch: int, only: Collection[str] | None = None):
     path = files.get(epoch)
     if path is None:
         raise BadEpoch(_no_data(epoch))
@@ -139,7 +141,7 @@ def _epoch(directory: Path, files: dict[int, Path], epoch: int):
     if note:
         raise BadEpoch(note)
     try:
-        return load_epoch(directory, next(e for e in files if e == epoch))
+        return load_epoch(directory, next(e for e in files if e == epoch), only)
     except NPZ_ERRORS as exc:
         raise BadEpoch(tr("Epoch {e} has no readable inspection data",
                           "La época {e} no tiene datos de inspección legibles", e=epoch)) from exc

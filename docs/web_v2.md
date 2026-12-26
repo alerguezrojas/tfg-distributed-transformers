@@ -295,6 +295,7 @@ Las comparaciones guardadas (`/api/comparisons`) se describen en "Comparaciones 
 |---|---|
 | `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run, F1 por clase y `diff` (qué cambió: ajustes de configuración y de entorno que difieren entre los runs, con los iguales aparte (`*_same`: al menos dos runs lo registraron y coinciden), lo que registró un solo run (`*_single`) y las rutas (`paths`, que dependen del equipo). Sin valor hay dos casos: `unset` es verdadero si la configuración del run es completa, un manifiesto `training` o `events`, y no tiene la clave, así que usó el valor por defecto del código y cuenta como diferencia (`data.name` ausente se rellena con el dataset por defecto, `src.machine.DEFAULT_DATASET`, el mismo que `dataset_name_from_config`); si no, el run no registró el dato (p. ej. un manifiesto `log`, reconstruido) y nunca es una diferencia. Lógica en `src/analysis/config_diff.py`) |
 | `GET /api/compare/speedup?runs=...&baseline=` | `SpeedupView`: cada run frente a la línea base (por omisión un run `single` fp32), notas, predicción del benchmark frente a lo medido y escalado frente al ideal |
+| `GET /api/compare/duel?runs=...&first=&second=` | `DuelView`: dos runs ante las mismas imágenes del monitor; sin `first` ni `second`, los dos primeros que las comparten. `available: false` con `reason` si no hay dos; 422 si se pide uno que no está entre ellos ([diseno_frente.md](diseno_frente.md)) |
 
 `runs` son de 1 a 12 ids separados por comas, de un solo dataset (422 si no; 404 si un id no está
 en el registro). Cada id se valida con la expresión regular de los ids y se busca en el registro
@@ -524,7 +525,7 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
 | `GET /api/runs/{run_id}/classify` | `ClassifyInfo`: `reason` (vacío si se puede), `weights` (`best.pt`, `last.pt` o, con `checkpoint.keep: all`, el `checkpoint_epoch_NNN.pt` más reciente), `expects` (qué imagen espera el modelo), `medical`, `max_bytes` y `samples` (por qué no se pueden explicar las muestras del monitor; vacío si se puede) |
 | `POST /api/runs/{run_id}/classify` | El cuerpo es la imagen (`Content-Type: image/png`, `image/jpeg`, `image/tiff` o `image/bmp`). Devuelve `Classification`: clase o clases predichas, probabilidad de cada una, grado esperado y umbral si proceden |
 | `POST /api/runs/{run_id}/errors/samples/{pos}/explain` | La muestra `pos` del monitor, clasificada y explicada (`Classification` con `explanation`). Sin cuerpo útil (`{}`) y con la misma guardia, `X-Paravit-Action: classify` |
-| `GET /api/runs/{run_id}/inspection` | `RunInspection`: qué le falta al run (`missing`: `everything`, `blocks` o `nothing`), si se puede sacar de sus pesos (`possible`), cómo va el último intento (`state`, `share`, `error`) y qué se añadió después (`added`) |
+| `GET /api/runs/{run_id}/inspection` | `RunInspection`: qué le falta al run (`missing`: `everything`, `blocks`, `start` —solo cómo era antes de entrenar— o `nothing`), si se puede sacar de sus pesos (`possible`), cómo va el último intento (`state`, `share`, `error`) y qué se añadió después (`added`) |
 | `POST /api/runs/{run_id}/inspection` | Lo calcula en un proceso aparte ([qué comprueba](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Misma guardia (`X-Paravit-Action: inspect`) y cuerpo `{}`; 409 si la GPU está ocupada, si ya lo tiene o si no hay pesos |
 
 - Junto al selector se dice qué imagen espera el modelo, sacada de la ficha del dataset y de `data.*` del
@@ -553,6 +554,9 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
   con lo que cambia la clase elegida. Es un botón aparte porque en la CPU tarda de unos segundos a minuto y medio; si
   el mapa no cabe en 90 s, `reason` lo dice y la clasificación se ve igual. El texto dice si el mapa pasa su
   comprobación ([`explicar.md`](explicar.md)).
+- **Dónde cae en la nube** (`?place=true`, que añade `place`): *Cómo aprende* → *Una imagen propia* usa la misma ruta. El
+  proceso guarda con `--vectors` el vector de la imagen, y la API la compara con las que sigue el monitor
+  ([`diseno_nube.md`](diseno_nube.md#5-una-imagen-propia)).
 - **Las muestras del monitor** (*Samples*) se explican con el mismo proceso, candado y tiempos. `predict.py` vuelve a leer la
   imagen de la validación y comprueba con la etiqueta y la miniatura de `monitor_set.npz` que es la misma. El manifiesto
   no guarda las carpetas de los datos (`<data_root:panda>`): las pone el perfil de la máquina
@@ -561,7 +565,7 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
   cada muestra mientras está abierta.
 - La vista previa es una URL de objeto local (`img-src` admite `blob:` por ello). Con muchas clases se ven
   las 10 más probables. La página dice que es una predicción sobre una imagen suelta, no una evaluación, y
-  en los datasets médicos, que no sirve para diagnosticar.
+  en los datasets médicos, que no sirve para diagnosticar (en los de Hugging Face, de los que no se sabe, «si son médicas»).
 
 ### Endpoints de la fase 2 (*Inside the model*)
 
@@ -686,7 +690,7 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   `cam` solo si `has_cam`); con `image_source: "thumbnail"` avisa de que son miniaturas. **Class by
   class** (`ClassSection`) usa `/classes` y, para el ejemplo, el primer caso del panel con esa
   etiqueta. Las dos secciones se ocultan sin datos (sin monitor, multietiqueta o binaria).
-- **Inside, tres secciones** (`pages/RunInside.tsx`, `SECTIONS`): *Cómo aprende* (`cloud`), *Cómo funciona* (`net`, `tour`,
+- **Inside, tres secciones** (`pages/RunInside.tsx`, `SECTIONS`): *Cómo aprende* (`cloud`, `sheets`, `relief`), *Cómo funciona* (`net`, `tour`,
   `depth`, `xray`) y *Diagnóstico* (`answers`, `bench`). `?mode=` guarda la vista; se entra por la nube si la hay y, si no, por las
   respuestas. Un `?tab=` antiguo abre `bench`. *Diagnóstico* (`components/inside/DiagnosisView`,
   `GET /runs/{id}/diagnosis` en `src/api/diagnosis.py`) está en [diagnostico.md](diagnostico.md).
@@ -704,7 +708,9 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   `block` (base 1) en la URL; la ficha del bloque pide `/attention?sample=` de la última muestra de
   esa época.
 - **Inside: Cómo aprende** (`components/inside/Cloud3D`; `lib/cloud3d/`; `GET /runs/{id}/cloud` en
-  `src/api/cloud.py`): la entrada de Inside si `RunDetail.has_cloud`. Todo en [diseno_nube.md](diseno_nube.md).
+  `src/api/cloud.py`): la entrada de Inside si `RunDetail.has_cloud`. Todo en [diseno_nube.md](diseno_nube.md). Con las mismas
+  imágenes, `?mode=sheets` (`Sheets3D`, `/runs/{id}/sheets`, si `has_sheets`; [diseno_laminas.md](diseno_laminas.md)) y `?mode=relief`
+  (`Relief3D`, `/runs/{id}/relief`; [diseno_relieve.md](diseno_relieve.md)). Lo común, en `components/inside/film.tsx` y `src/api/followed.py`.
 - **Inside: Dónde se decide** (`components/inside/DepthView`; `lib/depth.ts`; `GET /runs/{id}/depth` en
   `src/api/depth.py`): `?mode=depth`, si `RunDetail.has_depth`. Todo en [diseno_bloques.md](diseno_bloques.md).
 - **Inside: Red en 3D** (`components/inside/Net3D`, `NetPanels`; motor en `lib/net3d/`; API en
@@ -836,6 +842,7 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   serie (`COMPARE_LIGHT`/`COMPARE_DARK`, 3:1 comprobado en `compareCharts.test.ts`) y la leyenda va
   como texto fuera del gráfico. Cada gráfica lleva su tabla y un botón de CSV que se genera en el
   cliente (`ChartPanel`). En Runs, casillas para elegir (un dataset, hasta 12) y botón "Compare".
+  *Imagen a imagen* (`DuelSection`, `Duel3D`, `lib/duel.ts`) sale si algún run elegido tiene monitor: [diseno_frente.md](diseno_frente.md).
 - **Tablas**: cabecera fija de 32 px sobre `surface-2`, filas de 36 px, reglas de 1 px y, en
   estrecho, columnas secundarias ocultas o desplazamiento horizontal dentro del panel (`TH`/`TD`).
 - **Responsive**: la barra superior se envuelve en estrecho; las rejillas de dos columnas

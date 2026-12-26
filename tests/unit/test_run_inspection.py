@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -16,7 +17,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 from typer.testing import CliRunner  # noqa: E402
 
-from src.api import cases  # noqa: E402
+from src.api import cases, inspection_routes  # noqa: E402
 from src.api.app import create_app  # noqa: E402
 from src.cli import app as cli  # noqa: E402
 from src.commands import build_inspect_cmd  # noqa: E402
@@ -37,6 +38,7 @@ def env(tmp_path, monkeypatch):
     """A run with its weights, whose inspection runs ``script`` instead of the real one."""
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     monkeypatch.setattr(hardware, "gpus", lambda runner=None: [_gpu()])
+    monkeypatch.setattr(inspection_routes, "downloaded_models", set)        # not what this machine has
     make_run(tmp_path)
     log = tmp_path.joinpath("logs", "local", *FOLDER, f"train_{TS}.log")
     os.utime(log, (time.time() - 86_400,) * 2)              # a log just written is a run in progress
@@ -73,7 +75,7 @@ def _inspected(root, *, blocks, after=None):
     folder.mkdir()
     np.savez(folder / "monitor_set.npz", task=np.array("multiclass"))
     for e in (1, 2, 3):
-        np.savez(folder / f"epoch_{e:03d}.npz", probs=np.ones(2), **({"depth_blocks": np.array(["b"])} if e in blocks else {}))
+        np.savez(folder / f"epoch_{e:03d}.npz", probs=np.ones(2), **({"depth_plane": np.zeros(1)} if e in blocks else {}))
     if after:
         (folder / "after.json").write_text(json.dumps(after), encoding="utf-8")
     return folder
@@ -92,12 +94,45 @@ def test_a_run_with_weights_and_no_monitor_can_be_completed(env):
     ((2,), {"epoch": 2, "added": ["depth_blocks"]}, "nothing", {"epoch": 2, "everything": False}),
     ((2,), {"epoch": 2, "added": ["all"]}, "nothing", {"epoch": 2, "everything": True}),
     ((), {"epoch": "?"}, "blocks", None),
+    ((1, 2, 3), {"epoch": 2, "added": ["depth_same"]}, "nothing", None),
 ])
 def test_what_a_monitored_run_lacks(env, blocks, after, missing, added):
     client, url, root, *_ = env
     _inspected(root, blocks=blocks, after=after)
     j = client.get(url).json()
     assert (j["missing"], j["added"], j["possible"]) == (missing, added, missing != "nothing")
+
+
+@pytest.mark.parametrize("change, here, missing", [
+    ({}, True, "start"), ({}, False, "nothing"), ({"pretrained": False}, True, "nothing"), ({"resume": True}, True, "nothing"),
+    ({"ckpt": False}, True, "nothing"), ({"start": True}, True, "nothing"),
+])
+def test_how_it_was_before_training_is_offered_if_it_can_be_read(env, monkeypatch, change, here, missing):
+    client, url, root, *_ = env
+    folder = _inspected(root, blocks=(1, 2, 3))
+    model = FOLDER[-1]
+    monkeypatch.setattr(inspection_routes, "downloaded_models", lambda: {f"{model}.a_tag"} if here else {"other.a_tag"})
+    path = root.joinpath("logs", "local", *FOLDER, f"run_{TS}.json")
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if "pretrained" in change:
+        manifest["config"]["model"]["pretrained"] = False
+    if "resume" in change:
+        manifest["command"] = "scripts/train_single_gpu.py --resume x"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    if "ckpt" in change:
+        root.joinpath("checkpoints", "local", *FOLDER, TS, "best.pt").unlink()
+    if "start" in change:
+        (folder / "start.npz").touch()
+    j = client.get(url).json()
+    assert (j["missing"], j["possible"]) == (missing, missing == "start")
+
+
+@pytest.mark.parametrize("model, here", [
+    ("convnext_tiny.fb_in22k", True), ("convnext_tiny.fb_in1k", False), ("convnext_tiny", True), ("resnet50", False)])
+def test_the_weights_it_started_from_are_the_ones_of_its_tag(monkeypatch, model, here):
+    monkeypatch.setattr(inspection_routes, "downloaded_models", lambda: {"convnext_tiny.fb_in22k"})
+    monkeypatch.setattr(inspection_routes, "read_manifest", lambda path: {"config": {"model": {"pretrained": True}}})
+    assert inspection_routes._start_here(SimpleNamespace(model=model, manifest_path=None)) is here
 
 
 def test_nothing_is_offered_without_the_weights(env):
@@ -194,9 +229,9 @@ def test_the_epoch_completed_later_counts_although_it_is_in_the_middle(tmp_path)
     root = tmp_path
     root.joinpath("logs", "local", *FOLDER).mkdir(parents=True)
     folder = _inspected(root, blocks=(2,))
-    assert not cases.with_key(folder, "depth_blocks")       # only the first and the last are opened
+    assert not cases.with_key(folder, "depth_plane")       # only the first and the last are opened
     (folder / "after.json").write_text('{"epoch": 2, "added": ["depth_blocks"]}', encoding="utf-8")
-    assert cases.with_key(folder, "depth_blocks") and cases.added_after(folder) == (2, False)
+    assert cases.with_key(folder, "depth_plane") and cases.added_after(folder) == (2, False)
     (folder / "after.json").write_text("half a fi", encoding="utf-8")
     assert cases.added_after(folder) is None and cases.added_after(None) is None
 

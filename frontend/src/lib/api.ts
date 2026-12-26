@@ -115,6 +115,9 @@ export type DiagnosisAnswer = components["schemas"]["DiagnosisAnswer"];
 export type Diagnosis = components["schemas"]["Diagnosis"];
 export type CloudView = components["schemas"]["CloudView"];
 export type DepthView = components["schemas"]["DepthView"];
+export type SheetsView = components["schemas"]["SheetsView"];
+export type DuelView = components["schemas"]["DuelView"];
+export type ReliefView = components["schemas"]["ReliefView"];
 export type DepthEpoch = components["schemas"]["DepthEpoch"];
 export type FlowIndex = components["schemas"]["FlowIndex"];
 export type FlowShape = components["schemas"]["FlowShape"];
@@ -236,8 +239,8 @@ export const api = {
   replay: (id: string) => getJson<ReplayData>(runPath(id, "replay")),
   log: (id: string, lines?: number) => getJson<RunLog>(runPath(id, "log") + query({ lines })),
   classifyInfo: (id: string) => getJson<ClassifyInfo>(runPath(id, "classify")),
-  classify: (id: string, file: Blob, type: string, explain = false) =>
-    postFile<Classification>(runPath(id, "classify") + (explain ? "?explain=true" : ""), "classify", file, type),
+  classify: (id: string, file: Blob, type: string, ask: { explain?: boolean; place?: boolean } = {}) =>
+    postFile<Classification>(runPath(id, "classify") + query({ explain: ask.explain || null, place: ask.place || null }), "classify", file, type),
   report: (id: string) => getJson<RunReport>(runPath(id, "report")),
   inspection: (id: string) => getJson<RunInspection>(runPath(id, "inspection")),
   inspect: (id: string) => postJson<RunInspection>(runPath(id, "inspection"), "inspect", {}),
@@ -259,6 +262,10 @@ export const api = {
   diagnosis: (id: string) => getJson<Diagnosis>(runPath(id, "diagnosis")),
   cloud: (id: string) => getJson<CloudView>(runPath(id, "cloud")),
   depth: (id: string) => getJson<DepthView>(runPath(id, "depth")),
+  sheets: (id: string) => getJson<SheetsView>(runPath(id, "sheets")),
+  duel: (runs: string[], first: string | null, second: string | null) =>
+    getJson<DuelView>(`/api/compare/duel?${new URLSearchParams({ runs: runs.join(","), ...(first && { first }), ...(second && { second }) })}`),
+  relief: (id: string) => getJson<ReliefView>(runPath(id, "relief")),
   flow: (id: string) => getJson<FlowIndex>(runPath(id, "flow")),
   flowFrame: (id: string, step: number, sample: number) => getJson<FlowFrame>(runPath(id, "flow/frame") + query({ step, sample })),
   flowNeuron: (id: string, sample: number, block: number, neuron: number) =>

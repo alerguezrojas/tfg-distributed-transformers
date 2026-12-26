@@ -13,6 +13,7 @@ import {
 } from "../components/compare/CompareSections";
 import { DatasetStrip } from "../components/compare/DatasetStrip";
 import { DiffSection } from "../components/compare/DiffSection";
+import { DuelSection } from "../components/compare/DuelSection";
 import { FinalTable } from "../components/compare/FinalTable";
 import { RunPicker } from "../components/compare/RunPicker";
 import { SavedComparisons } from "../components/compare/SavedComparisons";
@@ -271,6 +272,7 @@ function Results({ view, ids, state, update, dark }: { view: CompareView; ids: s
 
       <MetricsSection c={ctx} />
       <CurvesSection c={ctx} />
+      <DuelSection c={ctx} ids={ids} />
       <SpeedSection c={ctx} ids={ids} baseline={ids.includes(state.baseline ?? "") ? state.baseline : null} onBaseline={(id) => update({ baseline: id })} />
       <EnergySection c={ctx} />
       <ClassF1Section c={ctx} />

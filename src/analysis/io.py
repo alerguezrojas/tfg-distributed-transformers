@@ -5,6 +5,7 @@ Layout and keys in ``docs/inspeccion.md``. Arrays keep the dtype they were store
 that are absent come back as ``None``.
 """
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -12,6 +13,8 @@ from pathlib import Path
 import numpy as np
 
 _EPOCH_FILE = re.compile(r"^epoch_(\d+)\.npz$")
+#: The network before its first step, with the keys of an epoch: it is read as epoch 0.
+START_FILE = "start.npz"
 #: Written by ``src/training/afterwards.py``: what was taken from the weights once the run had ended.
 AFTER_FILE = "after.json"
 
@@ -29,7 +32,7 @@ class MonitorSet:
 
 @dataclass
 class EpochData:
-    """Contents of one ``epoch_<EEE>.npz``."""
+    """Contents of one ``epoch_<EEE>.npz``, or of ``start.npz`` (epoch 0)."""
     epoch: int
     probs: np.ndarray            # (M, C) float16
     loss: np.ndarray             # (M,) float32
@@ -42,14 +45,18 @@ class EpochData:
     depth_blocks: list[str] | None = None   # (L,) blocks of the body, in depth order
     depth_probs: np.ndarray | None = None   # (L, M, C) float16: the answer read after each block
     depth_near: np.ndarray | None = None    # (L, M) float16: labels shared with the neighbours
+    depth_plane: np.ndarray | None = None   # (L, M, 2) float16: each image on the plane of the block
+    depth_kept: np.ndarray | None = None    # (L,) float32: variance that plane keeps
+    depth_same: np.ndarray | None = None    # (L,) float32: likeness to before the first step (CKA)
 
 
-def _read(path: Path, required: tuple[str, ...]) -> dict[str, np.ndarray]:
-    """All the arrays of an ``.npz`` (read eagerly so the file is closed)."""
+def _read(path: Path, required: tuple[str, ...], optional: Collection[str] | None = None) -> dict[str, np.ndarray]:
+    """The arrays of an ``.npz`` (read eagerly so the file is closed): all of them, or the required ones
+    and those of ``optional``."""
     if not path.is_file():
         raise FileNotFoundError(path)
     with np.load(path, allow_pickle=False) as z:
-        data = {k: z[k] for k in z.files}
+        data = {k: z[k] for k in z.files if optional is None or k in required or k in optional}
     missing = [k for k in required if k not in data]
     if missing:
         raise ValueError(f"{path.name}: missing required keys {missing}")
@@ -72,9 +79,12 @@ def list_epochs(directory) -> list[int]:
     return sorted(int(m.group(1)) for f in d.iterdir() if (m := _EPOCH_FILE.match(f.name)))
 
 
-def load_epoch(directory, epoch: int) -> EpochData:
-    """Read ``epoch_<EEE>.npz`` (``FileNotFoundError`` if that epoch was not inspected)."""
-    d = _read(Path(directory) / f"epoch_{int(epoch):03d}.npz", ("probs", "loss"))
+def load_epoch(directory, epoch: int, only: Collection[str] | None = None) -> EpochData:
+    """Read ``epoch_<EEE>.npz``, or ``start.npz`` for the epoch 0 (``FileNotFoundError`` if that
+    epoch was not inspected). With ``only``, those arrays besides ``probs`` and ``loss``: who holds many
+    epochs at once does not need the whole validation of each."""
+    name = START_FILE if int(epoch) == 0 else f"epoch_{int(epoch):03d}.npz"
+    d = _read(Path(directory) / name, ("probs", "loss"), only)
     threshold = d.get("threshold")
     return EpochData(epoch=int(epoch), probs=d["probs"], loss=d["loss"],
                      embeddings=d.get("embeddings"), cam=d.get("cam"),
@@ -82,7 +92,7 @@ def load_epoch(directory, epoch: int) -> EpochData:
                      val_targets=d.get("val_targets"),
                      threshold=None if threshold is None else float(threshold),
                      depth_blocks=[str(b) for b in d["depth_blocks"]] if "depth_blocks" in d else None,
-                     depth_probs=d.get("depth_probs"), depth_near=d.get("depth_near"))
+                     **{k: d.get(k) for k in ("depth_probs", "depth_near", "depth_plane", "depth_kept", "depth_same")})
 
 
 def load_groups(directory, n: int | None = None) -> dict[str, np.ndarray] | None:

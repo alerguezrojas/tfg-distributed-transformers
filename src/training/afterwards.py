@@ -3,10 +3,13 @@
 
 Two cases, both for the one epoch the checkpoint is of:
 
-* **the run was monitored**: only the reading of the blocks that its epoch lacks is added, once the
-  weights have given again the answers that the monitor stored;
+* **the run was monitored**: only what its epoch lacks of the blocks is added (or, if they are there, how
+  it all was before training), once the weights have given again the answers that the monitor stored;
 * **it was not**: the whole capture, in a new ``inspect_<stamp>/``, once the validation metrics are
   the ones written in the checkpoint.
+
+With ``start``, the network as it was before training, ``start.npz`` as well: what training changed is
+told by comparing the two.
 
 If the check fails nothing is written: the page would tell something of another model. ``AFTER_FILE``
 says what was added later, so that nobody takes it for something measured during the training.
@@ -26,9 +29,10 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from src.analysis.io import AFTER_FILE, load_epoch, load_monitor_set
+from src.analysis.io import AFTER_FILE, START_FILE, load_epoch, load_monitor_set
 from src.training.depth import KEYS as DEPTH_KEYS
-from src.training.monitor import PredictionMonitor, monitor_config, rewrite_arrays, same_thumbnail
+from src.training.monitor import (PredictionMonitor, monitor_config, rewrite_arrays, same_thumbnail,
+                                  write_arrays)
 from src.training.trainer import Trainer
 
 MEAN_GAP = 0.01             # mean difference in a probability with the stored one
@@ -77,36 +81,51 @@ def _same_images(stored, val, task) -> None:
             raise Refused("la validación de esta máquina no es la del entrenamiento")
 
 
-def add_blocks(folder: Path, epoch: int, loaded: Loaded, val, task, batch: int, workers: int) -> None:
-    """The reading of the blocks for ``epoch`` of a monitored run."""
+def _same_answers(probs: np.ndarray, before: np.ndarray, epoch: int) -> None:
+    """The weights are the ones the monitor read at that epoch."""
+    if probs.shape != before.shape:
+        raise Refused("los pesos no tienen las clases que guardó el monitor")
+    gap = float(np.abs(probs.astype(np.float32) - before.astype(np.float32)).mean())
+    if not gap <= MEAN_GAP:
+        raise Refused(f"los pesos no dan las respuestas que guardó el monitor en la época {epoch} "
+                      f"(se separan {gap:.3f} de media)")
+
+
+def add_blocks(folder: Path, epoch: int, loaded: Loaded, val, task, batch: int, workers: int,
+               start: Loaded | None = None) -> tuple[bool, bool]:
+    """What ``epoch`` of a monitored run lacks of the reading of its blocks. Returns whether the blocks were added, and
+    whether the network before training was."""
     stored = load_monitor_set(folder)
     try:
         before = load_epoch(folder, epoch)
     except FileNotFoundError:
         raise Refused(f"el monitor no guardó la época {epoch}, que es la de los pesos") from None
-    if before.depth_blocks:
-        raise Refused(f"la época {epoch} ya tiene la lectura de los bloques")
+    has = [k for k in DEPTH_KEYS if getattr(before, k) is not None]
+    whole, started = "depth_plane" in has, (folder / START_FILE).exists()
+    if whole and (started or start is None):
+        raise Refused(f"la época {epoch} ya tiene la lectura de los bloques"
+                      + ("" if started else ", y los pesos de los que partió el run no están en esta máquina"))
     _same_images(stored, val, task)
-    cfg = {**monitor_config({}), "embeddings": False, "gradcam": 0, "depth": True}
+    cfg = {**monitor_config({}), "gradcam": 0}
     monitor = _monitor(loaded, val, task, stored.classes, folder.parent, "", cfg, batch, workers)
     monitor.follow(stored.indices, stored.targets)
+    first = monitor.read_start(start) if start is not None else None
     arrays = monitor.read()
-    if arrays["probs"].shape != before.probs.shape:
-        raise Refused("los pesos no tienen las clases que guardó el monitor")
-    gap = float(np.abs(arrays["probs"].astype(np.float32) - before.probs.astype(np.float32)).mean())
-    if not gap <= MEAN_GAP:
-        raise Refused(f"los pesos no dan las respuestas que guardó el monitor en la época {epoch} "
-                      f"(se separan {gap:.3f} de media)")
-    found = {k: arrays[k] for k in DEPTH_KEYS if k in arrays}
-    if not found:
+    _same_answers(arrays["probs"], before.probs, epoch)
+    found = {k: arrays[k] for k in DEPTH_KEYS if k in arrays and k not in has}
+    if not (whole or set(found) - {"depth_blocks"}) or (before.depth_blocks or arrays["depth_blocks"].tolist()) != arrays["depth_blocks"].tolist():
         raise Refused("los bloques de esta red no se pueden leer")
     # Signed first: blocks without a signature could not be found, and a signature without blocks says nothing.
     _sign(folder, epoch, list(found))
-    rewrite_arrays(folder / f"epoch_{epoch:03d}.npz", found)
+    if found:
+        rewrite_arrays(folder / f"epoch_{epoch:03d}.npz", found)
+    if first is not None and not started:       # last: while it is not there, it can be tried again
+        write_arrays(folder / START_FILE, first)
+    return not whole, first is not None and not started
 
 
 def capture(folder: Path, epoch: int, loaded: Loaded, val, task, classes, metrics: dict, batch: int, workers: int,
-            say: Callable[[str], None] = print) -> None:
+            say: Callable[[str], None] = print, start: Loaded | None = None) -> None:
     """The whole capture of a run without monitor. The folder appears at once, when it is complete."""
     if folder.exists():
         raise Refused(f"ya hay una carpeta {folder.name} sin ninguna época: hay que quitarla o moverla antes")
@@ -129,6 +148,8 @@ def capture(folder: Path, epoch: int, loaded: Loaded, val, task, classes, metric
     try:
         monitor.prepare()
         say("Lectura de las imágenes seguidas")
+        if start is not None:
+            write_arrays(monitor.dir / START_FILE, monitor.read_start(start))
         monitor.capture(epoch, val_m)
         _sign(monitor.dir, epoch, ["all"])
         os.rename(monitor.dir, folder)              # it fails if somebody made it meanwhile
@@ -162,7 +183,14 @@ def _sweep(folder: Path) -> None:
 
 
 def _sign(folder: Path, epoch: int, added: list[str]) -> None:
+    """Say what was added, also the times before."""
+    path = folder / AFTER_FILE
+    signed = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"epoch": epoch, "added": []}
+    if "all" in signed["added"]:
+        added = ["all"]                         # it was all added after the run, and what comes now too
+    elif signed["epoch"] == epoch:
+        added = [*signed["added"], *(k for k in added if k not in signed["added"])]
     text = json.dumps({"epoch": epoch, "added": added, "date": time.strftime("%Y-%m-%dT%H:%M:%S")})
     tmp = folder / f".{AFTER_FILE}.{os.getpid()}.tmp"
     tmp.write_text(text + "\n", encoding="utf-8")
-    os.replace(tmp, folder / AFTER_FILE)
+    os.replace(tmp, path)

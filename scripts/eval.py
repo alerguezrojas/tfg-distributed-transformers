@@ -265,8 +265,9 @@ def print_clinical_cutoffs(probs, hard, class_names) -> None:
               f"{_fmt(r['npv'])}  {_fmt(r['auc'])}")
 
 
-def build_eval_model(cfg: dict, model_name: str, spec):
-    """Architecture of the trained model, with random weights (the checkpoint fills them).
+def build_eval_model(cfg: dict, model_name: str, spec, pretrained: bool = False):
+    """Architecture of the trained model, with random weights (the checkpoint fills them) or, with
+    ``pretrained``, with the ones a training starts from.
 
     Everything that changes the architecture or the readout of the features must match the
     training config: ``img_size`` and ``pooling`` (the latter is not in the state_dict, so a
@@ -277,7 +278,7 @@ def build_eval_model(cfg: dict, model_name: str, spec):
     return build_model(
         model_name=model_name,
         num_classes=spec.head_outputs(cfg.get("data") or {}),
-        pretrained=False,
+        pretrained=pretrained,
         in_chans=spec.in_channels,
         img_size=cfg["model"].get("img_size"),
         pooling=cfg["model"].get("pooling"),

@@ -7,11 +7,12 @@ from pathlib import Path
 
 import numpy as np
 
-from src.analysis.cloud import K, chance, likeness, mean_share
+from src.analysis.cloud import K, mean_share
 from src.analysis.depth import read_blocks
-from src.analysis.dynamics import sample_correct
+from src.analysis.io import EpochData
 from src.api import cases, depth_schemas
-from src.api.monitor_views import _groups, _open, _version
+from src.api.followed import Followed, read, skipped_note
+from src.api.monitor_views import _open, _version
 from src.explore.dataset_view import inspect_dir_of
 from src.i18n import tr
 from src.runs.inspector_data import thin_epochs
@@ -38,7 +39,8 @@ def view(run: RunInfo) -> depth_schemas.DepthView:
     directory, monitor, files, reason = _open(run)
     if reason or monitor is None or directory is None:
         return _none(reason or "")
-    epochs = cases._epochs_with(files, "depth_blocks")
+    # The early answers are not kept at every epoch: with some, the epochs without them are left out.
+    epochs = cases._epochs_with(files, "depth_probs") or cases._epochs_with(files, "depth_near")
     if not epochs:
         return _none(tr("This run did not save what the network knows after each block. New ones do with `--monitor`, "
                         "except for the few networks whose blocks cannot be read.",
@@ -50,26 +52,21 @@ def view(run: RunInfo) -> depth_schemas.DepthView:
     if not made["epochs"]:
         return _none(tr("What this run saved about its blocks cannot be read.",
                         "Lo que este run guardó de sus bloques no se puede leer."))
-    skipped = made["skipped"]
-    notes = [tr("Without valid data: epoch {e}.", "Sin datos válidos: época {e}.", e=", ".join(map(str, skipped)))] if skipped else []
-    return depth_schemas.DepthView(available=True, task=monitor.task, k=min(K, len(monitor.targets) - 1), notes=notes,
+    return depth_schemas.DepthView(available=True, task=monitor.task, k=min(K, len(monitor.targets) - 1),
+                                   notes=skipped_note(made["skipped"]),
                                    **{k: v for k, v in made.items() if k != "skipped"})
 
 
-def _usable(directory: Path, files: dict[int, Path], epoch: int, n: int):
-    """The epoch, or ``None`` when it was thinned out meanwhile, is damaged or the network diverged."""
-    try:
-        d = cases._epoch(directory, files, epoch)
-    except cases.BadEpoch:
-        return None
+def _usable(d: EpochData, n: int) -> bool:
+    """Not when the network diverged. What does not fit is left out of ``d``."""
     if not d.depth_blocks or len(d.probs) != n:
-        return None
+        return False
     blocks = len(d.depth_blocks)
     if d.depth_probs is not None and (d.depth_probs.shape != (blocks, *d.probs.shape) or not np.isfinite(d.depth_probs).all()):
         d.depth_probs = None
     if d.depth_near is not None and (d.depth_near.shape != (blocks, n) or not np.isfinite(d.depth_near).all()):
         d.depth_near = None
-    return d if d.depth_probs is not None or d.depth_near is not None else None
+    return d.depth_probs is not None or d.depth_near is not None
 
 
 def _rounded(values) -> list[float]:
@@ -78,28 +75,21 @@ def _rounded(values) -> list[float]:
 
 def _build(directory: Path, monitor, files: dict[int, Path], epochs: list[int]) -> dict:
     """The expensive part, without words in any language."""
-    targets, classes, task = np.asarray(monitor.targets), list(monitor.classes), monitor.task
-    read = {e: d for e in epochs if (d := _usable(directory, files, e, len(targets))) is not None}
-    if read:
-        blocks = read[max(read)].depth_blocks
-        read = {e: d for e, d in read.items() if d.depth_blocks == blocks}
-    if not read:
+    data = read(directory, files, epochs, ("depth_blocks", "depth_probs", "depth_near"), lambda d: _usable(d, len(monitor.targets)))
+    if not data:
         return {"epochs": []}
-    groups = [*classes, "multiple", "none"]
-    number = {name: i for i, name in enumerate(groups)}
-    last = read[max(read)]
-    group = np.array([number[str(g)] for g in _groups(last.probs, targets, task, classes, 0.5)[0]])
-    one = None if task == "multilabel" else group       # as in the cloud: by class, or by labels shared
+    last = data[max(data)]
+    data = {e: d for e, d in data.items() if d.depth_blocks == last.depth_blocks}
+    images = Followed.of(monitor, last)
     out = []
-    for e, d in sorted(read.items()):
+    for e, d in data.items():
         thr = d.threshold if d.threshold is not None else 0.5
-        r = read_blocks(d.depth_probs, targets, task, thr) if d.depth_probs is not None else None
+        r = read_blocks(d.depth_probs, images.targets, images.task, thr) if d.depth_probs is not None else None
         out.append(depth_schemas.DepthEpoch(
-            epoch=e, correct=[bool(v) for v in sample_correct(d.probs, targets, task, thr)],
-            near=None if d.depth_near is None else _rounded(mean_share(s.astype(np.float64), one) for s in d.depth_near),
+            epoch=e, correct=images.answers(d)["correct"],
+            near=None if d.depth_near is None else _rounded(mean_share(s.astype(np.float64), images.one) for s in d.depth_near),
             **({} if r is None else {
                 "settled": _rounded(r.settled), "right": _rounded(r.right), "block": r.block.tolist(),
                 "half": int(np.argmax(r.settled >= HALF)) + 1})))
-    like = likeness(targets if one is None else np.eye(len(groups))[one])
-    return {"epochs": out, "skipped": [e for e in epochs if e not in read], "groups": groups, "blocks": blocks,
-            "group": group.tolist(), "chance": round(chance(like, one), 4)}
+    return {"epochs": out, "skipped": [e for e in epochs if e not in data], "groups": images.groups, "blocks": last.depth_blocks,
+            "group": images.group.tolist(), "chance": images.chance()}

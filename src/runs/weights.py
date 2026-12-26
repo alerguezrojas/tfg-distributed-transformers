@@ -27,6 +27,12 @@ def in_folder(folder: Path) -> Path | None:
     return max(epochs, key=lambda f: (f.stat().st_mtime, f.name)) if epochs else None
 
 
+def from_pretrained(manifest: Mapping) -> bool:
+    """Whether the run started from timm's pretrained weights, and not from nothing or from a checkpoint."""
+    model = (manifest.get("config") or {}).get("model") or {}
+    return model.get("pretrained", True) is True and "--resume" not in (manifest.get("command") or "")
+
+
 def find(run: RunInfo, root: Path, cfg: dict) -> Path | None:
     """In ``<checkpoint.dir>/<dataset>/<mode>/<model>/<stamp>``, the part after ``checkpoint.dir``
     being the one of the logs under ``logs/<env>/`` (TrainingSessionBuilder). The manifest cannot

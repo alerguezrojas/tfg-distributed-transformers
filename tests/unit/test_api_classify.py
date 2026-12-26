@@ -25,6 +25,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from src.api import classify, classify_routes, write_security  # noqa: E402
 from src.api.app import create_app  # noqa: E402
+from src.runs.run_registry import discover_runs  # noqa: E402
 
 HOST = "http://127.0.0.1"
 GOOD = {"X-Paravit-Action": "classify", "Content-Type": "image/png"}
@@ -99,13 +100,13 @@ def test_the_run_gives_the_command_config_and_checkpoint_and_nothing_is_left(env
     expects = info.pop("expects")
     assert "28 x 28 px colour image" in expects
     assert info.pop("samples") == "This run has no monitored samples."
-    assert info == {"reason": "", "weights": "best.pt", "medical": True, "max_bytes": classify.MAX_IMAGE_BYTES}
+    assert info == {"reason": "", "weights": "best.pt", "medical": "yes", "max_bytes": classify.MAX_IMAGE_BYTES}
     image = png()
     out = send(client, run_id, image)
     assert out.status_code == 200, out.text
     assert out.json() == {"predicted": ["b"], "expected_grade": None, "threshold": None, "threshold_stored": True,
                           "classes": [{"name": "a", "probability": 0.25}, {"name": "b", "probability": 0.75}],
-                          "explanation": None}
+                          "explanation": None, "place": None}
     call, = fake
     cmd = call["cmd"]
     assert cmd[:3] == [shutil.which("nice"), "-n", "10"]                  # low priority
@@ -340,6 +341,19 @@ def test_the_web_answers_the_same_as_predict_in_the_terminal(tmp_path, monkeypat
     assert e["target"] == got["predicted"][0]
     assert len(e["maps"]) == 7
     assert e["before"] == pytest.approx(max(c["probability"] for c in got["classes"]), abs=1e-3)
+
+
+def test_the_folder_of_a_hub_dataset_is_the_one_of_this_machine(tmp_path):
+    """Its classes are in its folder, also to classify a loose image; the manifest hides where it was."""
+    name = "hf_someone_fields"
+    make_run(tmp_path, {**CONFIG, "data": {"name": name, "root": "<data_root:huggingface>", "image_size": 64}})
+    run = discover_runs(tmp_path)[0]
+    entry = {"loose_images": True, "task": "multiclass", "in_channels": 3}
+    assert classify.setup_of(run, tmp_path, {name: entry}).config["data"] == {"name": name, "image_size": 64}
+
+
+def test_nothing_is_known_of_the_images_of_the_hub():
+    assert [classify.medical(d) for d in ("medmnist_derma", "bigearthnet", "hf_blanchon_eurosat_rgb")] == ["yes", "no", "unknown"]
 
 
 def test_a_binary_answer_has_the_map_of_its_negative(tmp_path):

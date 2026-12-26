@@ -2332,6 +2332,17 @@
             ],
             "description": "Only if it was asked for."
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only if it was asked for."
+          },
           "predicted": {
             "description": "One class; for multi-label datasets, those over the threshold.",
             "items": {
@@ -2379,10 +2390,15 @@
             "type": "integer"
           },
           "medical": {
-            "default": false,
-            "description": "Medical images: the answer is not a diagnosis.",
+            "default": "no",
+            "description": "Medical images: the answer is not a diagnosis. Unknown for the datasets of Hugging Face.",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ],
             "title": "Medical",
-            "type": "boolean"
+            "type": "string"
           },
           "reason": {
             "description": "Why images cannot be classified with this run; empty if they can.",
@@ -5503,6 +5519,363 @@
         "additionalProperties": false,
         "properties": {},
         "title": "DownloadStop",
+        "type": "object"
+      },
+      "DuelClass": {
+        "properties": {
+          "group": {
+            "description": "Index in `groups`.",
+            "title": "Group",
+            "type": "integer"
+          },
+          "images": {
+            "title": "Images",
+            "type": "integer"
+          },
+          "right": {
+            "description": "Share of its images in which each network says it.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Right",
+            "type": "array"
+          }
+        },
+        "required": [
+          "group",
+          "images",
+          "right"
+        ],
+        "title": "DuelClass",
+        "type": "object"
+      },
+      "DuelRun": {
+        "properties": {
+          "epoch": {
+            "description": "Its best epoch or, if the monitor did not save it, the last one it did.",
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "epoch"
+        ],
+        "title": "DuelRun",
+        "type": "object"
+      },
+      "DuelSide": {
+        "properties": {
+          "correct": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Correct",
+            "type": "array"
+          },
+          "drawn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Epoch whose arrangement is the map.",
+            "title": "Drawn"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlowArray"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`[image][2]`: the map of the images as this network arranges them."
+          },
+          "gathered": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On its map, correlation of the lead of each image with that of its neighbours.",
+            "title": "Gathered"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "pred": {
+            "description": "Predicted class of each image followed, index in `groups`.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pred",
+            "type": "array"
+          },
+          "random": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What chance gives 19 times out of 20 for `gathered`.",
+            "title": "Random"
+          },
+          "right": {
+            "description": "Share of `images` it answers well.",
+            "title": "Right",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "epoch",
+          "right",
+          "pred",
+          "correct"
+        ],
+        "title": "DuelSide",
+        "type": "object"
+      },
+      "DuelView": {
+        "description": "The same images answered by two networks (docs/diseno_frente.md).",
+        "properties": {
+          "ahead": {
+            "default": [
+              [],
+              []
+            ],
+            "description": "Images with the clearest lead of each one.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Ahead",
+            "type": "array"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Probability of such a difference if both were as good (exact McNemar test).",
+            "title": "Chance"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DuelClass"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "groups": {
+            "default": [],
+            "description": "The classes of the dataset, then `multiple` and `none`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "images": {
+            "default": 0,
+            "description": "How many images those are.",
+            "title": "Images",
+            "type": "integer"
+          },
+          "joint": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share answered well by the mean of the two.",
+            "title": "Joint"
+          },
+          "joint_chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same test for the mean against the better one; if both are, the largest.",
+            "title": "Joint Chance"
+          },
+          "k": {
+            "default": 0,
+            "description": "Neighbours of each image that are looked at.",
+            "title": "K",
+            "type": "integer"
+          },
+          "labels": {
+            "default": [],
+            "description": "True class(es) of each image, index in `groups`.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "lead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlowArray"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`[image]`, from -1 to 1: how much lower the error of the first is."
+          },
+          "ordered": {
+            "default": false,
+            "description": "The classes are the degrees of a scale.",
+            "title": "Ordered",
+            "type": "boolean"
+          },
+          "pos": {
+            "default": [],
+            "description": "Position of each image in the monitor set.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pos",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "runs": {
+            "default": [],
+            "description": "The ones of the selection that can be put face to face: they follow the same images.",
+            "items": {
+              "$ref": "#/components/schemas/DuelRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "sides": {
+            "default": [],
+            "description": "The two networks.",
+            "items": {
+              "$ref": "#/components/schemas/DuelSide"
+            },
+            "title": "Sides",
+            "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "who": {
+            "default": [],
+            "description": "Who answers each image well: 0 both, 1 the first, 2 the second, 3 neither.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Who",
+            "type": "array"
+          },
+          "whole": {
+            "default": false,
+            "description": "`right`, `chance`, `joint` and `classes` are of the whole validation; false, of the images the monitor follows.",
+            "title": "Whole",
+            "type": "boolean"
+          },
+          "zones": {
+            "anyOf": [
+              {
+                "enum": [
+                  "few",
+                  "no",
+                  "some",
+                  "yes"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the lead goes by kinds of image; `few`: hardly any image has a clear one. Null without maps.",
+            "title": "Zones"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "DuelView",
         "type": "object"
       },
       "DynamicsSample": {
@@ -11386,6 +11759,63 @@
         "title": "PerClassResult",
         "type": "object"
       },
+      "Place": {
+        "description": "Where the image falls among the ones the monitor follows (``src/analysis/cloud.py``).",
+        "properties": {
+          "axes": {
+            "default": 0,
+            "description": "The last epoch of the cloud, which its axes come from. In a run in progress, a new epoch changes them and `xyz` is no longer on those of `/cloud`.",
+            "title": "Axes",
+            "type": "integer"
+          },
+          "epoch": {
+            "default": 0,
+            "description": "The epoch of the weights: only there it can be compared.",
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "near": {
+            "default": [],
+            "description": "The most alike images, the first one the most: positions in the monitor set.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Near",
+            "type": "array"
+          },
+          "rarity": {
+            "default": 0,
+            "description": "Share of the followed images that are closer to their neighbours than this one is to its own.",
+            "title": "Rarity",
+            "type": "number"
+          },
+          "reason": {
+            "description": "Why it cannot be placed; empty if it can.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "strange": {
+            "default": false,
+            "description": "It is like nothing the network knows: `rarity` is over 0.99.",
+            "title": "Strange",
+            "type": "boolean"
+          },
+          "xyz": {
+            "default": [],
+            "description": "On the axes of `/cloud`.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Xyz",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "Place",
+        "type": "object"
+      },
       "PredictionSetup": {
         "description": "The Predictor form filled in from a run (the link \"Predict this configuration\").",
         "properties": {
@@ -12797,6 +13227,200 @@
         "title": "RecommendedBatch",
         "type": "object"
       },
+      "ReliefEpoch": {
+        "properties": {
+          "alone": {
+            "description": "High images among low ones, the clearest first.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Alone",
+            "type": "array"
+          },
+          "around": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[image]`: mean height of its neighbours."
+          },
+          "correct": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Correct",
+            "type": "array"
+          },
+          "epoch": {
+            "description": "0 is the network before its first step.",
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "height": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[image]`: what the right answer lacks to be sure, from 0 to 1."
+          },
+          "high": {
+            "description": "Images of 0.5 or more.",
+            "title": "High",
+            "type": "integer"
+          },
+          "pred": {
+            "description": "Predicted class of each image, index in `groups`.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pred",
+            "type": "array"
+          },
+          "together": {
+            "description": "High images among other high ones, the clearest first.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Together",
+            "type": "array"
+          }
+        },
+        "required": [
+          "epoch",
+          "height",
+          "pred",
+          "correct",
+          "around",
+          "alone",
+          "together",
+          "high"
+        ],
+        "title": "ReliefEpoch",
+        "type": "object"
+      },
+      "ReliefView": {
+        "description": "Where the network fails and how that place changes while it trains (docs/diseno_relieve.md).",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "drawn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Epoch whose arrangement is the map.",
+            "title": "Drawn"
+          },
+          "epochs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReliefEpoch"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlowArray"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`[image][2]`: its place on the map, the same at every epoch."
+          },
+          "groups": {
+            "default": [],
+            "description": "The classes of the dataset, then `multiple` and `none`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "k": {
+            "default": 0,
+            "description": "Neighbours of each image that are looked at.",
+            "title": "K",
+            "type": "integer"
+          },
+          "kept": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fraction of the variance of that epoch that the map keeps.",
+            "title": "Kept"
+          },
+          "labels": {
+            "default": [],
+            "description": "True class(es) of each image, index in `groups`.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "ordered": {
+            "default": false,
+            "description": "The classes are the degrees of a scale.",
+            "title": "Ordered",
+            "type": "boolean"
+          },
+          "pos": {
+            "default": [],
+            "description": "Position of each image in the monitor set.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pos",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ReliefView",
+        "type": "object"
+      },
       "RemoteSync": {
         "description": "A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).",
         "properties": {
@@ -13449,6 +14073,12 @@
             "title": "Has Layers",
             "type": "boolean"
           },
+          "has_sheets": {
+            "default": false,
+            "description": "The run saved how each block arranges the images (see /sheets).",
+            "title": "Has Sheets",
+            "type": "boolean"
+          },
           "has_xray": {
             "default": false,
             "description": "The run has radiograph files (`xray_*` or `step_*`, see /xray): the X-ray mode of Inside the model.",
@@ -13565,10 +14195,11 @@
             "type": "string"
           },
           "missing": {
-            "description": "What the run did not save and its weights can still give.",
+            "description": "What the run did not save and its weights can still give; `start`: only how the network was before training.",
             "enum": [
               "everything",
               "blocks",
+              "start",
               "nothing"
             ],
             "title": "Missing",
@@ -14849,6 +15480,206 @@
           "value"
         ],
         "title": "Setting",
+        "type": "object"
+      },
+      "SheetsEpoch": {
+        "properties": {
+          "correct": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Correct",
+            "type": "array"
+          },
+          "epoch": {
+            "description": "0 is the network before its first step.",
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "kept": {
+            "description": "`[block]`: fraction of the variance that the plane keeps.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "pred": {
+            "description": "Predicted class of each image, index in `groups`.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pred",
+            "type": "array"
+          },
+          "same": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`[block]`: likeness (linear CKA) to the arrangement of before the first step, 1 if nothing changed. `null` if that was not saved.",
+            "title": "Same"
+          },
+          "score": {
+            "description": "`[block]`: labels each image has in common with its neighbours, from 0 to 1.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Score",
+            "type": "array"
+          },
+          "xy": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[block][image][2]`: position on the plane of the block, at a mean square distance of 1 from its centre. Turned so that an image can be followed from one epoch and block to the next."
+          }
+        },
+        "required": [
+          "epoch",
+          "xy",
+          "score",
+          "kept",
+          "pred",
+          "correct"
+        ],
+        "title": "SheetsEpoch",
+        "type": "object"
+      },
+      "SheetsView": {
+        "description": "What each block makes of the followed images, while the network trains (docs/diseno_laminas.md).",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "blocks": {
+            "default": [],
+            "description": "Blocks of the body in depth order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What `score` would be with random neighbours.",
+            "title": "Chance"
+          },
+          "epochs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SheetsEpoch"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "groups": {
+            "default": [],
+            "description": "The classes of the dataset, then `multiple` and `none`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "k": {
+            "default": 0,
+            "description": "Neighbours of each image that are looked at.",
+            "title": "K",
+            "type": "integer"
+          },
+          "labels": {
+            "default": [],
+            "description": "True class(es) of each image, index in `groups`.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "ordered": {
+            "default": false,
+            "description": "The classes are the degrees of a scale.",
+            "title": "Ordered",
+            "type": "boolean"
+          },
+          "pos": {
+            "default": [],
+            "description": "Position of each image in the monitor set.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pos",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "shown": {
+            "default": [],
+            "description": "Number of each block from 1; not all of them in a very deep network.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Shown",
+            "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "SheetsView",
         "type": "object"
       },
       "SpeedupNote": {
@@ -17508,6 +18339,81 @@
           }
         },
         "summary": "Compare runs of one dataset",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/compare/duel": {
+      "get": {
+        "description": "Who answers each followed image well, whether the difference may be chance and whether the two together do\nbetter. ``first`` and ``second`` are ids of ``runs`` (default: the first two that follow the same images).",
+        "operationId": "get_compare_duel_api_compare_duel_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "runs",
+            "required": true,
+            "schema": {
+              "title": "Runs",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First"
+            }
+          },
+          {
+            "in": "query",
+            "name": "second",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Second"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuelView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Two of the compared runs, image by image",
         "tags": [
           "runs"
         ]
@@ -20878,7 +21784,7 @@
         ]
       },
       "post": {
-        "description": "The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.\nWith ``explain`` it also covers the image part by part to see what held up the answer.",
+        "description": "The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.\nWith ``explain`` it also covers the image part by part to see what held up the answer; with ``place``\nit says where the image falls in the cloud of the run.",
         "operationId": "classify_image_api_runs__run_id__classify_post",
         "parameters": [
           {
@@ -20897,6 +21803,16 @@
             "schema": {
               "default": false,
               "title": "Explain",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "place",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Place",
               "type": "boolean"
             }
           }
@@ -23248,6 +24164,49 @@
         ]
       }
     },
+    "/api/runs/{run_id}/relief": {
+      "get": {
+        "description": "How far each image is from its right answer at every inspected epoch, on the arrangement of the last\none, and the failures that are alone or together. Without embeddings: 200 with ``available: false``.",
+        "operationId": "get_relief_api_runs__run_id__relief_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReliefView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The error of the followed images as heights over a map",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/runs/{run_id}/replay": {
       "get": {
         "description": "What the replay of a training adds to the curves, the layer study and the cases: the\npredicted class of each monitored sample epoch by epoch and the training time so far.",
@@ -23431,6 +24390,49 @@
         "summary": "The report file",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/sheets": {
+      "get": {
+        "description": "The images on the plane of each block, how ordered they are there and how much training changed it.\nRuns from before it was saved: 200 with ``available: false``.",
+        "operationId": "get_sheets_api_runs__run_id__sheets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What each block makes of the followed images, epoch by epoch",
+        "tags": [
+          "runs"
         ]
       }
     },

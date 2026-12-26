@@ -119,9 +119,15 @@ export class Stage {
     return el;
   }
 
-  /** Changes the text of a label, whose size has to be measured again. */
-  rename(el: HTMLElement, text: string): void {
+  /** Changes the text of a label, whose size has to be measured again. ``note``: a smaller line under it, that goes
+   * when there is no room. */
+  rename(el: HTMLElement, text: string, note?: string): void {
     el.textContent = text;
+    if (note) {
+      const small = document.createElement("small");
+      small.textContent = note;
+      el.append(small);
+    }
     delete this.labels.find((l) => l.el === el)?.sizes;
     this.draw();
   }
