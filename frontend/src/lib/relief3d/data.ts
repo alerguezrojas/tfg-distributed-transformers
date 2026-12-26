@@ -17,6 +17,13 @@ export interface Relief extends Images<ReliefFrame> {
   floor: Float32Array;
 }
 
+/** What the scene needs: the places of the images and their heights at each epoch. */
+export interface Heights {
+  n: number;
+  floor: Float32Array;
+  frames: { height: Float32Array }[];
+}
+
 export function readRelief(v: ReliefView): Relief {
   return {
     ...readImages(v),

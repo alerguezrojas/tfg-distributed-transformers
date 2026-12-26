@@ -1,21 +1,24 @@
 import * as THREE from "three";
 import { Dots, Travel } from "../cloud3d/dots";
 import { Stage, type Vec3 } from "../net3d/stage";
-import { groundOf, raise, spread, type Ground, type Relief } from "./data";
+import { groundOf, raise, spread, type Ground, type Heights } from "./data";
 
 const HALF = 10;                                         // half the side of the map
 const TOP = 7;                                           // a height of 1
 const SIDE = 72;                                         // cells of the ground on each side
 const REACH = 0.075;                                     // width of what an image counts for, of the map
-const TICKS = [0, 0.5, 1];
 const SCALE = 46;                                        // px the figures of the scale take, at its left
 const HIGH = 0.5;                                        // from here on an image has a post under it
 
 /** The followed images on a map that does not change, each at the height of its error, and the ground between
  * them. Going to another epoch only changes heights. Knows nothing of React. */
 export class ReliefScene {
+  /** Heights shown at the scale. */
+  protected readonly ticks: number[] = [0, 0.5, 1];
+  /** Heights the first view has to take in. */
+  protected readonly sight: number[] = [0, 0.8];
   private readonly stage: Stage;
-  private data: Relief | null = null;
+  private data: Heights | null = null;
   private at: Float32Array = new Float32Array(0);
   private ground: Ground | null = null;
   private mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
@@ -39,7 +42,7 @@ export class ReliefScene {
   }
 
   /** The run. While its map is the same the camera stays where it is. */
-  setData(d: Relief): void {
+  setData(d: Heights): void {
     const same = this.data?.n === d.n;
     this.data = d;
     this.at = spread(d.floor);
@@ -49,7 +52,7 @@ export class ReliefScene {
     solid.copyArray(this.ground.solid).needsUpdate = true;
   }
 
-  private build(d: Relief): void {
+  private build(d: Heights): void {
     this.stage.clear();
     const { scene } = this.stage;
     const grid = new THREE.BufferGeometry();
@@ -63,7 +66,7 @@ export class ReliefScene {
     grid.setAttribute("position", new THREE.BufferAttribute(xyz, 3));
     grid.setAttribute("solid", new THREE.BufferAttribute(new Float32Array(SIDE * SIDE), 1));
     grid.setIndex(cells);
-    this.mesh = new THREE.Mesh(grid, ground());
+    this.mesh = new THREE.Mesh(grid, this.material());
     this.mesh.frustumCulled = false;
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(2 * HALF, 2 * HALF).rotateX(-Math.PI / 2)), new THREE.LineBasicMaterial({ color: 0x2a3038 }));
     scene.add(this.mesh, edge, this.scale());
@@ -78,13 +81,17 @@ export class ReliefScene {
     this.recenter(true);
   }
 
+  protected material(): THREE.ShaderMaterial {
+    return ground();
+  }
+
   /** The post with the heights, at the left corner. */
   private scale(): THREE.LineSegments {
     const [x, z] = [-HALF, HALF];
-    const ends: number[] = [x, 0, z, x, TOP, z];
-    for (const v of TICKS) {
+    const ends: number[] = [x, this.ticks[0]! * TOP, z, x, TOP, z];
+    for (const v of this.ticks) {
       ends.push(x - 0.35, v * TOP, z, x, v * TOP, z);
-      this.stage.label(`${100 * v} %`, [x - 0.5, v * TOP, z], { className: "net3d-num net3d-tick" });
+      this.stage.label(`${100 * Math.abs(v)} %`, [x - 0.5, v * TOP, z], { className: "net3d-num net3d-tick" });
     }
     return new THREE.LineSegments(
       new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ends, 3)),
@@ -137,7 +144,7 @@ export class ReliefScene {
     for (let i = 0; i < n; i++) xyz.set(this.place(i), 3 * i);
     this.dots!.move(xyz);
     const posts: number[] = [];
-    for (let i = 0; i < n; i++) if (this.travel.now[i]! >= HIGH) posts.push(xyz[3 * i]!, 0, xyz[3 * i + 2]!, ...xyz.subarray(3 * i, 3 * i + 3));
+    for (let i = 0; i < n; i++) if (Math.abs(this.travel.now[i]!) >= HIGH) posts.push(xyz[3 * i]!, 0, xyz[3 * i + 2]!, ...xyz.subarray(3 * i, 3 * i + 3));
     this.posts!.geometry.dispose();
     this.posts!.geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(posts, 3));
     const at = this.mesh!.geometry.getAttribute("position") as THREE.BufferAttribute;
@@ -160,7 +167,7 @@ export class ReliefScene {
   recenter(jump = false): void {
     if (!this.data) return;
     const s = HALF + 0.6;
-    const corners = [-s, s].flatMap((x) => [0, TOP * 0.8].flatMap((y) => [-s, s].map((z): Vec3 => [x, y, z])));
+    const corners = [-s, s].flatMap((x) => this.sight.map((v) => v * TOP).flatMap((y) => [-s, s].map((z): Vec3 => [x, y, z])));
     const left = Math.max(0.05, SCALE / this.stage.host.clientWidth);
     this.stage.go(this.stage.fit(corners, [0.45, 0.62, 1], { top: 0.03, bottom: 0.04, left, right: 0.02 }), jump);
   }
@@ -170,12 +177,42 @@ export class ReliefScene {
   }
 }
 
+/** The same map with two directions: up where one network does better, down where the other does. */
+export class DuelScene extends ReliefScene {
+  protected override readonly ticks = [-1, 0, 1];
+  protected override readonly sight = [-0.5, 0.5];
+  private readonly up = { value: new THREE.Color() };
+  private readonly down = { value: new THREE.Color() };
+
+  /** The colours of the two. */
+  setSides(up: string, down: string): void {
+    this.up.value.set(up).convertLinearToSRGB();
+    this.down.value.set(down).convertLinearToSRGB();
+  }
+
+  protected override material(): THREE.ShaderMaterial {
+    return new THREE.ShaderMaterial({
+      side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { up: this.up, down: this.down },
+      vertexShader: VERTEX,
+      fragmentShader: `varying vec3 at; varying float on; uniform vec3 up; uniform vec3 down;
+        void main(){ if (on < .12) discard;
+          float h = at.y / ${TOP.toFixed(1)};
+          vec3 n = normalize(cross(dFdx(at), dFdy(at))); n *= sign(n.y);
+          vec3 c = mix(vec3(.11, .13, .16), h > 0. ? up : down, clamp(abs(h) * 3., 0., 1.));
+          c *= .62 + .5 * max(0., dot(n, normalize(vec3(-.4, .8, .45))));
+          gl_FragColor = vec4(c, .82 * smoothstep(.12, .5, on)); }`,
+    });
+  }
+}
+
+const VERTEX = `attribute float solid; varying vec3 at; varying float on;
+      void main(){ at = position; on = solid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+
 /** Dark where it is low and warm where it is high, with a contour line every tenth and nothing where there are no images. */
 function ground(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: true,
-    vertexShader: `attribute float solid; varying vec3 at; varying float on;
-      void main(){ at = position; on = solid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    vertexShader: VERTEX,
     fragmentShader: `varying vec3 at; varying float on;
       void main(){ if (on < .12) discard;
         float h = at.y / ${TOP.toFixed(1)};

@@ -27,7 +27,7 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import Scope
 
 from src.api import (
-    benchmark_routes, case_schemas, cases, classify, classify_routes, cloud, cloud_schemas, compare, compare_schemas, comparison_routes, depth, depth_schemas,
+    benchmark_routes, case_schemas, cases, classify, classify_routes, cloud, cloud_schemas, compare, compare_schemas, comparison_routes, depth, depth_schemas, duel, duel_schemas,
     diagnosis, diagnosis_schemas,
     dataset_routes, datasets, disk, error_routes, explore, explore_hub, explore_routes, flow, import_routes, inside, inside_schemas, inspection_routes,
     launch_routes, live_stream, model_catalog, model_routes, monitor_views, note_routes, predictor,
@@ -477,6 +477,17 @@ def get_compare_speedup(runs: str, baseline: str | None = None,
     try:
         return compare.speedup_view(store, selected, baseline)
     except compare.BadSelection as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/compare/duel", response_model=duel_schemas.DuelView, summary="Two of the compared runs, image by image")
+def get_compare_duel(runs: str, first: str | None = None, second: str | None = None,
+                     store: RunStore = Depends(get_store)) -> duel_schemas.DuelView:
+    """Who answers each followed image well, whether the difference may be chance and whether the two together do
+    better. ``first`` and ``second`` are ids of ``runs`` (default: the first two that follow the same images)."""
+    try:
+        return duel.view(store, _selection(store, runs), first, second)
+    except duel.NotHere as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 

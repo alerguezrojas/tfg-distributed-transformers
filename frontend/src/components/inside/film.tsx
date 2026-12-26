@@ -112,12 +112,9 @@ export function useFilm<F extends Frame>(c: Images<F>, pos: number[], scene: Fil
 export type Film<F extends Frame = Frame> = ReturnType<typeof useFilm<F>>;
 
 /** The canvas with the epochs under it, and the panel beside. ``measure``: the figure that sums up each epoch. */
-export function FilmView<F extends Frame>({ runId, film, mount, scene, broken, measure, tip: tipNote, children }: {
+export function FilmView<F extends Frame>({ runId, film, measure, tip, children, ...stage }: Stage & {
   runId: string;
   film: Film<F>;
-  mount: (el: HTMLDivElement | null) => void | (() => void);
-  scene: FilmScene | null;
-  broken: boolean;
   measure: { name: string; values: number[] };
   /** One more line about the image under the pointer. */
   tip?: (i: number) => string;
@@ -125,14 +122,41 @@ export function FilmView<F extends Frame>({ runId, film, mount, scene, broken, m
 }) {
   const t = useT();
   const { c, pos, frame, set } = film;
+  return (
+    <SlabView
+      {...stage} imageOf={(i) => sampleImageUrl(runId, pos[i]!, "tissue", null, 96)} onPick={(i) => set({ pos: i === null ? null : pos[i]! })}
+      tip={(i) => [trueText(c, i), c.single && t("emb.tipPred", { name: groupName(c, frame.pred[i]!) }), tip?.(i)]}
+      below={c.frames.length > 1 && <Timeline film={film} measure={measure} />}
+    >
+      {children}
+    </SlabView>
+  );
+}
+
+interface Stage {
+  mount: (el: HTMLDivElement | null) => void | (() => void);
+  scene: Pick<FilmScene, "pick"> | null;
+  broken: boolean;
+}
+
+/** A canvas of images that can be pointed at and pressed, and the panel beside it. */
+export function SlabView({ mount, scene, broken, imageOf, tip: linesOf, onPick, below, children }: Stage & {
+  imageOf: (i: number) => string;
+  /** What is said of the image under the pointer; the first line is its name. */
+  tip: (i: number) => (string | false | undefined)[];
+  /** ``null``: the ground was pressed. */
+  onPick: (i: number | null) => void;
+  below?: ReactNode;
+  children: ReactNode;
+}) {
+  const t = useT();
   const [tip, setTip] = useState<Hit | null>(null);
   const pressed = useRef<{ x: number; y: number } | null>(null);
   const onUp = (e: ReactPointerEvent) => {
     const from = pressed.current;
     pressed.current = null;
     if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return;    // it was a turn, not a click
-    const hit = scene?.pick(e.nativeEvent);
-    set({ pos: hit ? pos[hit.index]! : null });
+    onPick(scene?.pick(e.nativeEvent)?.index ?? null);
   };
   if (broken) return <Notice>{t("net.noWebgl")}</Notice>;
   return (
@@ -154,16 +178,14 @@ export function FilmView<F extends Frame>({ runId, film, mount, scene, broken, m
               className="pointer-events-none absolute z-10 flex items-center gap-2 rounded-control bg-ink p-1.5 pr-2.5 text-xs text-page"
               style={{ left: tip.x, top: tip.y, transform: `translate(${tip.left ? "calc(-100% - 12px)" : "14px"}, 14px)` }}
             >
-              <img src={sampleImageUrl(runId, pos[tip.index]!, "tissue", null, 96)} alt="" className="size-14 rounded-sm object-cover" />
+              <img src={imageOf(tip.index)} alt="" className="size-14 rounded-sm object-cover" />
               <span className="flex max-w-44 flex-col">
-                <span className="font-medium">{trueText(c, tip.index)}</span>
-                {c.single && <span>{t("emb.tipPred", { name: groupName(c, frame.pred[tip.index]!) })}</span>}
-                {tipNote && <span>{tipNote(tip.index)}</span>}
+                {linesOf(tip.index).filter(Boolean).map((line, i) => <span key={i} className={i ? undefined : "font-medium"}>{line}</span>)}
               </span>
             </span>
           )}
         </div>
-        {c.frames.length > 1 && <Timeline film={film} measure={measure} />}
+        {below}
       </div>
       <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto border-t border-rule p-4 lg:border-t-0 lg:border-l">{children}</aside>
     </div>

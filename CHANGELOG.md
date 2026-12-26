@@ -14,6 +14,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   ([`docs/diseno_relieve.md`](docs/diseno_relieve.md)).
 - **Una imagen propia en la nube** (*Cómo aprende* → *Nube*): dice entre cuáles la pone la red y avisa si no se parece a nada
   de lo que conoce, por muy segura que sea la respuesta ([`docs/diseno_nube.md`](docs/diseno_nube.md#5-una-imagen-propia)).
+- **Imagen a imagen** (*Comparar*): dos runs ante las mismas imágenes de validación. Dice quién acierta cada una, si la
+  diferencia puede ser casualidad, si juntar los dos mejora al mejor y si cada uno va mejor con un tipo de imagen
+  ([`docs/diseno_frente.md`](docs/diseno_frente.md)).
 - **Completar un run ya terminado con los pesos que guardó**: `paravit inspect <id>`, o el botón *Calcularlo* en *Dentro
   del modelo* y en *Errores*. En unos segundos añade la nube de imágenes, los errores y dónde se decide cada respuesta a
   los runs entrenados sin `--monitor`, y lo último a los anteriores a la 1.20.0. Es de una sola época y antes de guardar

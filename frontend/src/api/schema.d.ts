@@ -67,6 +67,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/compare/duel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Two of the compared runs, image by image
+         * @description Who answers each followed image well, whether the difference may be chance and whether the two together do
+         *     better. ``first`` and ``second`` are ids of ``runs`` (default: the first two that follow the same images).
+         */
+        get: operations["get_compare_duel_api_compare_duel_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compare/speedup": {
         parameters: {
             query?: never;
@@ -4491,6 +4512,170 @@ export interface components {
         };
         /** DownloadStop */
         DownloadStop: Record<string, never>;
+        /** DuelClass */
+        DuelClass: {
+            /**
+             * Group
+             * @description Index in `groups`.
+             */
+            group: number;
+            /** Images */
+            images: number;
+            /**
+             * Right
+             * @description Share of its images in which each network says it.
+             */
+            right: [
+                number,
+                number
+            ];
+        };
+        /** DuelRun */
+        DuelRun: {
+            /**
+             * Epoch
+             * @description Its best epoch or, if the monitor did not save it, the last one it did.
+             */
+            epoch: number;
+            /** Id */
+            id: string;
+        };
+        /** DuelSide */
+        DuelSide: {
+            /** Correct */
+            correct: boolean[];
+            /**
+             * Drawn
+             * @description Epoch whose arrangement is the map.
+             */
+            drawn?: number | null;
+            /** Epoch */
+            epoch: number;
+            /** @description `[image][2]`: the map of the images as this network arranges them. */
+            floor?: components["schemas"]["FlowArray"] | null;
+            /**
+             * Gathered
+             * @description On its map, correlation of the lead of each image with that of its neighbours.
+             */
+            gathered?: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Pred
+             * @description Predicted class of each image, index in `groups`.
+             */
+            pred: number[];
+            /**
+             * Random
+             * @description What chance gives 19 times out of 20 for `gathered`.
+             */
+            random?: number | null;
+            /**
+             * Right
+             * @description Share of the images it answers well.
+             */
+            right: number;
+            /**
+             * Zones
+             * @description Each network has its own part of this map.
+             * @default false
+             */
+            zones: boolean;
+        };
+        /**
+         * DuelView
+         * @description The same images answered by two networks (docs/diseno_frente.md).
+         */
+        DuelView: {
+            /**
+             * Ahead
+             * @description Images with the clearest lead of each one.
+             * @default [
+             *       [],
+             *       []
+             *     ]
+             */
+            ahead: [
+                number[],
+                number[]
+            ];
+            /** Available */
+            available: boolean;
+            /**
+             * Chance
+             * @description Probability of such a difference if both were as good (exact McNemar test).
+             */
+            chance?: number | null;
+            /**
+             * Classes
+             * @default []
+             */
+            classes: components["schemas"]["DuelClass"][];
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             * @default []
+             */
+            groups: string[];
+            /**
+             * Joint
+             * @description Share answered well by the mean of the two.
+             */
+            joint?: number | null;
+            /**
+             * Joint Chance
+             * @description The same test for the mean against the better one.
+             */
+            joint_chance?: number | null;
+            /**
+             * K
+             * @description Neighbours of each image that are looked at.
+             * @default 0
+             */
+            k: number;
+            /**
+             * Labels
+             * @description True class(es) of each image, index in `groups`.
+             * @default []
+             */
+            labels: number[][];
+            /** @description `[image]`, from -1 to 1: how much lower the error of the first is. */
+            lead?: components["schemas"]["FlowArray"] | null;
+            /**
+             * Ordered
+             * @description The classes are the degrees of a scale.
+             * @default false
+             */
+            ordered: boolean;
+            /**
+             * Pos
+             * @description Position of each image in the monitor set.
+             * @default []
+             */
+            pos: number[];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Runs
+             * @description The ones of the selection that can be put face to face: they follow the same images.
+             * @default []
+             */
+            runs: components["schemas"]["DuelRun"][];
+            /**
+             * Sides
+             * @description The two networks.
+             * @default []
+             */
+            sides: components["schemas"]["DuelSide"][];
+            /** Task */
+            task?: string | null;
+            /**
+             * Who
+             * @description Who answers each image well: 0 both, 1 the first, 2 the second, 3 neither.
+             * @default []
+             */
+            who: number[];
+        };
         /** DynamicsSample */
         DynamicsSample: {
             /**
@@ -9876,6 +10061,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompareView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_compare_duel_api_compare_duel_get: {
+        parameters: {
+            query: {
+                runs: string;
+                first?: string | null;
+                second?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuelView"];
                 };
             };
             /** @description Validation Error */

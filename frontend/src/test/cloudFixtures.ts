@@ -1,4 +1,4 @@
-import type { CloudView, ReliefView, SheetsView } from "../lib/api";
+import type { CloudView, DuelView, ReliefView, SheetsView } from "../lib/api";
 
 const blob = (shape: number[], v: number[]) => ({ shape, dtype: "f4" as const, data: btoa(String.fromCharCode(...new Uint8Array(Float32Array.from(v).buffer))) });
 
@@ -35,5 +35,17 @@ export function reliefView(over: Partial<ReliefView> = {}): ReliefView {
   return {
     ...images, drawn: 2, kept: 0.7, floor: blob([4, 2], [0, 0, 1, 0, 0, 1, -2, 1]),
     epochs: [epoch(0, [0.6, 0.7, 0.8, 0.9], [2, 2, 2, 0], [0, 1, 2, 3], []), epoch(2, [0.1, 0.75, 0.2, 0.5], [0, 1, 1, 1], [1], [3])], ...over,
+  };
+}
+
+/** The same images answered by two runs: both, only the first, only the second and neither. */
+export function duelView(over: Partial<DuelView> = {}): DuelView {
+  const side = (id: string, epoch: number, pred: number[], zones: boolean) => ({
+    id, epoch, right: 0.5, pred, correct: pred.map((p, i) => p === [0, 0, 1, 2][i]), floor: blob([4, 2], [0, 0, 1, 0, 0, 1, -2, 1]), drawn: 3, gathered: 0.3, random: 0.1, zones,
+  });
+  return {
+    ...images, runs: [{ id: "r1", epoch: 4 }, { id: "r2", epoch: 5 }, { id: "r3", epoch: 6 }], sides: [side("r1", 4, [0, 0, 0, 1], true), side("r2", 5, [0, 1, 1, 0], false)],
+    lead: blob([4], [0, 0.75, -0.5, 0.25]), who: [0, 1, 2, 3], chance: 0.4, joint: 0.75, joint_chance: 0.01, ahead: [[1, 3], [2]],
+    classes: [{ group: 0, images: 2, right: [1, 0.5] }, { group: 1, images: 1, right: [0, 1] }, { group: 2, images: 1, right: [0, 0] }], ...over,
   };
 }

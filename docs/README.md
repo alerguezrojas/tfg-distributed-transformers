@@ -31,6 +31,7 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Cómo aprende](diseno_nube.md) | Las imágenes como una nube en 3D que se ordena durante el entrenamiento, y cómo se mide |
 | [Bloque a bloque](diseno_laminas.md) | La red como láminas en 3D: en qué bloques se separan las clases y cuáles cambia el entrenamiento |
 | [Relieve de errores](diseno_relieve.md) | Las imágenes a la altura de su error: qué zonas no aprende la red y qué fallos están sueltos |
+| [Imagen a imagen](diseno_frente.md) | Dos runs ante las mismas imágenes: quién acierta cada una, si la diferencia es casualidad y si conviene juntarlos |
 | [Dónde se decide](diseno_bloques.md) | En qué bloque de la red queda decidida cada respuesta, y cómo se mide |
 | [La red en 3D](diseno_red3d.md) | Qué hace una imagen dentro del modelo mientras se entrena: neuronas, atención y matrices reales |
 | [Eventos](eventos.md) | Esquema de `events_*.jsonl` y del manifiesto de cada run |

@@ -5521,6 +5521,339 @@
         "title": "DownloadStop",
         "type": "object"
       },
+      "DuelClass": {
+        "properties": {
+          "group": {
+            "description": "Index in `groups`.",
+            "title": "Group",
+            "type": "integer"
+          },
+          "images": {
+            "title": "Images",
+            "type": "integer"
+          },
+          "right": {
+            "description": "Share of its images in which each network says it.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Right",
+            "type": "array"
+          }
+        },
+        "required": [
+          "group",
+          "images",
+          "right"
+        ],
+        "title": "DuelClass",
+        "type": "object"
+      },
+      "DuelRun": {
+        "properties": {
+          "epoch": {
+            "description": "Its best epoch or, if the monitor did not save it, the last one it did.",
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "epoch"
+        ],
+        "title": "DuelRun",
+        "type": "object"
+      },
+      "DuelSide": {
+        "properties": {
+          "correct": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Correct",
+            "type": "array"
+          },
+          "drawn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Epoch whose arrangement is the map.",
+            "title": "Drawn"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlowArray"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`[image][2]`: the map of the images as this network arranges them."
+          },
+          "gathered": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On its map, correlation of the lead of each image with that of its neighbours.",
+            "title": "Gathered"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "pred": {
+            "description": "Predicted class of each image, index in `groups`.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pred",
+            "type": "array"
+          },
+          "random": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What chance gives 19 times out of 20 for `gathered`.",
+            "title": "Random"
+          },
+          "right": {
+            "description": "Share of the images it answers well.",
+            "title": "Right",
+            "type": "number"
+          },
+          "zones": {
+            "default": false,
+            "description": "Each network has its own part of this map.",
+            "title": "Zones",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "epoch",
+          "right",
+          "pred",
+          "correct"
+        ],
+        "title": "DuelSide",
+        "type": "object"
+      },
+      "DuelView": {
+        "description": "The same images answered by two networks (docs/diseno_frente.md).",
+        "properties": {
+          "ahead": {
+            "default": [
+              [],
+              []
+            ],
+            "description": "Images with the clearest lead of each one.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            ],
+            "title": "Ahead",
+            "type": "array"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Probability of such a difference if both were as good (exact McNemar test).",
+            "title": "Chance"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DuelClass"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "groups": {
+            "default": [],
+            "description": "The classes of the dataset, then `multiple` and `none`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "joint": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share answered well by the mean of the two.",
+            "title": "Joint"
+          },
+          "joint_chance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same test for the mean against the better one.",
+            "title": "Joint Chance"
+          },
+          "k": {
+            "default": 0,
+            "description": "Neighbours of each image that are looked at.",
+            "title": "K",
+            "type": "integer"
+          },
+          "labels": {
+            "default": [],
+            "description": "True class(es) of each image, index in `groups`.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "lead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlowArray"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`[image]`, from -1 to 1: how much lower the error of the first is."
+          },
+          "ordered": {
+            "default": false,
+            "description": "The classes are the degrees of a scale.",
+            "title": "Ordered",
+            "type": "boolean"
+          },
+          "pos": {
+            "default": [],
+            "description": "Position of each image in the monitor set.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pos",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "runs": {
+            "default": [],
+            "description": "The ones of the selection that can be put face to face: they follow the same images.",
+            "items": {
+              "$ref": "#/components/schemas/DuelRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "sides": {
+            "default": [],
+            "description": "The two networks.",
+            "items": {
+              "$ref": "#/components/schemas/DuelSide"
+            },
+            "title": "Sides",
+            "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "who": {
+            "default": [],
+            "description": "Who answers each image well: 0 both, 1 the first, 2 the second, 3 neither.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Who",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "DuelView",
+        "type": "object"
+      },
       "DynamicsSample": {
         "properties": {
           "confidence": {
@@ -17976,6 +18309,81 @@
           }
         },
         "summary": "Compare runs of one dataset",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/compare/duel": {
+      "get": {
+        "description": "Who answers each followed image well, whether the difference may be chance and whether the two together do\nbetter. ``first`` and ``second`` are ids of ``runs`` (default: the first two that follow the same images).",
+        "operationId": "get_compare_duel_api_compare_duel_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "runs",
+            "required": true,
+            "schema": {
+              "title": "Runs",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "first",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First"
+            }
+          },
+          {
+            "in": "query",
+            "name": "second",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Second"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuelView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Two of the compared runs, image by image",
         "tags": [
           "runs"
         ]
