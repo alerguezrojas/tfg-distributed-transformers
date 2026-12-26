@@ -299,12 +299,14 @@ def panel_positions(targets: np.ndarray, p: int) -> np.ndarray:
     return np.array(sorted(out), dtype=np.int64)
 
 
-def thumbnails(images: torch.Tensor, side: int) -> np.ndarray:
+def thumbnails(images: torch.Tensor, side: int, true_colour: bool = False) -> np.ndarray:
     """(B, C, H, W) model inputs → (B, side, side, 3) uint8, each channel scaled to
-    its own range (normalization constants are dataset-specific)."""
+    its own range (normalization constants are dataset-specific). ``true_colour``: the
+    channels of an image share one range, which keeps its hue."""
     x = images[:, :3].float()
-    lo = x.amin(dim=(2, 3), keepdim=True)
-    hi = x.amax(dim=(2, 3), keepdim=True)
+    over = (1, 2, 3) if true_colour else (2, 3)
+    lo = x.amin(dim=over, keepdim=True)
+    hi = x.amax(dim=over, keepdim=True)
     x = (x - lo) / (hi - lo).clamp(min=1e-6)
     x = F.interpolate(x, size=(side, side), mode="bilinear", antialias=True,
                       align_corners=False)

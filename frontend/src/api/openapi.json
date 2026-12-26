@@ -4332,7 +4332,8 @@
             "type": "number"
           },
           "classes": {
-            "description": "Over val and test, the hardest first (one label per image).",
+            "default": [],
+            "description": "The hardest first (one label per image).",
             "items": {
               "$ref": "#/components/schemas/MapClass"
             },
@@ -4352,6 +4353,7 @@
             "title": "Copying"
           },
           "doubtful": {
+            "default": [],
             "description": "Positions of the images whose neighbours are all of one other class, the closest first.",
             "items": {
               "type": "integer"
@@ -4368,12 +4370,18 @@
             "type": "array"
           },
           "guess": {
+            "default": [],
             "description": "Class most of its neighbours are of, index in `groups`; empty with several labels per image.",
             "items": {
               "type": "integer"
             },
             "title": "Guess",
             "type": "array"
+          },
+          "hard_in": {
+            "description": "The split whose images `classes` is about: val when there is one.",
+            "title": "Hard In",
+            "type": "string"
           },
           "index": {
             "description": "Position of each image in its split.",
@@ -4416,7 +4424,13 @@
             "description": "Accuracy in val of always answering its most common class.",
             "title": "Largest"
           },
+          "least": {
+            "description": "Images of `hard_in` that a class needs to be in `classes`.",
+            "title": "Least",
+            "type": "integer"
+          },
           "n_doubtful": {
+            "default": 0,
             "title": "N Doubtful",
             "type": "integer"
           },
@@ -4434,7 +4448,7 @@
             "type": "boolean"
           },
           "score": {
-            "description": "Mean of `share` over val and test; the mean of the classes when each image has one.",
+            "description": "Mean of `share` over val and test: the mean of the classes when each image has one, and of the images with some label when they can have several.",
             "title": "Score",
             "type": "number"
           },
@@ -4485,14 +4499,10 @@
           "kept",
           "near",
           "share",
-          "guess",
           "score",
           "chance",
-          "copying",
-          "largest",
-          "classes",
-          "doubtful",
-          "n_doubtful"
+          "hard_in",
+          "least"
         ],
         "title": "DatasetMap",
         "type": "object"
@@ -10428,9 +10438,14 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
           }
         },
         "required": [
+          "task",
           "networks",
           "network",
           "state"
@@ -19318,6 +19333,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "500": {
+            "description": "The process could not be started"
           }
         },
         "summary": "Look at the dataset with a pretrained network",

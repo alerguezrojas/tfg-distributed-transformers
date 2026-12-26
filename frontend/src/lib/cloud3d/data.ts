@@ -161,9 +161,9 @@ export function outside(frames: Float32Array[], s: number, most: number): [numbe
   return out;
 }
 
-/** The classes of a few images, the most common first. One with several labels counts in each. */
+/** The classes of a few images, the most common first. One with several labels counts in each, and one without any as such. */
 export function around(c: Images, list: number[]): { name: string; count: number }[] {
   const count = new Map<number, number>();
-  for (const i of list) for (const g of c.single ? [groupOf(c, i)] : c.labels[i]!) count.set(g, (count.get(g) ?? 0) + 1);
+  for (const i of list) for (const g of c.single || !c.labels[i]!.length ? [groupOf(c, i)] : c.labels[i]!) count.set(g, (count.get(g) ?? 0) + 1);
   return [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([g, n]) => ({ name: groupName(c, g), count: n }));
 }

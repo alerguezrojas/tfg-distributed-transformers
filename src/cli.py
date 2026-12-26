@@ -595,12 +595,13 @@ def map_dataset(
                                                      "(default: a small ViT)."),
     device: Optional[str] = typer.Option(None, help="cuda or cpu (default: cuda if available)."),
     machine: Optional[str] = typer.Option(None, "--machine", help=_MACHINE_HELP),
+    set_: Optional[List[str]] = typer.Option(None, "--set", help=_SET_HELP),
     dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
 ) -> None:
     """Look at a dataset with a pretrained network before training on it: which classes will be hard
     to tell apart, which images are worth a look and whether test is like val. The page of the
     dataset draws it in 3D. Nothing is trained or downloaded."""
-    run_command(build_map_cmd(dataset, network=network, device=device, machine=machine), dry_run)
+    run_command(build_map_cmd(dataset, network=network, device=device, machine=machine, overrides=set_), dry_run)
 
 
 @app.command()

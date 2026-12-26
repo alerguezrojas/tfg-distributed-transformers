@@ -54,7 +54,8 @@ def get_image(name: str, i: int, state: LaunchState = Depends(get_state),
 
 
 @router.post("", summary="Look at the dataset with a pretrained network", dependencies=[Depends(write_guard("map"))],
-             responses={**_NONE, 409: {"description": "It cannot be done here, or the GPU is busy"}})
+             responses={**_NONE, 409: {"description": "It cannot be done here, or the GPU is busy"},
+                        500: {"description": "The process could not be started"}})
 def make_map(name: str, body: ms.MapRequest, state: LaunchState = Depends(get_state),
              catalog: datasets.DatasetCatalog = Depends(get_catalog)) -> ms.MapState:
     """Starts ``scripts/map_dataset.py`` as a detached process: it trains nothing and only reads the dataset."""

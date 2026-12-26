@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useT } from "../../i18n";
 import { api, type DatasetMap } from "../../lib/api";
-import { around, chosenRow, groupName, type LegendRow } from "../../lib/cloud3d/data";
+import { around, chosenRow, groupName, groupOf, type LegendRow } from "../../lib/cloud3d/data";
 import { MAP_COLOURS, mapLegend, nearOf, paintMap, readMap, type MapColour, type SeenDataset } from "../../lib/cloud3d/dataset";
 import { CloudScene } from "../../lib/cloud3d/scene";
 import { splitLabel } from "../../lib/datasets";
@@ -75,11 +75,11 @@ function View({ dataset, made, data }: { dataset: string; made: number; data: Da
           <div className="flex gap-3">
             <img src={imageOf(picked)} alt={trueText(d, picked)} className="size-24 shrink-0 rounded-image object-cover" />
             <dl className="m-0 flex min-w-0 flex-col gap-1 text-ui [&_dd]:m-0 [&_dt]:text-ink-2">
-              <div><dt>{t("map.label")}</dt><dd>{trueText(d, picked)}</dd></div>
+              <div><dt>{t("map.label")}</dt><dd className="[overflow-wrap:anywhere]">{trueText(d, picked)}</dd></div>
               <div><dt>{t("map.where")}</dt><dd className="tnum">{t("map.position", { split: splitLabel(d.splits[d.split[picked]!]!), i: fmtInt(d.index[picked]!) })}</dd></div>
             </dl>
           </div>
-          <p className="m-0 text-ui text-ink-2">{t("map.near", { k: d.k })} {around10(picked).map((g) => `${g.name} (${g.count})`).join(", ") || t("emb.noLabel")}.</p>
+          <p className="m-0 text-ui text-ink-2 [overflow-wrap:anywhere]">{t("map.near", { k: d.k })} {around10(picked).map((g) => `${g.name} (${g.count})`).join(", ")}.</p>
           <ThumbGrid list={nearOf(d, picked).slice(0, 8)} picked={null} imageOf={imageOf} nameOf={(i) => trueText(d, i)} numberOf={(i) => d.index[i]!} onPick={(i) => set("image", i)} />
           <button type="button" onClick={() => set("image", null)} className="cursor-pointer self-start text-ui text-ink-2 hover:text-ink">{t("map.leave")}</button>
         </Group>
@@ -87,7 +87,7 @@ function View({ dataset, made, data }: { dataset: string; made: number; data: Da
       <Group title={t("emb.colourBy")}>
         <Segmented label={t("emb.colourBy")} value={by} onChange={(v: MapColour) => set("map", v === "class" ? null : v)} options={MAP_COLOURS.map((value) => ({ value, label: t(`map.by.${value}`) }))} />
         <Legend rows={rows} only={only} nameOf={nameOf(d, by, t)} onOnly={(key) => set("only", key)} />
-        <p className="m-0 text-xs text-ink-2">{t(by === "near" && d.single ? "map.nearHint" : by === "class" && !d.single ? "cloud.legendHintMulti" : "cloud.legendHint")}</p>
+        <p className="m-0 text-xs text-ink-2">{t(hintOf(by, d.single))}</p>
       </Group>
       <Hard d={d} data={data} />
       {data.doubtful.length > 0 && (
@@ -104,6 +104,9 @@ function View({ dataset, made, data }: { dataset: string; made: number; data: Da
 
 const nameOf = (d: SeenDataset, by: MapColour, t: ReturnType<typeof useT>) => (r: LegendRow): string =>
   by === "class" ? groupName(d, r.key) : by === "split" ? splitLabel(d.splits[r.key]!) : t((d.single ? NEAR_NAMES : NEAR_NAMES_MULTI)[r.key]!);
+
+const hintOf = (by: MapColour, single: boolean) =>
+  by === "near" ? (single ? "map.nearHint" : "map.nearHintMulti") : by === "class" && !single ? "cloud.legendHintMulti" : "cloud.legendHint";
 
 /** What is had for nothing: a training has to do better than this. */
 function Floor({ data }: { data: DatasetMap }) {
@@ -128,12 +131,13 @@ function Hard({ d, data }: { d: SeenDataset; data: DatasetMap }) {
   const t = useT();
   const list = data.classes.filter((c) => c.other != null).slice(0, HARDEST);
   if (!list.length) return null;
+  const labelled = new Set(data.labels.map((_, i) => groupOf(d, i))).size;
   return (
     <Group title={t("map.hard")}>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-ui">
         {list.map((c) => (
           <li key={c.group} className="flex justify-between gap-3">
-            <span className="flex min-w-0 flex-col">
+            <span className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
               {groupName(d, c.group)}
               <span className="tnum text-ink-2">{t("map.hardRow", { other: groupName(d, c.other!), share: percent(c.other_share) })}</span>
             </span>
@@ -141,7 +145,9 @@ function Hard({ d, data }: { d: SeenDataset; data: DatasetMap }) {
           </li>
         ))}
       </ul>
-      <p className="m-0 text-xs text-ink-2">{t("map.hardNote")}</p>
+      <p className="m-0 text-xs text-ink-2">
+        {t("map.hardNote", { split: splitLabel(data.hard_in).toLowerCase() })} {data.classes.length < labelled && t("map.hardFew", { least: data.least })}
+      </p>
     </Group>
   );
 }

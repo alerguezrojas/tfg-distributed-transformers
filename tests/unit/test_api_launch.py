@@ -370,6 +370,7 @@ def test_every_route_that_is_not_a_get_goes_through_the_guard(env):
         "/api/comparisons",
         "/api/comparisons/{comparison_id}",
         "/api/comparisons/{comparison_id}",
+        "/api/datasets/{name}/map",
         "/api/disk/checkpoints/delete",
         "/api/downloads",
         "/api/downloads/{job_id}/stop",

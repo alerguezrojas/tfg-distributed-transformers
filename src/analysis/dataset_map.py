@@ -59,7 +59,7 @@ def nearest(x: np.ndarray, train: np.ndarray, k: int = K) -> tuple[np.ndarray, n
 
 
 def _in_common(labels: np.ndarray, near: np.ndarray) -> np.ndarray:
-    """``(N, k)``: labels in common over labels in total. Two images without any label are alike."""
+    """``(N, k)``: labels in common over labels in total. Two images without any label count as alike."""
     y = np.asarray(labels) > 0
     out = np.empty(near.shape, dtype=np.float32)
     for i, row in enumerate(near):
@@ -77,7 +77,7 @@ def look(x: np.ndarray, train: np.ndarray, labels: np.ndarray, classes: np.ndarr
         share = _in_common(labels, near).mean(axis=1)
         return Seen(near, share, np.full(len(x), -1), np.zeros(len(x), dtype=np.float32), far)
     votes = np.zeros((len(x), int(classes.max()) + 1), dtype=np.float32)
-    for rank in range(k):                       # the nearest decides a draw
+    for rank in range(k):                       # a draw is for the class whose images are the nearer ones, all together
         votes[np.arange(len(x)), classes[near[:, rank]]] += 1 + (k - rank) / 1000
     count = np.floor(votes).astype(int)
     rows, guess = np.arange(len(x)), votes.argmax(axis=1)

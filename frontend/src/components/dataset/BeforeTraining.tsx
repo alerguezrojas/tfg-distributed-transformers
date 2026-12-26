@@ -54,7 +54,7 @@ function Ask({ dataset, data }: { dataset: string; data: MapState }) {
   if (data.reason) return <>{made || <EmptyState>{data.reason}</EmptyState>}</>;
   return (
     <div className="flex flex-col items-start gap-2 text-ui">
-      {made || <p className="m-0 max-w-3xl text-ink-2">{t("map.offer")}</p>}
+      {made || <p className="m-0 max-w-3xl text-ink-2">{t(data.task === "multilabel" ? "map.offerMulti" : "map.offer")}</p>}
       {running ? (
         <p role="status" className="tnum m-0">{data.share == null ? t("map.starting") : t("map.reading", { share: percent(data.share) })}</p>
       ) : (

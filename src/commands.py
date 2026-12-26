@@ -249,14 +249,14 @@ def build_inspect_cmd(run: str, *, device: str | None = None, batch_size: int | 
 
 
 def build_map_cmd(dataset: str, *, network: str | None = None, device: str | None = None,
-                  machine: str | None = None) -> list[str]:
+                  machine: str | None = None, overrides: list[str] | None = None) -> list[str]:
     """Build the map_dataset.py command (a dataset as a pretrained network sees it, before training)."""
     cmd = [sys.executable, "scripts/map_dataset.py", dataset]
     if network:
         cmd += ["--network", network]
     if device:
         cmd += ["--device", device]
-    return cmd + _config_flags(machine, None)
+    return cmd + _config_flags(machine, overrides)
 
 
 def build_compare_cmd(a: list[str], b: list[str], *, label_a: str = "A", label_b: str = "B",
