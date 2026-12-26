@@ -15,7 +15,7 @@ vi.mock("../../lib/cloud3d/scene", () => ({ CloudScene: vi.fn(function () { retu
 const ID = "01122026_100000";
 const RUN = `/api/runs/${ID}`;
 const INFO: ClassifyInfo = { reason: "", samples: "", weights: "best.pt", expects: "", medical: "unknown", max_bytes: 100 };
-const PLACE = { reason: "", epoch: 4, xyz: [1, 2, 3], near: [9, 3, 5], rarity: 0.848, strange: false };
+const PLACE = { reason: "", epoch: 4, axes: 4, xyz: [1, 2, 3], near: [9, 3, 5], rarity: 0.848, strange: false };
 const answer = (place: object): Classification => ({
   predicted: ["a"], threshold_stored: true, classes: [{ name: "a", probability: 0.8 }, { name: "b", probability: 0.2 }], place: { ...PLACE, ...place },
 });
@@ -80,6 +80,18 @@ describe("an image of the user in the cloud", () => {
     await upload();
     expect(await screen.findByText("It is like nothing the network knows.")).toBeInTheDocument();
     expect(await box()).toHaveTextContent(why);
+  });
+
+  it("is not drawn on the axes of another epoch, and can be placed again", async () => {
+    const api = open({ result: answer({ epoch: 1, axes: 1 }) });              // the cloud already goes by epoch 4
+    await upload();
+    expect(await screen.findByText(/The training has moved on/)).toBeInTheDocument();
+    expect(scene.setGuest.mock.calls.every(([g]) => g === null)).toBe(true);
+    expect(await box()).toHaveTextContent("The 3 most alike");
+    const sent = () => api.mock.calls.filter(([, i]) => i?.method === "POST").length;
+    expect(sent()).toBe(1);
+    await userEvent.click(screen.getByRole("button", { name: "Place it again" }));
+    await vi.waitFor(() => expect(sent()).toBe(2));
   });
 
   it("is taken out, and offers its epoch when another one is seen", async () => {

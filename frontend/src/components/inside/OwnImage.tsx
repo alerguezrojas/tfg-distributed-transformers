@@ -22,7 +22,9 @@ export function OwnImage({ runId, film, onPlace }: { runId: string; film: Film<C
   const { c, pos, frame, set, go } = film;
   const run = useMutation({ mutationFn: (f: { file: File; type: string }) => api.classify(runId, f.file, f.type, { place: true }) });
   const place = run.data?.place && !run.data.place.reason ? run.data.place : null;
-  const at = place ? c.frames.findIndex((f) => f.epoch === place.epoch) : -1;
+  // While the run trains, each epoch turns the axes of the cloud: its place on the old ones is no longer its place.
+  const stale = !!place && place.axes !== c.frames.at(-1)!.epoch;
+  const at = place && !stale ? c.frames.findIndex((f) => f.epoch === place.epoch) : -1;
   const near = useMemo(() => (place ? place.near!.map((p) => pos.indexOf(p)).filter((i) => i >= 0) : []), [place, pos]);
   useEffect(() => onPlace(place && at >= 0 ? { frame: at, xyz: place.xyz!, near } : null), [onPlace, place, at, near]);
   if (!info.data) return null;
@@ -88,6 +90,12 @@ export function OwnImage({ runId, film, onPlace }: { runId: string; film: Film<C
             {place && <p className="m-0 text-ink-2">{place.rarity === 1 ? t("own.strangeAll") : t(place.strange ? "own.strangeWhy" : "own.known", { share: percent(Math.floor(100 * place.rarity!) / 100) })}</p>}
             {answer.place?.reason && <p className="m-0 text-ink-2">{answer.place.reason}</p>}
             {place && <Thumbs runId={runId} film={film} list={near.slice(0, 8)} />}
+            {stale && <p className="m-0 text-ink-2">{t("own.stale")}</p>}
+            {stale && (
+              <button type="button" onClick={() => choose(chosen.file)} className="cursor-pointer self-start text-left text-accent hover:underline">
+                {t("own.again")}
+              </button>
+            )}
             {place && at >= 0 && frame.epoch !== place.epoch && (
               <button type="button" onClick={() => go(at)} className="cursor-pointer self-start text-left text-accent hover:underline">
                 {t("own.epoch", { epoch: epochName(place.epoch!) })}

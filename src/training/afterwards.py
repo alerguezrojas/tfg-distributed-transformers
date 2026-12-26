@@ -82,8 +82,9 @@ def _same_images(stored, val, task) -> None:
 
 
 def add_blocks(folder: Path, epoch: int, loaded: Loaded, val, task, batch: int, workers: int,
-               start: Loaded | None = None) -> None:
-    """What ``epoch`` of a monitored run lacks of the reading of its blocks."""
+               start: Loaded | None = None) -> tuple[bool, bool]:
+    """What ``epoch`` of a monitored run lacks of the reading of its blocks. Returns whether the blocks were added, and
+    whether the network before training was."""
     stored = load_monitor_set(folder)
     try:
         before = load_epoch(folder, epoch)
@@ -115,6 +116,7 @@ def add_blocks(folder: Path, epoch: int, loaded: Loaded, val, task, batch: int, 
         rewrite_arrays(folder / f"epoch_{epoch:03d}.npz", found)
     if first is not None and not started:       # last: while it is not there, it can be tried again
         write_arrays(folder / START_FILE, first)
+    return not whole, first is not None and not started
 
 
 def capture(folder: Path, epoch: int, loaded: Loaded, val, task, classes, metrics: dict, batch: int, workers: int,

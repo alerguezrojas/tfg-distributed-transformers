@@ -47,6 +47,8 @@ class Place(BaseModel):
     reason: str = Field(description="Why it cannot be placed; empty if it can.")
     epoch: int = Field(default=0, description="The epoch of the weights: only there it can be compared.")
     xyz: list[float] = Field(default=[], description="On the axes of `/cloud`.")
+    axes: int = Field(default=0, description="The last epoch of the cloud, which its axes come from. In a run in progress, a "
+                                             "new epoch changes them and `xyz` is no longer on those of `/cloud`.")
     near: list[int] = Field(default=[], description="The most alike images, the first one the most: positions in the monitor set.")
     rarity: float = Field(default=0, description="Share of the followed images that are closer to their neighbours than "
                                                  "this one is to its own.")

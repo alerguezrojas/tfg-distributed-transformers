@@ -130,19 +130,19 @@ function Body({ mode, detail, runId, best, onBench }: { mode: Mode; detail: RunD
     case "cloud":
       return (
         <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("cloud.what") })}</p>}>
-          <Cloud3D runId={runId} />
+          <Cloud3D key={runId} runId={runId} />
         </Suspense>
       );
     case "sheets":
       return (
         <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("sheets.what") })}</p>}>
-          <Sheets3D runId={runId} />
+          <Sheets3D key={runId} runId={runId} />
         </Suspense>
       );
     case "relief":
       return (
         <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("relief.what") })}</p>}>
-          <Relief3D runId={runId} />
+          <Relief3D key={runId} runId={runId} />
         </Suspense>
       );
     case "net":

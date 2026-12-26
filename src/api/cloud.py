@@ -69,7 +69,7 @@ def place_image(run: RunInfo, table: pd.DataFrame, vector: Vector) -> Place:
     x = np.asarray(x, dtype=np.float64)[found.made["pos"]]
     new = newcomer(vector.values, x)
     xyz = (vector.values - x.mean(axis=0)) @ found.made["axes"].components.T
-    return Place(reason="", epoch=epoch, xyz=[round(float(v), 5) for v in xyz], rarity=round(new.rarity, 4),
+    return Place(reason="", epoch=epoch, xyz=[round(float(v), 5) for v in xyz], axes=found.made["epochs"][-1].epoch, rarity=round(new.rarity, 4),
                  near=[found.made["pos"][i] for i in new.near], strange=new.rarity > STRANGE)
 
 

@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -124,6 +125,14 @@ def test_how_it_was_before_training_is_offered_if_it_can_be_read(env, monkeypatc
         (folder / "start.npz").touch()
     j = client.get(url).json()
     assert (j["missing"], j["possible"]) == (missing, missing == "start")
+
+
+@pytest.mark.parametrize("model, here", [
+    ("convnext_tiny.fb_in22k", True), ("convnext_tiny.fb_in1k", False), ("convnext_tiny", True), ("resnet50", False)])
+def test_the_weights_it_started_from_are_the_ones_of_its_tag(monkeypatch, model, here):
+    monkeypatch.setattr(inspection_routes, "downloaded_models", lambda: {"convnext_tiny.fb_in22k"})
+    monkeypatch.setattr(inspection_routes, "read_manifest", lambda path: {"config": {"model": {"pretrained": True}}})
+    assert inspection_routes._start_here(SimpleNamespace(model=model, manifest_path=None)) is here
 
 
 def test_nothing_is_offered_without_the_weights(env):
