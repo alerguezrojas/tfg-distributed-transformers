@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { Stage, type Vec3 } from "../net3d/stage";
 import { outside, reach } from "./data";
 import { Dots, Travel } from "./dots";
+import { turnTo, turned, type Turn } from "./turn";
 
 /** Half the side of the box the cloud is scaled to. */
 const HALF = 10;
@@ -26,6 +27,7 @@ export class CloudScene {
   private trail: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial> | null = null;
   private guest: { at: Guest; dot: Dots; ties: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> } | null = null;
   private scale = 1;
+  private turn: Turn | null = null;
   private epoch = -1;
   private readonly travel = new Travel(0.75);
   private selected: number | null = null;
@@ -42,14 +44,21 @@ export class CloudScene {
     this.stage.dispose();
   }
 
-  /** Every epoch, in order. With the same number of points the camera stays where it is. */
+  /** Every epoch, in order. With the same number of points the camera stays where it is, and an epoch that arrives does not
+   * turn the cloud: its new axes are taken to the ones on screen. */
   setFrames(xyz: Float32Array[]): void {
+    const last = Math.min(this.frames.length, xyz.length) - 1;
     this.scale = HALF / reach(xyz.map((f) => ({ xyz: f })));
-    this.frames = xyz.map((f) => f.map((v) => v * this.scale));
+    this.turn = last < 0 ? null : turnTo(xyz[last]!, this.frames[last]!, 3);
+    this.frames = xyz.map((f) => this.placed(f));
     const n = (xyz[0]?.length ?? 0) / 3;
     if (n !== this.n) this.build(n);
     this.follow();
     this.draw(this.guest?.at ?? null);
+  }
+
+  private placed(xyz: ArrayLike<number>): Float32Array {
+    return turned(xyz, this.turn, 3).map((v) => v * this.scale);
   }
 
   private build(n: number): void {
@@ -108,7 +117,7 @@ export class CloudScene {
     if (at) {
       const dot = new Dots(this.stage, 1, { size: [0.95, 0.95] });
       dot.look(new Float32Array([1, 1, 1]), new Uint8Array([1]));
-      dot.move(at.xyz.map((v) => v * this.scale));
+      dot.move(this.placed(at.xyz));
       const ties = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
       ties.frustumCulled = false;
       this.stage.scene.add(ties, dot.points);
@@ -123,7 +132,7 @@ export class CloudScene {
     const { at, dot, ties } = this.guest;
     dot.points.visible = ties.visible = at.frame === this.epoch;
     if (!ties.visible) return;
-    const from = at.xyz.map((v) => v * this.scale);
+    const from = this.placed(at.xyz);
     const ends = at.near.flatMap((i) => [...from, ...this.travel.now.subarray(i * 3, i * 3 + 3)]);
     ties.geometry.dispose();
     ties.geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ends, 3));
@@ -170,7 +179,7 @@ export class CloudScene {
     if (!this.dots) return;
     const s = HALF * 0.86;
     const corners = [-s, s].flatMap((x) => [-s, s].flatMap((y) => [-s, s].map((z): Vec3 => [x, y, z])));
-    const guest = this.guest ? [this.guest.at.xyz.map((v) => v * this.scale) as Vec3] : [];
+    const guest = this.guest ? [[...this.placed(this.guest.at.xyz)] as Vec3] : [];
     this.stage.go(this.stage.fit([...corners, ...outside(this.frames, s, HALF), ...guest], [0.55, 0.32, 1], { top: 0.03, bottom: 0.03, left: 0.02, right: 0.02 }), jump);
   }
 

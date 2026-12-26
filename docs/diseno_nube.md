@@ -53,6 +53,12 @@ lineal) y el monitor ya lo guarda para 512 imágenes fijas de validación. Vale 
 
 En PANDA, las clases que más se mezclan son grados contiguos (ISUP 4 con 3, 2 con 1).
 
+**Durante el entrenamiento** la nube crece con cada época. Los ejes salen de la última, así que cada época nueva los cambia, y la
+nube entera daba un salto: en una prueba con EuroSAT, los puntos se movían entre 0,8 y 1,6 veces el radio de la nube, casi todo
+por el cambio de ejes. La página la gira (o la refleja) para dejarla lo más parecida posible a la que estaba en pantalla
+(Procrustes ortogonal, `lib/cloud3d/turn.ts`), y lo que queda, de 0,3 a 0,1, es lo que aprendió la red. El giro no cambia las
+distancias. El relieve de errores hace lo mismo con su mapa.
+
 ## 4. Datos, API y límites
 
 - Usa los *embeddings* de `epoch_<EEE>.npz` ([formato](inspeccion.md)); no se guarda nada nuevo. Con

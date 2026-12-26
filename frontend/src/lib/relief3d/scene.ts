@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { Dots, Travel } from "../cloud3d/dots";
+import { turnTo, turned } from "../cloud3d/turn";
 import { Stage, type Vec3 } from "../net3d/stage";
 import { groundOf, raise, spread, type Ground, type Heights } from "./data";
 
@@ -19,6 +20,7 @@ export class ReliefScene {
   protected readonly sight: number[] = [0, 0.8];
   private readonly stage: Stage;
   private data: Heights | null = null;
+  private floor: Float32Array = new Float32Array(0);
   private at: Float32Array = new Float32Array(0);
   private ground: Ground | null = null;
   private mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
@@ -41,11 +43,12 @@ export class ReliefScene {
     this.stage.dispose();
   }
 
-  /** The run. While its map is the same the camera stays where it is. */
+  /** The run. With as many images the camera stays where it is, and another map of them is turned to the one on screen. */
   setData(d: Heights): void {
     const same = this.data?.n === d.n;
     this.data = d;
-    this.at = spread(d.floor);
+    this.floor = turned(d.floor, same ? turnTo(d.floor, this.floor, 2) : null, 2);
+    this.at = spread(this.floor);
     this.ground = groundOf(this.at, SIDE, REACH);
     if (!same) this.build(d);
     const solid = this.mesh!.geometry.getAttribute("solid") as THREE.BufferAttribute;

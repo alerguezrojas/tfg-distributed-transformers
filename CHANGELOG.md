@@ -26,6 +26,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 ### Cambiado
 
 - La nube de *Cómo aprende* no enseña el reproductor cuando solo hay una época.
+- Durante un entrenamiento, la nube y el relieve ya no dan un salto ni pierden la cámara al llegar cada época: solo se mueve lo
+  que la red ha aprendido.
 - Los entrenamientos nuevos con `--monitor` guardan también cómo es la red antes de entrenar, y la nube empieza ahí.
 
 ### Corregido

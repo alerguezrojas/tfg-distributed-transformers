@@ -25,14 +25,16 @@ cambió el código).
 - [x] *Cómo aprende* → *Relieve de errores*: qué zonas no aprende la red y qué fallos están sueltos ([`diseno_relieve.md`](diseno_relieve.md)).
 - [x] *Cómo aprende* → *Nube* → *Una imagen propia*: entre cuáles cae y si se parece a algo conocido ([`diseno_nube.md`](diseno_nube.md#5-una-imagen-propia)). Solo en la nube: para las láminas habría que guardar los ejes de cada bloque.
 - [x] *Comparar* → *Imagen a imagen*: dos runs ante las mismas imágenes, si la diferencia es casualidad y si conviene juntarlos ([`diseno_frente.md`](diseno_frente.md)).
+- [x] Las vistas en 3D, en directo: la nube y el relieve siguen el entrenamiento sin saltos entre épocas.
 - [x] El monitor guarda cómo es la red antes de entrenar (`start.npz`), y `paravit inspect` lo añade a los runs antiguos.
 
 **En curso (26/12/2026): más vistas en 3D de *Dentro del modelo*.** Han de servir para cualquier dataset y red, no solo los
 médicos: las dos primeras están probadas con EuroSAT (ViT y ConvNeXt), BigEarthNet y PANDA. Siguientes, en este orden:
 
 - [ ] Coste de la red en 3D: parámetros, tiempo y memoria de cada bloque, medidos frente a predichos.
-- [ ] Todos los runs en el espacio tiempo, acierto y energía.
-- [ ] Todo lo anterior en directo, durante el entrenamiento.
+- [ ] Mapa de un dataset antes de entrenar: qué clases se parecen, qué imágenes tienen una etiqueta dudosa y si test se parece a train.
+- [ ] Qué run compensa: acierto frente a tiempo. En dos ejes, no en tres: en los runs guardados la energía va casi a la par del tiempo
+  (correlación de 0,96 a 0,997, salvo en DermaMNIST, 0,68).
 - [ ] Varias GPU: cálculo, comunicación y espera (necesita VERODE o Kaggle).
 
 Descartada la atención apilada sobre la imagen: repite lo que ya enseñan *La red en 3D* y *Atención*.

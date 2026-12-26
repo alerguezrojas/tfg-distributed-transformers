@@ -13,7 +13,7 @@
 ## 2. Qué se ve
 
 - **El mapa** junta las imágenes que se parecen para la red en la última época, y es el mismo en todas: solo cambian las
-  alturas. Así se ve qué zonas se hunden al entrenar y cuáles no.
+  alturas (mientras entrena, el mapa también, [lo menos posible](diseno_nube.md#3-cómo-se-calcula-srcanalysiscloudpy)). Así se ve qué zonas se hunden al entrenar y cuáles no.
 - **La altura** de cada imagen es su error (§3), de 0 a 100 %. A partir del 50 % lleva un poste que la une al suelo.
 - **El suelo** entre imágenes es la media de las de alrededor, con curvas de nivel cada 10 %. Una sola imagen no levanta una
   montaña: hacen falta varias altas juntas. Donde no hay imágenes no hay suelo.
