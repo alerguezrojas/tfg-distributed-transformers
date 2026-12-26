@@ -1,0 +1,124 @@
+"""El mapa de un dataset antes de entrenar: qué hay hecho, qué hace falta para hacerlo y sus puntos en JSON
+(docs/diseno_mapa.md). Lo calcula ``scripts/map_dataset.py``; aquí solo se lee lo guardado. Sin torch."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from src.analysis import dataset_map as dm
+from src.analysis.cloud import mean_share
+from src.api import cases, map_schemas as ms
+from src.api.datasets import DatasetCatalog
+from src.api.flow import _blob
+from src.data.cards import card_of
+from src.explore import maps
+from src.explore import dataset_local as local
+from src.explore.local import downloaded_models
+from src.i18n import tr
+from src.jobs import maps as jobs
+
+MAX_DOUBTFUL = 60           # sent, of the ones there are
+
+_SAVED = cases._ImageCache(2)
+_VIEWS = cases._ImageCache(4)
+
+
+class NoMap(LookupError):
+    pass
+
+
+def _saved(name: str, jobs_dir: Path | None) -> maps.SavedMap | None:
+    path = maps.path_of(name, jobs.folder(jobs_dir))
+    stamp = maps.stamp_of(path)
+    return _SAVED.get((str(path), stamp), lambda: maps.load(path)) if stamp else None
+
+
+def _why_not(catalog: DatasetCatalog, name: str, networks: set[str]) -> str:
+    info, found = catalog.info(name), catalog.locate(name)
+    if card_of(name).external:
+        return tr("It has no training images: it is only for external validation.",
+                  "No tiene imágenes de entrenamiento: solo sirve para validación externa.")
+    if not local.available(name, found.layout) or (name == "bigearthnet" and found.layout.root is None):
+        return catalog.missing_hint(info)
+    if not networks:
+        return tr("There is no network of timm on this machine. One can be downloaded in Models.",
+                  "No hay ninguna red de timm en esta máquina. Se puede descargar una en Modelos.")
+    return ""
+
+
+def state(catalog: DatasetCatalog, name: str, jobs_dir: Path | None) -> ms.MapState:
+    catalog.info(name)
+    networks = downloaded_models()
+    last, saved = jobs.latest(name, jobs_dir), _saved(name, jobs_dir)
+    status = last.status if last else "none"
+    now = maps.stamp_of(local.key_file(name, catalog.locate(name).layout))
+    return ms.MapState(
+        reason=_why_not(catalog, name, networks), networks=sorted(networks), network=jobs.choose_network(networks) or "",
+        state=status if status in ("running", "failed") else "none", share=last.share if last else None,
+        error=(last.error or tr("the process was cut short.", "el proceso se cortó sin terminar.")) if status == "failed" else "",
+        made=saved.about.made if saved else None, made_with=saved.about.network if saved else "",
+        stale=bool(saved and now and saved.about.stamp and now != saved.about.stamp))
+
+
+def view(name: str, jobs_dir: Path | None) -> ms.DatasetMap:
+    saved = _saved(name, jobs_dir)
+    if saved is None:
+        raise NoMap(name)
+    return _VIEWS.get((name, saved.about.made), lambda: _view(saved))
+
+
+def thumbnail(name: str, i: int, jobs_dir: Path | None) -> bytes:
+    saved = _saved(name, jobs_dir)
+    if saved is None or not 0 <= i < len(saved.ends):
+        raise NoMap(name)
+    return saved.thumbnail(i)
+
+
+def _view(saved: maps.SavedMap) -> ms.DatasetMap:
+    about = saved.about
+    train, val, test = (saved.of(s) for s in ("train", "val", "test"))
+    held = np.concatenate([val, test]) if len(val) + len(test) else train
+    one = None if about.task == "multilabel" else (
+        saved.labels.argmax(axis=1) if len(about.classes) > 1 else 1 - saved.labels[:, 0].astype(int))
+    names = [*about.classes, "multiple", "none"]
+    shown = [s for s in maps.SPLIT_ORDER if len(saved.of(s))]
+    number = np.array([shown.index(s) if s in shown else -1 for s in maps.SPLIT_ORDER])
+
+    def group(g: int) -> int:                   # of a dataset of one class, "not that one" is the last group
+        return int(g) if len(about.classes) > 1 or g == 0 else len(names) - 1
+
+    seen = dm.Seen(saved.near, saved.share, saved.guess, saved.agree, saved.far)
+    odd = dm.doubtful(seen, one) if one is not None else np.array([], dtype=int)
+    out = dm.beyond(saved.far, val, test)
+    return ms.DatasetMap(
+        network=about.network, task=about.task, ordered=about.ordinal, groups=names, k=saved.near.shape[1], usual=dm.USUAL,
+        splits=[ms.MapSplit(split=s, n=len(saved.of(s)), total=about.totals[s], beyond=_round(out) if s == "test" else None,
+                            differs=s == "test" and dm.differs(out, len(val), len(test))) for s in shown],
+        split=number[saved.split].tolist(), index=saved.index.tolist(),
+        labels=[np.flatnonzero(row).tolist() for row in saved.labels], xyz=_blob(saved.xyz), kept=about.kept,
+        near=_blob(saved.near.astype(np.float32)), share=_blob(saved.share),
+        guess=[] if one is None else [group(g) for g in saved.guess],
+        score=round(mean_share(saved.share[held], None if one is None else one[held]), 4),
+        chance=round(_chance(saved.labels, one, train, held), 4),
+        copying=None if one is None or not len(val) else round(float((saved.guess[val] == one[val]).mean()), 4),
+        largest=None if one is None or not len(val) else round(float(np.bincount(one[val]).max() / len(val)), 4),
+        classes=[] if one is None else [
+            ms.MapClass(group=group(c.group), n=c.n, share=round(c.share, 4), other=None if c.other < 0 else group(c.other),
+                        other_share=round(c.other_share, 4)) for c in dm.by_class(saved.near, one, held)],
+        doubtful=odd[:MAX_DOUBTFUL].tolist(), n_doubtful=len(odd))
+
+
+def _round(v: float | None) -> float | None:
+    return None if v is None else round(v, 4)
+
+
+def _chance(labels: np.ndarray, one: np.ndarray | None, train: np.ndarray, held: np.ndarray) -> float:
+    """The score with neighbours of train taken at random."""
+    if one is not None:
+        usual = np.bincount(one[train], minlength=int(one.max()) + 1) / len(train)
+        return mean_share(usual[one[held]], one[held])
+    a, b = (labels[held] > 0).astype(np.float32), (labels[train] > 0).astype(np.float32)
+    both = a @ b.T
+    either = a.sum(axis=1)[:, None] + b.sum(axis=1)[None] - both
+    return float(np.where(either > 0, both / np.maximum(either, 1), 1.0).mean())

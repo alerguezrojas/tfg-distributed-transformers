@@ -871,6 +871,12 @@ para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la rad
 los valores medidos ([contrato](diseno_red3d.md)). Cuando faltan, la página dice qué opción los
 genera. La arquitectura y la API están en [la web por dentro](web_v2.md).
 
+**Mirar un dataset antes de entrenar.** En su página, *Antes de entrenar* → **Mirar el dataset** (o `uv run paravit.py map
+medmnist_derma`) coloca sus imágenes en 3D con una red preentrenada que ya esté descargada. Dice qué clases van a costar, qué
+imágenes conviene mirar, si test se parece a val y qué acierto hay que superar ([cuánto acierta](diseno_mapa.md)).
+
+![Antes de entrenar: las imágenes de PathMNIST vistas por una red preentrenada](img/web/mapa.png)
+
 **Completar un run que ya terminó.** Si el run conserva sus pesos, el botón **Calcularlo** (o `uv run paravit.py inspect <id>`)
 añade en unos segundos la nube, los errores y dónde se decide cada respuesta, sin volver a entrenar. Es de una sola época, y
 antes de guardar comprueba que los pesos dan los resultados del run

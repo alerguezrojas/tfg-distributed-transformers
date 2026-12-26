@@ -1155,6 +1155,8 @@ Rutas `/datasets` (índice) y `/datasets/:name`; API en `src/api/datasets.py` (l
 - **Copias entre particiones:** cuántas muestras de cada partición están repetidas y cuántas tienen una copia en
   train, leído de `src/explore/copies.json` ([cómo se buscan](datasets/copias.md)). Sin búsqueda hecha, la
   sección no sale.
+- **Antes de entrenar:** el dataset en 3D visto por una red preentrenada, si se ha pedido; se pide ahí mismo
+  ([qué dice y cuánto acierta](diseno_mapa.md)). Es lo único de la página que escribe, y solo en `jobs/maps/`.
 - **De dónde sale cada cifra:** las clases, la tarea y los canales, del registro (un proceso hijo,
   `profile_worker catalog`, con caché en disco ligada a la fecha de `src/data/*.py`: la API sigue sin
   torch); licencia, fuente y tamaños de referencia, de `src/data/cards.py`; los tamaños y las cuentas

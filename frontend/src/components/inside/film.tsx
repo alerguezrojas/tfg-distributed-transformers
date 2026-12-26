@@ -240,26 +240,32 @@ export function Colours<F extends Frame>({ film }: { film: Film<F> }) {
         value={by}
         onChange={(v) => set({ by: v === "true" ? null : v, only: null })}
       />
-      <ul className="m-0 flex list-none flex-col p-0 text-ui">
-        {rows.map((r) => {
-          const name = nameOf(r);
-          return (
-            <li key={r.key}>
-              <button
-                type="button" aria-pressed={only === r.key} onClick={() => set({ only: only === r.key ? null : r.key })}
-                className={cn("flex w-full cursor-pointer items-center gap-2 py-0.5 text-left hover:text-ink", only === null || only === r.key ? "text-ink" : "text-ink-2")}
-              >
-                <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", only !== null && only !== r.key && "opacity-30")} style={{ background: r.colour }} />
-                <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
-                <span className="tnum text-ink-2">{r.count}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <Legend rows={rows} only={only} nameOf={nameOf} onOnly={(key) => set({ only: key })} />
       <p className="m-0 text-xs text-ink-2">{t(c.single || by === "outcome" ? "cloud.legendHint" : "cloud.legendHintMulti")}</p>
       {by === "outcome" && !c.single && <p className="m-0 text-xs text-ink-2">{t("cloud.rightMulti")}</p>}
     </Group>
+  );
+}
+
+export function Legend({ rows, only, nameOf, onOnly }: { rows: LegendRow[]; only: number | null; nameOf: (r: LegendRow) => string; onOnly: (key: number | null) => void }) {
+  return (
+    <ul className="m-0 flex list-none flex-col p-0 text-ui">
+      {rows.map((r) => {
+        const name = nameOf(r);
+        return (
+          <li key={r.key}>
+            <button
+              type="button" aria-pressed={only === r.key} onClick={() => onOnly(only === r.key ? null : r.key)}
+              className={cn("flex w-full cursor-pointer items-center gap-2 py-0.5 text-left hover:text-ink", only === null || only === r.key ? "text-ink" : "text-ink-2")}
+            >
+              <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", only !== null && only !== r.key && "opacity-30")} style={{ background: r.colour }} />
+              <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
+              <span className="tnum text-ink-2">{r.count}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -292,18 +298,31 @@ export function Picked<F extends Frame>({ runId, film, children }: { runId: stri
 export function Thumbs<F extends Frame>({ runId, film, list, nameOf }: { runId: string; film: Film<F>; list: number[]; nameOf?: (i: number) => string }) {
   const { c, pos, picked, set } = film;
   return (
+    <ThumbGrid
+      list={list} picked={picked} imageOf={(i) => sampleImageUrl(runId, pos[i]!, "tissue", null, 96)} numberOf={(i) => pos[i]!}
+      nameOf={nameOf ?? ((i) => trueText(c, i))} onPick={(i) => set({ pos: pos[i]! })}
+    />
+  );
+}
+
+export function ThumbGrid({ list, picked, imageOf, nameOf, numberOf, onPick }: {
+  list: number[];
+  picked: number | null;
+  imageOf: (i: number) => string;
+  nameOf: (i: number) => string;
+  numberOf: (i: number) => number;
+  onPick: (i: number) => void;
+}) {
+  return (
     <div className="grid grid-cols-4 gap-1.5">
-      {list.map((i) => {
-        const name = nameOf ? nameOf(i) : trueText(c, i);
-        return (
-          <button
-            key={i} type="button" aria-pressed={picked === i} aria-label={`#${pos[i]}: ${name}`} title={name} onClick={() => set({ pos: pos[i]! })}
-            className={cn("aspect-square cursor-pointer overflow-hidden border-2 p-0", picked === i ? "border-ink" : "border-transparent hover:border-ink-2")}
-          >
-            <img src={sampleImageUrl(runId, pos[i]!, "tissue", null, 96)} alt="" loading="lazy" className="block size-full object-cover" />
-          </button>
-        );
-      })}
+      {list.map((i) => (
+        <button
+          key={i} type="button" aria-pressed={picked === i} aria-label={`#${numberOf(i)}: ${nameOf(i)}`} title={nameOf(i)} onClick={() => onPick(i)}
+          className={cn("aspect-square cursor-pointer overflow-hidden border-2 p-0", picked === i ? "border-ink" : "border-transparent hover:border-ink-2")}
+        >
+          <img src={imageOf(i)} alt="" loading="lazy" className="block size-full object-cover" />
+        </button>
+      ))}
     </div>
   );
 }

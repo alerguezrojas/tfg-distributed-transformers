@@ -215,6 +215,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/{name}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether there is a map of the dataset, or one can be made */
+        get: operations["get_state_of_api_datasets__name__map_get"];
+        put?: never;
+        /**
+         * Look at the dataset with a pretrained network
+         * @description Starts ``scripts/map_dataset.py`` as a detached process: it trains nothing and only reads the dataset.
+         */
+        post: operations["make_map_api_datasets__name__map_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{name}/map/images/{i}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One image of the map */
+        get: operations["get_image_api_datasets__name__map_images__i__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{name}/map/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The images of the dataset as a pretrained network sees them */
+        get: operations["get_points_api_datasets__name__map_points_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/disk": {
         parameters: {
             query?: never;
@@ -3965,6 +4020,98 @@ export interface components {
             url: string;
         };
         /**
+         * DatasetMap
+         * @description A sample of the images as points, placed by a pretrained network that nobody has fine-tuned.
+         */
+        DatasetMap: {
+            /**
+             * Chance
+             * @description What `score` would be with random neighbours.
+             */
+            chance: number;
+            /**
+             * Classes
+             * @description Over val and test, the hardest first (one label per image).
+             */
+            classes: components["schemas"]["MapClass"][];
+            /**
+             * Copying
+             * @description Accuracy in val of answering `guess`, without training anything.
+             */
+            copying: number | null;
+            /**
+             * Doubtful
+             * @description Positions of the images whose neighbours are all of one other class, the closest first.
+             */
+            doubtful: number[];
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             */
+            groups: string[];
+            /**
+             * Guess
+             * @description Class most of its neighbours are of, index in `groups`; empty with several labels per image.
+             */
+            guess: number[];
+            /**
+             * Index
+             * @description Position of each image in its split.
+             */
+            index: number[];
+            /**
+             * K
+             * @description Neighbours of each image that are looked at, always of train.
+             */
+            k: number;
+            /**
+             * Kept
+             * @description Fraction of the differences that the three axes keep.
+             */
+            kept: number;
+            /**
+             * Labels
+             * @description Class(es) of each point, index in `groups`; empty for none.
+             */
+            labels: number[][];
+            /**
+             * Largest
+             * @description Accuracy in val of always answering its most common class.
+             */
+            largest: number | null;
+            /** N Doubtful */
+            n_doubtful: number;
+            /** @description `[image][k]`: positions of its neighbours, the nearest first. */
+            near: components["schemas"]["FlowArray"];
+            /** Network */
+            network: string;
+            /**
+             * Ordered
+             * @description The classes are the degrees of a scale.
+             */
+            ordered: boolean;
+            /**
+             * Score
+             * @description Mean of `share` over val and test; the mean of the classes when each image has one.
+             */
+            score: number;
+            /** @description `[image]`: labels it has in common with its neighbours, from 0 to 1. */
+            share: components["schemas"]["FlowArray"];
+            /**
+             * Split
+             * @description Split of each point, index in `splits`.
+             */
+            split: number[];
+            /** Splits */
+            splits: components["schemas"]["MapSplit"][];
+            /** Task */
+            task: string;
+            /** Usual */
+            usual: number;
+            /** @description `[image][3]`. */
+            xyz: components["schemas"]["FlowArray"];
+        };
+        /**
          * DatasetOrigin
          * @description Where a dataset brought from Hugging Face comes from.
          */
@@ -6486,6 +6633,121 @@ export interface components {
             monitor: boolean;
             /** Trace */
             trace: string;
+        };
+        /**
+         * MapClass
+         * @description What is around the images of a class that the network has not been trained with.
+         */
+        MapClass: {
+            /**
+             * Group
+             * @description Index in `groups`.
+             */
+            group: number;
+            /**
+             * N
+             * @description Images looked at.
+             */
+            n: number;
+            /**
+             * Other
+             * @description The other class there is most of around them, index in `groups`.
+             */
+            other: number | null;
+            /** Other Share */
+            other_share: number;
+            /**
+             * Share
+             * @description Fraction of their neighbours that are of the class.
+             */
+            share: number;
+        };
+        /** MapRequest */
+        MapRequest: {
+            /**
+             * Network
+             * @description One of `networks`; empty for the usual one.
+             * @default
+             */
+            network: string;
+        };
+        /** MapSplit */
+        MapSplit: {
+            /**
+             * Beyond
+             * @description Only of test: fraction that is farther from train than all of val but `usual`.
+             */
+            beyond?: number | null;
+            /**
+             * Differs
+             * @description `beyond` is more than chance explains: the split is not like val.
+             * @default false
+             */
+            differs: boolean;
+            /**
+             * N
+             * @description Images looked at.
+             */
+            n: number;
+            /** Split */
+            split: string;
+            /**
+             * Total
+             * @description Images of the split.
+             */
+            total: number;
+        };
+        /** MapState */
+        MapState: {
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /**
+             * Made
+             * @description When the saved one was made; it is also its version. Null: there is none.
+             */
+            made?: number | null;
+            /**
+             * Made With
+             * @description The network of the saved one.
+             * @default
+             */
+            made_with: string;
+            /**
+             * Network
+             * @description The one it would be made with if none is chosen.
+             */
+            network: string;
+            /**
+             * Networks
+             * @description Networks of timm on this machine, any of which can look at it.
+             */
+            networks: string[];
+            /**
+             * Reason
+             * @description Why it cannot be made here; empty when it can.
+             * @default
+             */
+            reason: string;
+            /**
+             * Share
+             * @description Of the images already read, while it runs.
+             */
+            share?: number | null;
+            /**
+             * Stale
+             * @description The files of the dataset are not the ones it was made from.
+             * @default false
+             */
+            stale: boolean;
+            /**
+             * State
+             * @description Of the last attempt.
+             * @enum {string}
+             */
+            state: "none" | "running" | "failed";
         };
         /**
          * MetricSeries
@@ -10349,6 +10611,170 @@ export interface operations {
                 content: {
                     "image/jpeg": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_state_of_api_datasets__name__map_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapState"];
+                };
+            };
+            /** @description No such dataset, or it has no map */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_map_api_datasets__name__map_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapState"];
+                };
+            };
+            /** @description No such dataset, or it has no map */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It cannot be done here, or the GPU is busy */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_image_api_datasets__name__map_images__i__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                i: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description No such dataset, or it has no map */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_points_api_datasets__name__map_points_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetMap"];
+                };
+            };
+            /** @description No such dataset, or it has no map */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

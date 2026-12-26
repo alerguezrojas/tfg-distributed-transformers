@@ -1,4 +1,4 @@
-import { Scene } from "three";
+import { Scene, type LineSegments } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Dots } from "./dots";
 import { CloudScene } from "./scene";
@@ -49,5 +49,22 @@ describe("the camera of the cloud", () => {
     expect(stage.go).toHaveBeenCalledTimes(2);
     s.setGuest(null);
     expect(stage.go).toHaveBeenCalledTimes(3);
+  });
+
+  it("ties the selected image to its neighbours without moving the camera", () => {
+    const s = new CloudScene(document.createElement("div"), "cloud");
+    s.setFrames(cloud(0));
+    s.setEpoch(0);
+    const went = stage.go.mock.calls.length;
+    s.setSelected(1);
+    s.setNear([0, 3]);
+    const lines = () => (stage as unknown as { scene: Scene }).scene.children.filter((o) => o.type === "LineSegments").at(-1) as LineSegments;
+    const ends = () => [...lines().geometry.getAttribute("position").array];
+    const at = (i: number) => [0, 1, 2].map((k) => (i * 3 + k) * 1.25);
+    expect(lines().visible).toBe(true);
+    expect(ends().map((v) => +v.toFixed(3))).toEqual([...at(1), ...at(0), ...at(1), ...at(3)].map((v) => +v.toFixed(3)));
+    s.setNear([]);
+    expect(lines().visible).toBe(false);
+    expect(stage.go).toHaveBeenCalledTimes(went);
   });
 });

@@ -18,6 +18,7 @@ WARN_ONLY = frozenset({"gpus free"})
 CLASH = "no clash with other jobs"
 BENCHMARKS = "benchmarks"     # folder of the benchmarks (jobs.benchmarks) inside the jobs folder
 INSPECTIONS = "inspections"   # and of the inspections of finished runs (jobs.inspections)
+MAPS = "maps"                 # and of the maps of the datasets (jobs.maps)
 
 
 @dataclass(frozen=True)
@@ -77,9 +78,9 @@ def occupies(job: dict) -> bool:
 
 
 def gpu_jobs(jobs_dir: Path | None = None) -> list[dict]:
-    """Every job that computes on a GPU: trainings, benchmarks and inspections."""
+    """Every job that computes on a GPU: trainings, benchmarks, inspections and maps."""
     base = Path(jobs_dir or runner.JOBS_DIR)
-    return [j for folder in (base, base / BENCHMARKS, base / INSPECTIONS) for j in runner.list_jobs(folder)]
+    return [j for folder in (base, base / BENCHMARKS, base / INSPECTIONS, base / MAPS) for j in runner.list_jobs(folder)]
 
 
 def occupying(jobs_dir: Path | None = None) -> list[dict]:

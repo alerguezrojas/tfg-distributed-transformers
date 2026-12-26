@@ -138,6 +138,8 @@ export type ClassMap = components["schemas"]["ClassMap"];
 export type Explanation = components["schemas"]["Explanation"];
 export type RunReport = components["schemas"]["RunReport"];
 export type RunInspection = components["schemas"]["RunInspection"];
+export type MapState = components["schemas"]["MapState"];
+export type DatasetMap = components["schemas"]["DatasetMap"];
 export type DownloadState = components["schemas"]["DownloadState"];
 export type BenchmarkJob = components["schemas"]["BenchmarkJob"];
 export type BenchmarkRequest = components["schemas"]["BenchmarkRequest"];
@@ -197,7 +199,7 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "report" | "inspect" | "disk-delete" | "classify" | "comparison" | "import";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "report" | "inspect" | "map" | "disk-delete" | "classify" | "comparison" | "import";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
@@ -228,6 +230,7 @@ export function query(params: Record<string, string | number | boolean | null | 
 }
 
 export const runPath = (id: string, tail: string) => `/api/runs/${encodeURIComponent(id)}/${tail}`;
+const mapPath = (name: string) => `/api/datasets/${encodeURIComponent(name)}/map`;
 
 export const api = {
   runs: () => getJson<RunRow[]>("/api/runs"),
@@ -244,6 +247,11 @@ export const api = {
   report: (id: string) => getJson<RunReport>(runPath(id, "report")),
   inspection: (id: string) => getJson<RunInspection>(runPath(id, "inspection")),
   inspect: (id: string) => postJson<RunInspection>(runPath(id, "inspection"), "inspect", {}),
+  datasetMap: (name: string) => getJson<MapState>(mapPath(name)),
+  makeDatasetMap: (name: string, network: string) => postJson<MapState>(mapPath(name), "map", { network }),
+  datasetMapPoints: (name: string) => getJson<DatasetMap>(`${mapPath(name)}/points`),
+  /** ``made``: another map has other images under the same address. */
+  datasetMapImage: (name: string, i: number, made: number) => `${mapPath(name)}/images/${i}?v=${made}`,
   writeReport: (id: string) => postJson<RunReport>(runPath(id, "report"), "report", {}),
   layers: (id: string) => getJson<RunLayers>(runPath(id, "layers")),
   layerStudy: (id: string) => getJson<LayerStudy>(runPath(id, "layer-study")),

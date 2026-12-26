@@ -4323,6 +4323,180 @@
         "title": "DatasetLink",
         "type": "object"
       },
+      "DatasetMap": {
+        "description": "A sample of the images as points, placed by a pretrained network that nobody has fine-tuned.",
+        "properties": {
+          "chance": {
+            "description": "What `score` would be with random neighbours.",
+            "title": "Chance",
+            "type": "number"
+          },
+          "classes": {
+            "description": "Over val and test, the hardest first (one label per image).",
+            "items": {
+              "$ref": "#/components/schemas/MapClass"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "copying": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accuracy in val of answering `guess`, without training anything.",
+            "title": "Copying"
+          },
+          "doubtful": {
+            "description": "Positions of the images whose neighbours are all of one other class, the closest first.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Doubtful",
+            "type": "array"
+          },
+          "groups": {
+            "description": "The classes of the dataset, then `multiple` and `none`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "guess": {
+            "description": "Class most of its neighbours are of, index in `groups`; empty with several labels per image.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Guess",
+            "type": "array"
+          },
+          "index": {
+            "description": "Position of each image in its split.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Index",
+            "type": "array"
+          },
+          "k": {
+            "description": "Neighbours of each image that are looked at, always of train.",
+            "title": "K",
+            "type": "integer"
+          },
+          "kept": {
+            "description": "Fraction of the differences that the three axes keep.",
+            "title": "Kept",
+            "type": "number"
+          },
+          "labels": {
+            "description": "Class(es) of each point, index in `groups`; empty for none.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "largest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Accuracy in val of always answering its most common class.",
+            "title": "Largest"
+          },
+          "n_doubtful": {
+            "title": "N Doubtful",
+            "type": "integer"
+          },
+          "near": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[image][k]`: positions of its neighbours, the nearest first."
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          },
+          "ordered": {
+            "description": "The classes are the degrees of a scale.",
+            "title": "Ordered",
+            "type": "boolean"
+          },
+          "score": {
+            "description": "Mean of `share` over val and test; the mean of the classes when each image has one.",
+            "title": "Score",
+            "type": "number"
+          },
+          "share": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[image]`: labels it has in common with its neighbours, from 0 to 1."
+          },
+          "split": {
+            "description": "Split of each point, index in `splits`.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Split",
+            "type": "array"
+          },
+          "splits": {
+            "items": {
+              "$ref": "#/components/schemas/MapSplit"
+            },
+            "title": "Splits",
+            "type": "array"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "usual": {
+            "title": "Usual",
+            "type": "number"
+          },
+          "xyz": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[image][3]`."
+          }
+        },
+        "required": [
+          "network",
+          "task",
+          "ordered",
+          "groups",
+          "k",
+          "splits",
+          "usual",
+          "split",
+          "index",
+          "labels",
+          "xyz",
+          "kept",
+          "near",
+          "share",
+          "guess",
+          "score",
+          "chance",
+          "copying",
+          "largest",
+          "classes",
+          "doubtful",
+          "n_doubtful"
+        ],
+        "title": "DatasetMap",
+        "type": "object"
+      },
       "DatasetOrigin": {
         "description": "Where a dataset brought from Hugging Face comes from.",
         "properties": {
@@ -10064,6 +10238,189 @@
           "inspect"
         ],
         "title": "LoggingPreset",
+        "type": "object"
+      },
+      "MapClass": {
+        "description": "What is around the images of a class that the network has not been trained with.",
+        "properties": {
+          "group": {
+            "description": "Index in `groups`.",
+            "title": "Group",
+            "type": "integer"
+          },
+          "n": {
+            "description": "Images looked at.",
+            "title": "N",
+            "type": "integer"
+          },
+          "other": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The other class there is most of around them, index in `groups`.",
+            "title": "Other"
+          },
+          "other_share": {
+            "title": "Other Share",
+            "type": "number"
+          },
+          "share": {
+            "description": "Fraction of their neighbours that are of the class.",
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "group",
+          "n",
+          "share",
+          "other",
+          "other_share"
+        ],
+        "title": "MapClass",
+        "type": "object"
+      },
+      "MapRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "network": {
+            "default": "",
+            "description": "One of `networks`; empty for the usual one.",
+            "maxLength": 120,
+            "title": "Network",
+            "type": "string"
+          }
+        },
+        "title": "MapRequest",
+        "type": "object"
+      },
+      "MapSplit": {
+        "properties": {
+          "beyond": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only of test: fraction that is farther from train than all of val but `usual`.",
+            "title": "Beyond"
+          },
+          "differs": {
+            "default": false,
+            "description": "`beyond` is more than chance explains: the split is not like val.",
+            "title": "Differs",
+            "type": "boolean"
+          },
+          "n": {
+            "description": "Images looked at.",
+            "title": "N",
+            "type": "integer"
+          },
+          "split": {
+            "title": "Split",
+            "type": "string"
+          },
+          "total": {
+            "description": "Images of the split.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "split",
+          "n",
+          "total"
+        ],
+        "title": "MapSplit",
+        "type": "object"
+      },
+      "MapState": {
+        "properties": {
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "made": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the saved one was made; it is also its version. Null: there is none.",
+            "title": "Made"
+          },
+          "made_with": {
+            "default": "",
+            "description": "The network of the saved one.",
+            "title": "Made With",
+            "type": "string"
+          },
+          "network": {
+            "description": "The one it would be made with if none is chosen.",
+            "title": "Network",
+            "type": "string"
+          },
+          "networks": {
+            "description": "Networks of timm on this machine, any of which can look at it.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Networks",
+            "type": "array"
+          },
+          "reason": {
+            "default": "",
+            "description": "Why it cannot be made here; empty when it can.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the images already read, while it runs.",
+            "title": "Share"
+          },
+          "stale": {
+            "default": false,
+            "description": "The files of the dataset are not the ones it was made from.",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "Of the last attempt.",
+            "enum": [
+              "none",
+              "running",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "networks",
+          "network",
+          "state"
+        ],
+        "title": "MapState",
         "type": "object"
       },
       "MetricSeries": {
@@ -18764,6 +19121,203 @@
           }
         },
         "summary": "Example picture of one class",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/datasets/{name}/map": {
+      "get": {
+        "operationId": "get_state_of_api_datasets__name__map_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such dataset, or it has no map"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Whether there is a map of the dataset, or one can be made",
+        "tags": [
+          "datasets"
+        ]
+      },
+      "post": {
+        "description": "Starts ``scripts/map_dataset.py`` as a detached process: it trains nothing and only reads the dataset.",
+        "operationId": "make_map_api_datasets__name__map_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such dataset, or it has no map"
+          },
+          "409": {
+            "description": "It cannot be done here, or the GPU is busy"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Look at the dataset with a pretrained network",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/datasets/{name}/map/images/{i}": {
+      "get": {
+        "operationId": "get_image_api_datasets__name__map_images__i__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "i",
+            "required": true,
+            "schema": {
+              "title": "I",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such dataset, or it has no map"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One image of the map",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/datasets/{name}/map/points": {
+      "get": {
+        "operationId": "get_points_api_datasets__name__map_points_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetMap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such dataset, or it has no map"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The images of the dataset as a pretrained network sees them",
         "tags": [
           "datasets"
         ]

@@ -1,4 +1,4 @@
-import type { CloudView, DuelView, ReliefView, SheetsView } from "../lib/api";
+import type { CloudView, DatasetMap, DuelView, ReliefView, SheetsView } from "../lib/api";
 
 const blob = (shape: number[], v: number[]) => ({ shape, dtype: "f4" as const, data: btoa(String.fromCharCode(...new Uint8Array(Float32Array.from(v).buffer))) });
 
@@ -47,5 +47,19 @@ export function duelView(over: Partial<DuelView> = {}): DuelView {
     ...images, runs: [{ id: "r1", epoch: 4 }, { id: "r2", epoch: 5 }, { id: "r3", epoch: 6 }], sides: [side("r1", 4, [0, 0, 0, 1], 0.5), side("r2", 5, [0, 1, 1, 0], 0.45)],
     lead: blob([4], [0, 0.75, -0.5, 0.25]), who: [0, 1, 2, 3], zones: "yes" as const, whole: true, images: 5400, chance: 0.4, joint: 0.75, joint_chance: 0.01, ahead: [[1, 3], [2]],
     classes: [{ group: 0, images: 2, right: [1, 0.5] }, { group: 1, images: 1, right: [0, 1] }, { group: 2, images: 1, right: [0, 0] }], ...over,
+  };
+}
+
+/** A dataset of three classes seen before training: four images of train and one of each other split. */
+export function datasetMap(over: Partial<DatasetMap> = {}): DatasetMap {
+  return {
+    network: "vit_small", task: "multiclass", ordered: false, groups: ["a", "b", "c", "multiple", "none"], k: 2, usual: 0.05,
+    splits: [{ split: "train", n: 4, total: 400, beyond: null, differs: false }, { split: "val", n: 1, total: 50, beyond: null, differs: false }, { split: "test", n: 1, total: 60, beyond: 0.12, differs: true }],
+    split: [0, 0, 0, 0, 1, 2], index: [0, 10, 20, 30, 7, 9], labels: [[0], [0], [1], [2], [1], [2]],
+    xyz: blob([6, 3], [0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, -4, 1, 1, 0, 0, 0, 1]), kept: 0.4,
+    near: blob([6, 2], [1, 2, 0, 2, 0, 1, 0, 1, 2, 0, 0, 1]), share: blob([6], [0.5, 0.5, 0, 0, 0.5, 0]), guess: [0, 0, 0, 0, 1, 0],
+    score: 0.25, chance: 0.33, copying: 0.73, largest: 0.67,
+    classes: [{ group: 2, n: 5, share: 0.1, other: 0, other_share: 0.8 }, { group: 0, n: 9, share: 1, other: null, other_share: 0 }],
+    doubtful: [5, 3], n_doubtful: 2, ...over,
   };
 }

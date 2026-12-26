@@ -19,7 +19,7 @@ multi-dataset y mejora del predictor analítico con medidas de más máquinas.
 ```bash
 uv sync                                  # entorno (Python 3.12, gestionado con uv)
 uv run pytest -q                         # tests: solo CPU, sin GPU ni dataset (~1,5 min)
-uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | explain | compare-preds | select-ensemble | arch | runs | report | health | inspect | copies | compact | import | web | download | menu
+uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | explain | compare-preds | select-ensemble | arch | runs | report | health | inspect | map | copies | compact | import | web | download | menu
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 uv run paravit.py train --strategy single --config configs/train.yaml --dry-run   # ver el comando sin ejecutar
 uv run paravit.py web                    # la web (API + frontend construido), en 127.0.0.1:8600
@@ -45,6 +45,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/training/flow.py`, `src/api/flow.py` | La red en 3D (con `--xray`): fotos de una imagen dentro de la ViT durante el entrenamiento (atención y todas las neuronas) y sus matrices completas ([contrato](docs/diseno_red3d.md)) |
 | `src/analysis/diagnosis.py`, `src/api/diagnosis.py` | *Diagnóstico* (Dentro del modelo): siete preguntas sobre un run con su respuesta y qué hacer ([límites](docs/diagnostico.md)) |
 | `src/training/depth.py`, `src/analysis/depth.py`, `src/api/depth.py` | *Dónde se decide* (con `--monitor`): qué respondería la red tras cada bloque y en cuál queda decidida cada imagen ([diseño](docs/diseno_bloques.md)) |
+| `src/analysis/dataset_map.py`, `src/explore/maps.py`, `src/api/dataset_map.py` | *Antes de entrenar* (página del dataset, `paravit map`, `scripts/map_dataset.py`): un dataset visto por una red preentrenada, con sus vecinas en train ([diseño](docs/diseno_mapa.md)) |
 | `src/analysis/cloud.py`, `src/api/cloud.py` | *Cómo aprende* (con `--monitor`): las imágenes de validación como nube en 3D, época a época, y cuántos vecinos son de su clase ([diseño](docs/diseno_nube.md)) |
 | `src/analysis/sheets.py`, `relief.py` y sus `src/api/` | *Bloque a bloque* y *Relieve de errores* (en *Cómo aprende*): las mismas imágenes en láminas, una por bloque ([diseño](docs/diseno_laminas.md)), y a la altura de su error ([diseño](docs/diseno_relieve.md)); lo común a las tres vistas, en `src/api/followed.py` y `components/inside/film.tsx` |
 | `src/analysis/duel.py`, `src/api/duel.py` | *Imagen a imagen* (en *Comparar*, runs con `--monitor`): dos runs ante las mismas imágenes, con su prueba de casualidad ([diseño](docs/diseno_frente.md)) |
