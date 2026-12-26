@@ -99,7 +99,7 @@ def test_the_run_gives_the_command_config_and_checkpoint_and_nothing_is_left(env
     expects = info.pop("expects")
     assert "28 x 28 px colour image" in expects
     assert info.pop("samples") == "This run has no monitored samples."
-    assert info == {"reason": "", "weights": "best.pt", "medical": True, "max_bytes": classify.MAX_IMAGE_BYTES}
+    assert info == {"reason": "", "weights": "best.pt", "medical": "yes", "max_bytes": classify.MAX_IMAGE_BYTES}
     image = png()
     out = send(client, run_id, image)
     assert out.status_code == 200, out.text
@@ -340,6 +340,10 @@ def test_the_web_answers_the_same_as_predict_in_the_terminal(tmp_path, monkeypat
     assert e["target"] == got["predicted"][0]
     assert len(e["maps"]) == 7
     assert e["before"] == pytest.approx(max(c["probability"] for c in got["classes"]), abs=1e-3)
+
+
+def test_nothing_is_known_of_the_images_of_the_hub():
+    assert [classify.medical(d) for d in ("medmnist_derma", "bigearthnet", "hf_blanchon_eurosat_rgb")] == ["yes", "no", "unknown"]
 
 
 def test_a_binary_answer_has_the_map_of_its_negative(tmp_path):

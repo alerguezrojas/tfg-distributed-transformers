@@ -3,13 +3,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { api, type Classification } from "../../lib/api";
 import { fmtBytes } from "../../lib/explore";
+import { IMAGE_TYPES, imageOf, medicalNote } from "../../lib/imageFile";
 import { useCanWrite } from "../explore/DownloadAction";
 import { queryStatus } from "../inside/common";
 import { Button, Section } from "../ui/primitives";
 import { mapOf, OcclusionDetails, OcclusionLayer, OcclusionVerdict } from "./Occlusion";
 
-/** By extension: a browser may give no type to a TIFF. */
-const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", tif: "image/tiff", tiff: "image/tiff", bmp: "image/bmp" };
 const SHOWN = 10;
 
 /** One loose image classified by the checkpoint of the run. */
@@ -21,7 +20,7 @@ export function TryImage({ runId }: { runId: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [refused, setRefused] = useState("");
   const run = useMutation({ mutationFn: (f: { file: File; type: string }) => api.classify(runId, f.file, f.type) });
-  const explain = useMutation({ mutationFn: (f: { file: File; type: string }) => api.classify(runId, f.file, f.type, true) });
+  const explain = useMutation({ mutationFn: (f: { file: File; type: string }) => api.classify(runId, f.file, f.type, { explain: true }) });
   const [shown, setShown] = useState("");
   const outcome = useRef<HTMLDivElement>(null);
   const explanation = explain.data?.explanation;
@@ -36,11 +35,10 @@ export function TryImage({ runId }: { runId: string }) {
     setFile(null);
     setRefused("");
     if (!chosen) return;
-    const type = TYPES[chosen.name.split(".").pop()!.toLowerCase()] ?? (Object.values(TYPES).includes(chosen.type) ? chosen.type : "");
-    if (!type) return setRefused(t("try.badType"));
-    if (chosen.size > data!.max_bytes) return setRefused(t("try.tooBig", { size: fmtBytes(data!.max_bytes) }));
+    const read = imageOf(chosen, data!.max_bytes);
+    if ("why" in read) return setRefused(read.why);
     setFile(chosen);
-    run.mutate({ file: chosen, type });
+    run.mutate(read);
   };
 
   return (
@@ -59,7 +57,7 @@ export function TryImage({ runId }: { runId: string }) {
               id={inputId}
               type="file"
               aria-describedby={data.expects ? `${inputId}-expects` : undefined}
-              accept={Object.values(TYPES).join(",")}
+              accept={IMAGE_TYPES}
               disabled={!write.can || !!data.reason || run.isPending || explain.isPending}
               onChange={(e) => {
                 choose(e.target.files?.[0] ?? null);
@@ -74,7 +72,7 @@ export function TryImage({ runId }: { runId: string }) {
           {!data.reason && (
             <p className="m-0 text-ink-2">
               {t("try.caveat")}
-              {data.medical && ` ${t("try.medical")}`}
+              {medicalNote(data)}
             </p>
           )}
           {file && (

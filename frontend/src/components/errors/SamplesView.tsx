@@ -8,6 +8,7 @@ import { themeFor } from "../../lib/charts";
 import { trajectoryOption } from "../../lib/errorCharts";
 import { FLIP_LABELS, OUTCOME_LABELS, SORT_LABELS, intParam, sampleAlt, topText } from "../../lib/errors";
 import { errorsApi, sampleImageUrl, type SampleDetail } from "../../lib/errorsApi";
+import { medicalNote } from "../../lib/imageFile";
 import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { useCanWrite } from "../explore/DownloadAction";
@@ -242,7 +243,7 @@ function Explain({ answer, error, busy, onAsk }: { answer?: Classification; erro
         {answer && (
           <p className="m-0 max-w-[70ch] text-ink-2">
             {t("occ.saved", { file: info.weights, pred: said || t("try.none"), epoch: scope.epoch })}
-            {info.medical && ` ${t("try.medical")}`}
+            {medicalNote(info)}
           </p>
         )}
         {explanation?.reason && <p className="m-0 max-w-[70ch] text-ink-2">{explanation.reason}</p>}

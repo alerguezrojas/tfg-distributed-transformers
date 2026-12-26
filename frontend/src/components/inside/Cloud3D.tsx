@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useT } from "../../i18n";
 import { api, type CloudView } from "../../lib/api";
 import { groupName, paint, readCloud, strangers, type CloudFrame } from "../../lib/cloud3d/data";
-import { CloudScene } from "../../lib/cloud3d/scene";
+import { CloudScene, type Guest } from "../../lib/cloud3d/scene";
 import { useLiveMs } from "../../lib/live";
 import { Notice, queryStatus } from "./common";
 import { Colours, FilmView, PanelEnd, Picked, Thumbs, epochName, percent, useFilm, useScene, type Film } from "./film";
+import { OwnImage } from "./OwnImage";
 import { Group } from "./slab";
 
 const STRANGERS = 8;
@@ -37,6 +38,7 @@ function View({ runId, data }: { runId: string; data: CloudView }) {
     scene?.setLook(colours, lit);
   }, [scene, c, frame, by, only]);
   useEffect(() => scene?.spin(playing), [scene, playing]);
+  const onPlace = useCallback((g: Guest | null) => scene?.setGuest(g), [scene]);
   const score = t(c.single ? "cloud.score" : "cloud.scoreMulti");
 
   return (
@@ -45,6 +47,7 @@ function View({ runId, data }: { runId: string; data: CloudView }) {
         {picked !== null && <div><dt>{score}</dt><dd className="tnum">{percent(frame.share[picked]!)}</dd></div>}
       </Picked>
       <Order film={film} k={data.k!} chance={data.chance ?? null} />
+      <OwnImage runId={runId} film={film} onPlace={onPlace} />
       <Colours film={film} />
       {frame.mixed.length > 0 && (
         <Group title={t("cloud.mixed")}>

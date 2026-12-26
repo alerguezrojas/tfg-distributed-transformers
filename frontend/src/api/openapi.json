@@ -2332,6 +2332,17 @@
             ],
             "description": "Only if it was asked for."
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only if it was asked for."
+          },
           "predicted": {
             "description": "One class; for multi-label datasets, those over the threshold.",
             "items": {
@@ -2379,10 +2390,15 @@
             "type": "integer"
           },
           "medical": {
-            "default": false,
-            "description": "Medical images: the answer is not a diagnosis.",
+            "default": "no",
+            "description": "Medical images: the answer is not a diagnosis. Unknown for the datasets of Hugging Face.",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ],
             "title": "Medical",
-            "type": "boolean"
+            "type": "string"
           },
           "reason": {
             "description": "Why images cannot be classified with this run; empty if they can.",
@@ -11384,6 +11400,57 @@
           "trend_origin"
         ],
         "title": "PerClassResult",
+        "type": "object"
+      },
+      "Place": {
+        "description": "Where the image falls among the ones the monitor follows (``src/analysis/cloud.py``).",
+        "properties": {
+          "epoch": {
+            "default": 0,
+            "description": "The epoch of the weights: only there it can be compared.",
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "near": {
+            "default": [],
+            "description": "The most alike images, the first one the most: positions in the monitor set.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Near",
+            "type": "array"
+          },
+          "rarity": {
+            "default": 0,
+            "description": "Share of the followed images that are closer to their neighbours than this one is to its own.",
+            "title": "Rarity",
+            "type": "number"
+          },
+          "reason": {
+            "description": "Why it cannot be placed; empty if it can.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "strange": {
+            "default": false,
+            "description": "It is like nothing the network knows: `rarity` is over 0.99.",
+            "title": "Strange",
+            "type": "boolean"
+          },
+          "xyz": {
+            "default": [],
+            "description": "On the axes of `/cloud`.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Xyz",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "Place",
         "type": "object"
       },
       "PredictionSetup": {
@@ -21278,7 +21345,7 @@
         ]
       },
       "post": {
-        "description": "The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.\nWith ``explain`` it also covers the image part by part to see what held up the answer.",
+        "description": "The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.\nWith ``explain`` it also covers the image part by part to see what held up the answer; with ``place``\nit says where the image falls in the cloud of the run.",
         "operationId": "classify_image_api_runs__run_id__classify_post",
         "parameters": [
           {
@@ -21297,6 +21364,16 @@
             "schema": {
               "default": false,
               "title": "Explain",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "place",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Place",
               "type": "boolean"
             }
           }

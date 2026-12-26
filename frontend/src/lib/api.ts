@@ -238,8 +238,8 @@ export const api = {
   replay: (id: string) => getJson<ReplayData>(runPath(id, "replay")),
   log: (id: string, lines?: number) => getJson<RunLog>(runPath(id, "log") + query({ lines })),
   classifyInfo: (id: string) => getJson<ClassifyInfo>(runPath(id, "classify")),
-  classify: (id: string, file: Blob, type: string, explain = false) =>
-    postFile<Classification>(runPath(id, "classify") + (explain ? "?explain=true" : ""), "classify", file, type),
+  classify: (id: string, file: Blob, type: string, ask: { explain?: boolean; place?: boolean } = {}) =>
+    postFile<Classification>(runPath(id, "classify") + query({ explain: ask.explain || null, place: ask.place || null }), "classify", file, type),
   report: (id: string) => getJson<RunReport>(runPath(id, "report")),
   inspection: (id: string) => getJson<RunInspection>(runPath(id, "inspection")),
   inspect: (id: string) => postJson<RunInspection>(runPath(id, "inspection"), "inspect", {}),

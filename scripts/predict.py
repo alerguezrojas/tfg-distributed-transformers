@@ -38,6 +38,7 @@ import json
 import os
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -56,7 +57,7 @@ from src.data.image_io import convert_8bit  # noqa: E402
 from src.data.registry import dataset_spec_from_config  # noqa: E402
 from src.explain import full_colour, grid_that_fits, grids_for, occlusion  # noqa: E402
 from src.training.checkpoints import resolve_checkpoint  # noqa: E402
-from src.training.monitor import same_thumbnail  # noqa: E402
+from src.training.monitor import core_classifier, last_linear, same_thumbnail  # noqa: E402
 from eval import (load_member, resolve_model_name,  # noqa: E402
                   stored_threshold_metrics)
 
@@ -95,6 +96,8 @@ def parse_args(argv=None):
                         help="inspect_* folder of a run: classify its monitored samples instead of image files")
     parser.add_argument("--sample", type=int, action="append", default=None, metavar="N",
                         help="Position of a sample in --monitor-set (repeat it for several)")
+    parser.add_argument("--vectors", type=str, default=None, metavar="FILE.npz",
+                        help="Also save the vector each image gives to the last layer, with the epoch of the weights")
     add_machine_options(parser)
     args = parser.parse_args(argv)
     if bool(args.monitor_set) != bool(args.sample):
@@ -103,6 +106,8 @@ def parse_args(argv=None):
         parser.error("hacen falta imágenes o muestras del monitor (--sample), y no las dos cosas")
     if args.explain and len(args.checkpoint) > 1:
         parser.error("--explain necesita un solo checkpoint, no un conjunto")
+    if args.vectors and len(args.checkpoint) > 1:
+        parser.error("--vectors necesita un solo checkpoint, no un conjunto")
     if args.explain_grid is not None and not 2 <= args.explain_grid <= 32:
         parser.error("--explain-grid debe estar entre 2 y 32")
     return args
@@ -221,14 +226,28 @@ def infer(model, loader, device, task) -> torch.Tensor:
     return torch.cat([task.probabilities(model(images.to(device))).cpu() for images in loader])
 
 
+@contextmanager
+def last_vectors(model):
+    """What reaches the last linear layer while it is open, which is what the monitor saves as ``embeddings``."""
+    found: list[torch.Tensor] = []
+    head = last_linear(core_classifier(model))
+    hook = head.register_forward_hook(lambda _m, inputs, _o: found.append(inputs[0].detach().float().cpu())) if head else None
+    try:
+        yield found
+    finally:
+        if hook is not None:
+            hook.remove()
+
+
 def predict_members(paths, cfg: dict, model_name: str, spec, loader, device, task):
     """Mean probabilities of one checkpoint or of an ensemble, and the members' checkpoint
     info. Members are loaded one at a time, so only one model lives in memory."""
     probs, infos = [], []
     for path in paths:
         model, ckpt = load_member(path, cfg, model_name, spec, device)
-        infos.append({"epoch": ckpt.get("epoch", "?"), "metrics": ckpt.get("metrics", {})})
-        probs.append(infer(model, loader, device, task))
+        with last_vectors(model) as vectors:
+            probs.append(infer(model, loader, device, task))
+        infos.append({"epoch": ckpt.get("epoch", "?"), "metrics": ckpt.get("metrics", {}), "vectors": vectors})
         del model, ckpt
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -261,6 +280,14 @@ def build_table(files, probs, classes, task, threshold: float) -> pd.DataFrame:
     for i, name in enumerate(classes):
         table[f"p_{name}"] = p[:, i].round(5)
     return pd.DataFrame(table)
+
+
+def save_vectors(path: Path, info: dict) -> None:
+    """``vectors`` ``(N, D)``, and which weights they are of: ``epoch`` and the validation ``metrics`` (JSON)."""
+    if not info["vectors"]:
+        sys.exit("ERROR: este modelo no tiene una última capa lineal de la que leer los vectores")
+    metrics = {k: float(v) for k, v in (info["metrics"] or {}).items() if isinstance(v, int | float)}
+    np.savez(path, vectors=torch.cat(info["vectors"]).numpy(), epoch=info["epoch"], metrics=json.dumps(metrics))
 
 
 def print_table(table: pd.DataFrame) -> None:
@@ -422,6 +449,8 @@ def main(argv=None):
         out.parent.mkdir(parents=True, exist_ok=True)
         table.to_csv(out, index=False)
         print(f"\nProbabilidades guardadas en: {out}")
+    if args.vectors:
+        save_vectors(Path(args.vectors), infos[0])
     if args.explain:
         explain(args, cfg, spec, task, files, dataset, paths[0], model_name, device, threshold)
 

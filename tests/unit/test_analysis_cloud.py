@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from src.analysis.cloud import chance, common_axes, likeness, neighbours, place
+from src.analysis.cloud import K, STRANGE, chance, common_axes, likeness, neighbours, newcomer, place
 
 
 def _blobs(spread: float, n: int = 20, dim: int = 12, seed: int = 0):
@@ -67,3 +67,21 @@ def test_images_with_several_labels_count_the_ones_they_share():
     like = likeness(np.array([[1, 1, 0], [1, 0, 0], [0, 0, 1], [0, 0, 0]]))
     assert like[0].tolist() == pytest.approx([1, 0.5, 0, 0])
     assert like[3, 3] == pytest.approx(1)
+
+
+def test_a_newcomer_is_told_by_its_neighbours_and_how_far_it_is():
+    rng = np.random.default_rng(0)
+    x = np.concatenate([rng.normal(0, 1, (60, 8)), rng.normal(0, 1, (60, 8)) + 12]) + 100       # two groups, far from the origin
+    like_one = newcomer(x[3] + 0.01, x)
+    assert like_one.near[0] == 3 and set(like_one.near) <= set(range(60)) and len(like_one.near) == K
+    assert like_one.rarity < 0.9
+    lost = newcomer(x.mean(axis=0) + np.r_[np.zeros(7), 40.0], x)
+    assert lost.rarity == 1.0 > STRANGE
+
+
+def test_a_newcomer_is_as_rare_as_the_images_of_its_own_group():
+    """Of images like the ones that are followed, about one in a hundred goes over the limit."""
+    rng = np.random.default_rng(1)
+    x, new = rng.normal(size=(512, 16)), rng.normal(size=(400, 16))
+    over = np.mean([newcomer(v, x).rarity > STRANGE for v in new])
+    assert over < 0.04

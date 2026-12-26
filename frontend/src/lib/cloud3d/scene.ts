@@ -7,6 +7,14 @@ import { Dots, Travel } from "./dots";
 const HALF = 10;
 const BOX = 0x23282f;
 
+/** An image that is not one of the run's: only at one epoch, that of the weights it was read with. */
+export interface Guest {
+  frame: number;
+  xyz: number[];
+  /** The images most alike to it. */
+  near: number[];
+}
+
 /** The images of a run as points in a box. An epoch is a set of positions: going to another moves the points
  * there. Knows nothing of React nor of what the colours mean. */
 export class CloudScene {
@@ -16,6 +24,9 @@ export class CloudScene {
   private dots: Dots | null = null;
   private ring: Dots | null = null;
   private trail: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial> | null = null;
+  private guest: { at: Guest; dot: Dots; ties: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> } | null = null;
+  private scale = 1;
+  private epoch = -1;
   private readonly travel = new Travel(0.75);
   private selected: number | null = null;
   private spinning = false;
@@ -33,16 +44,18 @@ export class CloudScene {
 
   /** Every epoch, in order. With the same number of points the camera stays where it is. */
   setFrames(xyz: Float32Array[]): void {
-    const scale = HALF / reach(xyz.map((f) => ({ xyz: f })));
-    this.frames = xyz.map((f) => f.map((v) => v * scale));
+    this.scale = HALF / reach(xyz.map((f) => ({ xyz: f })));
+    this.frames = xyz.map((f) => f.map((v) => v * this.scale));
     const n = (xyz[0]?.length ?? 0) / 3;
     if (n !== this.n) this.build(n);
     this.follow();
+    this.setGuest(this.guest?.at ?? null);
   }
 
   private build(n: number): void {
     this.n = n;
     this.stage.clear();
+    this.guest = null;
     const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * HALF, 2 * HALF, 2 * HALF)), new THREE.LineBasicMaterial({ color: BOX }));
     this.dots = new Dots(this.stage, n, { fade: 22 });
     this.ring = new Dots(this.stage, 1, { size: [1, 1], ring: true });
@@ -64,6 +77,7 @@ export class CloudScene {
   setEpoch(i: number): void {
     const next = this.frames[i];
     if (!next || !this.dots) return;
+    this.epoch = i;
     this.travel.go(next, this.stage.still);
     this.put();
   }
@@ -72,6 +86,42 @@ export class CloudScene {
   setSelected(i: number | null): void {
     this.selected = i;
     this.follow();
+  }
+
+  /** An image of the user, tied to the ones it is most like. */
+  setGuest(at: Guest | null): void {
+    if (!this.dots) return;
+    if (this.guest) {
+      for (const o of [this.guest.dot.points, this.guest.ties]) {
+        this.stage.scene.remove(o);
+        o.geometry.dispose();
+        o.material.dispose();
+      }
+      this.guest = null;
+    }
+    if (at) {
+      const dot = new Dots(this.stage, 1, { size: [0.95, 0.95] });
+      dot.look(new Float32Array([1, 1, 1]), new Uint8Array([1]));
+      dot.move(at.xyz.map((v) => v * this.scale));
+      const ties = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
+      ties.frustumCulled = false;
+      this.stage.scene.add(ties, dot.points);
+      this.guest = { at, dot, ties };
+    }
+    this.tie();
+    this.recenter();
+    this.stage.draw();
+  }
+
+  private tie(): void {
+    if (!this.guest) return;
+    const { at, dot, ties } = this.guest;
+    dot.points.visible = ties.visible = at.frame === this.epoch;
+    if (!ties.visible) return;
+    const from = at.xyz.map((v) => v * this.scale);
+    const ends = at.near.flatMap((i) => [...from, ...this.travel.now.subarray(i * 3, i * 3 + 3)]);
+    ties.geometry.dispose();
+    ties.geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ends, 3));
   }
 
   /** A slow turn while the training plays: with a still camera the depth is not seen. */
@@ -98,6 +148,7 @@ export class CloudScene {
   private put(): void {
     this.dots!.move(this.travel.now);
     this.mark();
+    this.tie();
     this.stage.draw();
   }
 
@@ -114,7 +165,8 @@ export class CloudScene {
     if (!this.dots) return;
     const s = HALF * 0.86;
     const corners = [-s, s].flatMap((x) => [-s, s].flatMap((y) => [-s, s].map((z): Vec3 => [x, y, z])));
-    this.stage.go(this.stage.fit([...corners, ...outside(this.frames, s, HALF)], [0.55, 0.32, 1], { top: 0.03, bottom: 0.03, left: 0.02, right: 0.02 }), jump);
+    const guest = this.guest ? [this.guest.at.xyz.map((v) => v * this.scale) as Vec3] : [];
+    this.stage.go(this.stage.fit([...corners, ...outside(this.frames, s, HALF), ...guest], [0.55, 0.32, 1], { top: 0.03, bottom: 0.03, left: 0.02, right: 0.02 }), jump);
   }
 
   pick(e: PointerEvent): ReturnType<Dots["pick"]> {

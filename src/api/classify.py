@@ -20,12 +20,14 @@ import threading
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Literal
 
+import numpy as np
 import yaml
 from PIL import Image, UnidentifiedImageError
 
 from src.data.cards import card_of
+from src.data.hf_store import is_hub
 from src.i18n import tr
 from src.run_manifest import for_this_machine, read_manifest
 from src.runs import weights
@@ -44,7 +46,8 @@ CONTENT_TYPES = ("image/png", "image/jpeg", "image/tiff", "image/bmp")
 MEDMNIST_SIZE = 28                                  # DEFAULT_SIZE of src/data/medmnist.py (imports torch)
 NICENESS = 10                                       # it gives way to whatever else is running
 DEFAULT_DATASET = "bigearthnet"                    # src/data/registry.py
-#: Datasets whose images are not medical; any other carries the "not for diagnosis" notice.
+#: Datasets whose images are not medical. Of those of Hugging Face nothing is known; any other carries the
+#: "not for diagnosis" notice.
 NOT_MEDICAL = (DEFAULT_DATASET,)
 _MOSAIC = re.compile(r"(\d+)x(\d+)$")                # mosaics_l1_16x256: 16 tiles of 256 px
 _THRESHOLD = re.compile(r"^Umbral\s*:\s*([0-9.]+)", re.MULTILINE)
@@ -79,6 +82,12 @@ class Setup:
     dataset: str
     task: str
     expects: str                    # which image the model was trained on, in words
+
+
+def medical(dataset: str) -> Literal["yes", "no", "unknown"]:
+    if is_hub(dataset):
+        return "unknown"
+    return "no" if dataset in NOT_MEDICAL else "yes"
 
 
 def expected_input(name: str, data: dict, in_channels: int) -> str:
@@ -161,14 +170,15 @@ def image_extension(data: bytes) -> str:
     return FORMATS[kind]
 
 
-def command(config: Path, checkpoint: Path, source: list[str], out: Path, maps: Path | None = None) -> list[str]:
+def command(config: Path, checkpoint: Path, source: list[str], out: Path, maps: Path | None = None,
+            vectors: Path | None = None) -> list[str]:
     """``source``: what to classify, as arguments of ``predict.py`` (a file or a monitored sample)."""
     nice = shutil.which("nice")
     low = [nice, "-n", str(NICENESS)] if nice else []
     return [*low, sys.executable, str(ROOT / "scripts" / "predict.py"), "--config", str(config),
             "--checkpoint", str(checkpoint), "--device", "cpu", "--out", str(out),
             *(["--explain", str(maps), "--explain-seconds", str(EXPLAIN_S), "--batch-size", str(_EXPLAIN_BATCH)]
-              if maps else []), *source]
+              if maps else []), *(["--vectors", str(vectors)] if vectors else []), *source]
 
 
 def read_answer(out: Path, stdout: str, task: str = "") -> dict:
@@ -212,8 +222,22 @@ def read_explanation(file: Path) -> dict:
             **found["check"]}
 
 
-def classify(setup: Setup, data: bytes, explain: bool = False) -> dict:
-    """Raises :class:`BadImage`, :class:`Busy`, :class:`Failed` or :class:`TimedOut`."""
+@dataclass(frozen=True)
+class Vector:
+    """What an image gives to the last layer of the network, and the weights it is of."""
+    values: np.ndarray
+    epoch: int
+    metrics: dict
+
+
+def read_vector(file: Path) -> Vector:
+    with np.load(file, allow_pickle=False) as z:
+        return Vector(z["vectors"][0], int(z["epoch"]), json.loads(str(z["metrics"])))
+
+
+def classify(setup: Setup, data: bytes, explain: bool = False, vector: bool = False) -> dict:
+    """With ``vector`` the answer has a :class:`Vector` too. Raises :class:`BadImage`, :class:`Busy`,
+    :class:`Failed` or :class:`TimedOut`."""
     extension = image_extension(data)
 
     def source(folder: Path) -> list[str]:
@@ -221,7 +245,7 @@ def classify(setup: Setup, data: bytes, explain: bool = False) -> dict:
         image.write_bytes(data)
         return [str(image)]
 
-    return _predict(setup, source, explain)
+    return _predict(setup, source, explain, vector)
 
 
 def explain_sample(setup: Setup, monitor: Path, pos: int) -> dict:
@@ -230,7 +254,7 @@ def explain_sample(setup: Setup, monitor: Path, pos: int) -> dict:
     return _predict(setup, lambda _: ["--monitor-set", str(monitor), "--sample", str(pos)], True)
 
 
-def _predict(setup: Setup, source: Callable[[Path], list[str]], explain: bool) -> dict:
+def _predict(setup: Setup, source: Callable[[Path], list[str]], explain: bool, vector: bool = False) -> dict:
     """Run the script in a temporary folder, which ``source`` may write to."""
     if not _BUSY.acquire(blocking=False):
         raise Busy
@@ -239,9 +263,10 @@ def _predict(setup: Setup, source: Callable[[Path], list[str]], explain: bool) -
         try:
             config, out = folder / "config.yaml", folder / "out.csv"
             maps = folder / "maps" if explain else None
+            vectors = folder / "vectors.npz" if vector else None
             config.write_text(yaml.safe_dump(setup.config, sort_keys=False), encoding="utf-8")
             try:
-                done = subprocess.run(command(config, setup.checkpoint, source(folder), out, maps), cwd=ROOT, timeout=TIMEOUT_S,
+                done = subprocess.run(command(config, setup.checkpoint, source(folder), out, maps, vectors), cwd=ROOT, timeout=TIMEOUT_S,
                                       capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
                                       env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
             except subprocess.TimeoutExpired as err:
@@ -253,6 +278,8 @@ def _predict(setup: Setup, source: Callable[[Path], list[str]], explain: bool) -
             answer = read_answer(out, done.stdout, setup.task)
             if maps:
                 answer["explanation"] = read_explanation(maps / "explain.json")
+            if vectors:
+                answer["vector"] = read_vector(vectors)
             return answer
         finally:
             shutil.rmtree(folder, ignore_errors=True)

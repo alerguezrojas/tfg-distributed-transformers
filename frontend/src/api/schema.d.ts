@@ -1232,7 +1232,8 @@ export interface paths {
         /**
          * Classify one image
          * @description The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.
-         *     With ``explain`` it also covers the image part by part to see what held up the answer.
+         *     With ``explain`` it also covers the image part by part to see what held up the answer; with ``place``
+         *     it says where the image falls in the cloud of the run.
          */
         post: operations["classify_image_api_runs__run_id__classify_post"];
         delete?: never;
@@ -3075,6 +3076,8 @@ export interface components {
             expected_grade?: number | null;
             /** @description Only if it was asked for. */
             explanation?: components["schemas"]["Explanation"] | null;
+            /** @description Only if it was asked for. */
+            place?: components["schemas"]["Place"] | null;
             /**
              * Predicted
              * @description One class; for multi-label datasets, those over the threshold.
@@ -3104,10 +3107,11 @@ export interface components {
             max_bytes: number;
             /**
              * Medical
-             * @description Medical images: the answer is not a diagnosis.
-             * @default false
+             * @description Medical images: the answer is not a diagnosis. Unknown for the datasets of Hugging Face.
+             * @default no
+             * @enum {string}
              */
-            medical: boolean;
+            medical: "yes" | "no" | "unknown";
             /**
              * Reason
              * @description Why images cannot be classified with this run; empty if they can.
@@ -7025,6 +7029,47 @@ export interface components {
              * @default monitor
              */
             trend_origin: string;
+        };
+        /**
+         * Place
+         * @description Where the image falls among the ones the monitor follows (``src/analysis/cloud.py``).
+         */
+        Place: {
+            /**
+             * Epoch
+             * @description The epoch of the weights: only there it can be compared.
+             * @default 0
+             */
+            epoch: number;
+            /**
+             * Near
+             * @description The most alike images, the first one the most: positions in the monitor set.
+             * @default []
+             */
+            near: number[];
+            /**
+             * Rarity
+             * @description Share of the followed images that are closer to their neighbours than this one is to its own.
+             * @default 0
+             */
+            rarity: number;
+            /**
+             * Reason
+             * @description Why it cannot be placed; empty if it can.
+             */
+            reason: string;
+            /**
+             * Strange
+             * @description It is like nothing the network knows: `rarity` is over 0.99.
+             * @default false
+             */
+            strange: boolean;
+            /**
+             * Xyz
+             * @description On the axes of `/cloud`.
+             * @default []
+             */
+            xyz: number[];
         };
         /**
          * PredictionSetup
@@ -11671,6 +11716,7 @@ export interface operations {
         parameters: {
             query?: {
                 explain?: boolean;
+                place?: boolean;
             };
             header?: never;
             path: {
