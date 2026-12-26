@@ -48,7 +48,7 @@ describe("how the model learns, as a cloud", () => {
     expect(await screen.findByRole("heading", { name: "How it learns" })).toBeInTheDocument();
     expect(await screen.findByRole("slider", { name: "Epoch" })).toHaveAttribute("aria-valuetext", "Epoch 4");
     expect(scene.setEpoch).toHaveBeenLastCalledWith(1);
-    expect(screen.getByText("16 % at epoch 1. At random it would be 33 %.")).toBeInTheDocument();
+    expect(screen.getByText("Epoch 1: 16 %. At random it would be 33 %.")).toBeInTheDocument();
     expect(screen.getByText("c, with neighbours of b")).toBeInTheDocument();
   });
 
@@ -102,7 +102,7 @@ describe("how the model learns, as a cloud", () => {
   it("with a single epoch there is nothing to play", async () => {
     const view = cloudView();
     open("", { ...view, epochs: view.epochs.slice(-1) });
-    expect(await screen.findByText("At epoch 4, the only one with data. At random it would be 33 %.")).toBeInTheDocument();
+    expect(await screen.findByText("Epoch 4, the only one with data. At random it would be 33 %.")).toBeInTheDocument();
     expect(screen.queryByRole("slider", { name: "Epoch" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Play the training" })).not.toBeInTheDocument();
   });

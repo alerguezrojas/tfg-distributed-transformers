@@ -53,7 +53,7 @@ describe("what the weights of a run can still tell", () => {
   it("says why it could not and lets you try again", async () => {
     show([lacks({ missing: "blocks", state: "failed", error: "the weights are of another run" })]);
     expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was saved: the weights are of another run");
-    expect(screen.getByText(/does not say where each answer is decided/)).toBeInTheDocument();
+    expect(screen.getByText(/What each block of the network does with the images is missing/)).toBeInTheDocument();
     await vi.waitFor(() => expect(screen.getByRole("button", { name: "Work it out" })).toBeEnabled());
   });
 
@@ -85,6 +85,6 @@ describe("what the weights of a run can still tell", () => {
 
   it("says apart that only the blocks were added", async () => {
     show([lacks({ missing: "nothing", added: { epoch: 3, everything: false } })]);
-    expect(await screen.findByText(/Where each answer is decided is known for epoch 3 only/)).toBeInTheDocument();
+    expect(await screen.findByText(/What each block does is known for epoch 3 only/)).toBeInTheDocument();
   });
 });

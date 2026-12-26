@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import torch
+from huggingface_hub import constants
 from torch.utils.data import DataLoader
 
 from src.analysis.io import AFTER_FILE, START_FILE, list_epochs, load_epoch, load_monitor_set
@@ -123,10 +124,12 @@ def test_the_weights_it_started_from_are_only_read_if_they_are_here(make, monkey
     cfg = {"model": {"name": MODEL, **change}, "data": {}}
     monkeypatch.setattr(inspect_run, "downloaded_models", lambda: {f"{MODEL}.augreg_in21k_ft_in1k"} if here else set())
     asked = []
-    monkeypatch.setattr(inspect_run, "build_eval_model", lambda *_a, pretrained: asked.append(pretrained) or "model")
+    online = constants.HF_HUB_OFFLINE
+    monkeypatch.setattr(inspect_run, "build_eval_model", lambda *_a, pretrained: asked.append((pretrained, constants.is_offline_mode())) or "model")
     info = SimpleNamespace(manifest_path=run.logs / f"run_{STAMP}.json")
     assert inspect_run.starting_model(info, cfg, cfg["model"]["name"], run.spec) == ("model" if read else None)
-    assert asked == ([True] if read else [])
+    assert asked == ([(True, True)] if read else [])            # what is here is not looked for on the internet
+    assert constants.HF_HUB_OFFLINE == online
     manifest = json.loads(info.manifest_path.read_text())
     info.manifest_path.write_text(json.dumps({**manifest, "command": "train_single_gpu.py --resume x"}))
     assert inspect_run.starting_model(info, cfg, cfg["model"]["name"], run.spec) is None

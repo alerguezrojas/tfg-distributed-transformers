@@ -6,7 +6,7 @@
 
 ## Estado actual
 
-> Actualizado el 25/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 26/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
@@ -18,27 +18,26 @@ decide*), datasets de Hugging Face y el catálogo de timm por familias.
 Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
 
-**Hecho después (25/12/2026, en `develop`, sin publicar):**
+**Hecho después (25 y 26/12/2026, en `develop`, sin publicar):**
 
 - [x] Completar los runs ya terminados con los pesos que guardaron: `paravit inspect` y el botón *Calcularlo* ([`inspeccion.md`](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Completados los 89 runs del autor que conservaban pesos (los datos están solo en su máquina: `inspect_*/` no se versiona).
+- [x] *Cómo aprende* → *Bloque a bloque*: la red como láminas en 3D, qué bloques separan las clases y cuáles cambia el entrenamiento ([`diseno_laminas.md`](diseno_laminas.md)).
+- [x] *Cómo aprende* → *Relieve de errores*: qué zonas no aprende la red y qué fallos están sueltos ([`diseno_relieve.md`](diseno_relieve.md)).
+- [x] El monitor guarda cómo es la red antes de entrenar (`start.npz`), y `paravit inspect` lo añade a los runs antiguos.
 
-**En curso (25/12/2026): más vistas en 3D de *Dentro del modelo*.** Han de servir para cualquier dataset y red, no solo los
-médicos. Rama `feature/laminas`: prototipo de *la red, lámina a lámina* en `frontend/proto/` (sin integrar; el autor lo ha
-visto). Una lámina por bloque con las imágenes seguidas, una línea por clase y luz según cuánto cambia en cada época lo que
-sale del bloque. En PathMNIST con ViT-S, los vecinos de la misma clase pasan de 58 a 95 % en el último bloque y siguen en 59 %
-en el primero. Los pesos no valen para la luz: su cambio refleja sobre todo el *learning rate* de cada bloque.
+**En curso (26/12/2026): más vistas en 3D de *Dentro del modelo*.** Han de servir para cualquier dataset y red, no solo los
+médicos: las dos primeras están probadas con EuroSAT (ViT y ConvNeXt), BigEarthNet y PANDA. Siguientes, en este orden:
 
-Ideas propuestas al autor, sin elegir todavía:
-
-- [ ] Láminas: integrarlas, con captura en `--monitor` y en `paravit inspect`; probarlas en imágenes no médicas, CNN y multietiqueta.
-- [ ] Relieve de errores: la nube como suelo y la pérdida de cada imagen como altura (los datos ya se guardan).
 - [ ] Una imagen propia dentro de la nube y de las láminas: entre cuáles cae y si se parece a algo conocido.
+- [ ] Atención apilada sobre la imagen, bloque a bloque.
 - [ ] Coste de la red en 3D: parámetros, tiempo y memoria de cada bloque, medidos frente a predichos.
 - [ ] Dos runs frente a frente, con las mismas imágenes.
 - [ ] Todos los runs en el espacio tiempo, acierto y energía.
-- [ ] Atención apilada sobre la imagen, bloque a bloque.
 - [ ] Todo lo anterior en directo, durante el entrenamiento.
 - [ ] Varias GPU: cálculo, comunicación y espera (necesita VERODE o Kaggle).
+
+Pendiente en la máquina del autor: volver a pasar `paravit inspect` a los 89 runs con pesos, para que tengan láminas y la foto de
+antes de entrenar.
 
 **Hecho en la 1.20.0 (24/12/2026, a petición del autor):**
 

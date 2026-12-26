@@ -15,6 +15,7 @@ Security: checkpoints are loaded with ``weights_only=True`` and only from ``chec
 """
 import argparse
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import torch
@@ -76,7 +77,20 @@ def starting_model(run: RunInfo, cfg: dict, name: str, spec):
     known = get_pretrained_cfg(name)
     if known is None or f"{known.architecture}.{known.tag}" not in downloaded_models():
         return None
-    return build_eval_model(cfg, name, spec, pretrained=True)
+    with _from_this_machine():
+        return build_eval_model(cfg, name, spec, pretrained=True)
+
+
+@contextmanager
+def _from_this_machine():
+    """The Hub is not asked whether there is a newer version of what is already here."""
+    from huggingface_hub import constants
+    before = constants.HF_HUB_OFFLINE
+    constants.HF_HUB_OFFLINE = True
+    try:
+        yield
+    finally:
+        constants.HF_HUB_OFFLINE = before
 
 
 def inspect(run: RunInfo, args) -> str:

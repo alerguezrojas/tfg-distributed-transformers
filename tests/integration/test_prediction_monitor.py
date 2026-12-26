@@ -339,6 +339,16 @@ def test_a_resumed_run_keeps_its_own_best_epoch(tmp_path):
     assert _has_embeddings(monitor) == [1, 3, 5]
 
 
+@pytest.mark.parametrize("offset", [0, 3])
+def test_a_resumed_run_has_no_picture_of_before_training(tmp_path, offset):
+    monitor = _monitor(tmp_path)
+    monitor._trainer = SimpleNamespace(_epoch_offset=offset)
+    monitor.prepare = lambda: None
+    monitor.read_start = lambda _t: {"probs": np.ones(2)}
+    monitor.on_fit_start(2)
+    assert (monitor.dir / "start.npz").exists() == (offset == 0)
+
+
 def test_a_failed_thinning_does_not_hide_a_failed_capture(tmp_path, monkeypatch):
     monitor = _monitor(tmp_path)
     monkeypatch.setattr("src.training.monitor.drop_arrays", lambda *_a: (_ for _ in ()).throw(OSError("busy")))

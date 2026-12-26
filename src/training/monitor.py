@@ -506,8 +506,10 @@ class PredictionMonitor(TrainingListener):
         self._indices, self._targets = np.asarray(indices), torch.as_tensor(np.asarray(targets))
 
     def keep_start(self) -> None:
-        """``start.npz``: the followed images as the network sees them before its first step."""
-        if self._cfg["embeddings"] or self._cfg["depth"]:
+        """``start.npz``: the followed images as the network sees them before its first step. A run that
+        goes on from a checkpoint has none: its weights are trained already."""
+        resumed = getattr(self._trainer, "_epoch_offset", 0) > 0
+        if not resumed and (self._cfg["embeddings"] or self._cfg["depth"]):
             write_arrays(self.dir / START_FILE, self.read_start(self._trainer))
 
     def read_start(self, trainer) -> dict[str, np.ndarray]:

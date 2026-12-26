@@ -40,7 +40,7 @@ monitor:
   thumbnail: 64           # lado de las miniaturas guardadas (px)
   embeddings: true        # vector de la penúltima capa de cada muestra
   embeddings_every: 5     # los conservan la primera época, una cada 5, la mejor y la última (1 = todas)
-  depth: true             # qué sabe la red tras cada bloque, en las mismas épocas que los embeddings
+  depth: true             # qué sabe la red tras cada bloque y cómo ordena ahí las imágenes
   gradcam: 16             # nº de muestras del panel con mapa Grad-CAM (0 = desactivado)
   full_val_max: 4000000   # guarda probabilidades de toda la validación si N×C ≤ este valor
   layers: true            # estadísticas por grupo de capas (cada log_batch_every batches)
@@ -78,11 +78,11 @@ monitor:
     tensors: true         # weights_max_params: ver diseno_red3d.md) y matrices completas
 ```
 
-**Qué épocas conservan los *embeddings* y los bloques.** Son casi todo lo que ocupa el monitor y apenas se
-comprimen. Cada época inspeccionada los guarda y, al llegar la siguiente, se quitan de las que ya no hacen falta:
+**Qué épocas conservan los *embeddings* y las respuestas de cada bloque (`depth_probs`).** Son casi todo lo que ocupa el
+monitor y apenas se comprimen. Cada época inspeccionada los guarda y, al llegar la siguiente, se quitan de las que ya no hacen falta:
 quedan la primera, una cada `embeddings_every` épocas, la mejor hasta el momento y la última. Así un
 entrenamiento que se corta antes de tiempo también conserva su mejor época y la última. El resto de datos
-(probabilidades, pérdida, Grad-CAM) sigue en todas. Los runs anteriores a este ajuste los tienen en todas.
+(probabilidades, pérdida, Grad-CAM y el plano y los vecinos de cada bloque) sigue en todas. Los runs anteriores a este ajuste los tienen en todas.
 
 `--monitor` en `train_single_gpu.py`, `train_ddp.py`, `train_heterogeneous_ddp.py` y el de
 paralelismo de modelo equivale a `monitor.enabled: true`. `--xray` (también en `paravit train`)
@@ -452,14 +452,21 @@ puede ocupar decenas de MB. Ficheros NumPy comprimidos (`np.savez_compressed`):
 | `probs` | `(M, C)` float16 | Probabilidades del subconjunto (sigmoide o *softmax* según la tarea) |
 | `loss` | `(M,)` float32 | Pérdida por muestra (BCE media por clase o entropía cruzada) |
 | `embeddings` | `(M, D)` float16 | Entrada de la última capa lineal (opcional; no en todas las épocas, ver `embeddings_every`) |
-| `depth_blocks` | `(L,)` str | Bloques de la red, en orden (con `monitor.depth`; las mismas épocas que `embeddings`) |
-| `depth_probs` | `(L, M, C)` float16 | Probabilidades que daría la cabeza tras cada bloque (solo redes de ancho constante, como ViT, DeiT o EVA; [detalle](diseno_bloques.md)) |
+| `depth_blocks` | `(L,)` str | Bloques de la red, en orden (con `monitor.depth`) |
+| `depth_probs` | `(L, M, C)` float16 | Probabilidades que daría la cabeza tras cada bloque (solo redes de ancho constante, como ViT, DeiT o EVA; las mismas épocas que `embeddings`; [detalle](diseno_bloques.md)) |
 | `depth_near` | `(L, M)` float16 | Etiquetas que cada imagen comparte con sus 10 vecinas tras cada bloque, de 0 a 1 |
+| `depth_plane` | `(L, M, 2)` float16 | Las imágenes en los dos ejes en los que más se diferencian tras cada bloque, propios de cada bloque y época ([detalle](diseno_laminas.md)) |
+| `depth_kept` | `(L,)` float32 | Parte de las diferencias que recogen esos dos ejes, de 0 a 1 |
+| `depth_same` | `(L,)` float32 | Parecido (CKA lineal) entre el orden de las imágenes y el de antes de entrenar; falta si no se leyó la red al empezar |
 | `cam` | `(P, h, w)` uint8 | Grad-CAM de la clase predicha, normalizado a 0-255 (opcional) |
 | `cam_class` | `(P,)` int64 | Clase explicada en cada mapa |
 | `val_probs` | `(N, C)` float16 | Probabilidades de toda la validación (si `N×C ≤ full_val_max`) |
 | `val_targets` | `(N, C)` uint8 | Etiquetas reales alineadas con `val_probs` |
 | `threshold` | `()` float32 | Umbral óptimo de validación de la época (o 0,5) |
+
+**`start.npz`** (una vez, antes del primer paso; no al reanudar un run): `probs`, `embeddings` y los `depth_*` de la red de partida,
+salvo `depth_probs`. La web la enseña como «Antes de entrenar». La capa final está recién iniciada, así que sus `probs` son las de una
+red que aún no sabe responder; `paravit inspect` la inicia de nuevo, con otra semilla.
 
 **`xray_<EEE>.npz` y `step_<EEE>.npz`** (con `monitor.xray`, una pareja por época inspeccionada):
 la muestra seguida bloque a bloque (mapas de tokens, atención por cabeza y *rollout*) y un paso
@@ -535,11 +542,13 @@ guardó, sin volver a entrenar: `paravit inspect <id>`, o el botón **Calcularlo
 | El run | Qué se añade | Qué se comprueba antes de escribir |
 |---|---|---|
 | Sin monitor | `inspect_<ts>/` con `monitor_set.npz` y la época de los pesos, con toda la validación | La AUC, el F1, la exactitud y el QWK (los que haya) son los del checkpoint, con 0,005 de margen |
-| Con monitor, sin `depth_*` | Solo `depth_*`, en la época de los pesos | 16 imágenes repartidas tienen la misma etiqueta y miniatura, y las probabilidades se separan de las guardadas menos de 0,01 de media |
+| Con monitor, sin algún `depth_*` | Los `depth_*` que falten, en la época de los pesos | 16 imágenes repartidas tienen la misma etiqueta y miniatura, y las probabilidades se separan de las guardadas menos de 0,01 de media |
 
 - **Siempre es una sola época**, la de los pesos (`best.pt`, si no `last.pt`): la del run cuyas métricas de validación son
   las del checkpoint, porque en un run reanudado este lleva otra cuenta. Las alertas, las estadísticas por capa, la
   radiografía y la red en 3D se miden durante el entrenamiento: no se pueden recuperar.
+- **Antes de entrenar** (`start.npz`): se añade también si el run partió de los pesos preentrenados de timm y esos pesos están en la
+  máquina. No se descarga nada. Sin ella no se sabe cuánto ha cambiado cada bloque.
 - Si la comprobación falla, o el run no ha terminado, no se escribe nada y se dice por qué. La carpeta nueva
   aparece entera, de una vez.
 - `after.json` (`epoch`, `added`, `date`) deja escrito qué se añadió después; `added` es `["all"]` si fue todo. La web lo

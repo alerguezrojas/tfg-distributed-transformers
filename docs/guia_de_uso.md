@@ -823,6 +823,10 @@ de imagen, opciones de memoria, lote y precisión. Si falta algo, la página dic
 
 ![Cómo aprende: las imágenes de validación como nube en 3D](img/web/nube.png)
 
+![Bloque a bloque: las imágenes en una lámina por bloque de la red](img/web/laminas.png)
+
+![Relieve de errores: cada imagen a la altura de su error](img/web/relieve.png)
+
 ![Dónde se decide la respuesta, bloque a bloque](img/web/bloques.png)
 
 ![Predicción de una configuración, con su rango probable](img/web/predictor.png)
@@ -834,6 +838,14 @@ guardados del run. Dice qué usa el modelo, no si hace bien en usarlo ([cómo le
 **Ver cómo aprende un modelo.** *Dentro del modelo* se abre con las imágenes de validación como puntos en 3D
 (runs con `--monitor`): al reproducir el entrenamiento, si va bien, las de una misma clase se van juntando. Sirve para ver qué clases se
 confunden y qué imágenes conviene revisar; al pulsar un punto se ve su foto ([cómo se calcula](diseno_nube.md)).
+
+**Ver qué hace cada bloque.** *Cómo aprende* → *Bloque a bloque* pone las mismas imágenes en una lámina por bloque de la red.
+Dice en cuáles se separan las clases y cuáles apenas ha cambiado el entrenamiento, que son los candidatos a congelar
+([cómo se calcula](diseno_laminas.md)).
+
+**Encontrar dónde falla.** *Cómo aprende* → *Relieve de errores* da a cada imagen la altura de su error. Las zonas que no se hunden
+son grupos que la red no distingue; las imágenes altas entre otras acertadas son casos raros o etiquetas que conviene mirar
+([cómo se calcula](diseno_relieve.md)). Funciona también con los runs antiguos con `--monitor`.
 
 **Saber cuánta red hace falta.** *Dentro del modelo* → *Cómo funciona* → *Dónde se decide* dice en qué bloque queda
 decidida la respuesta de cada imagen y qué clases necesitan llegar hasta el final. Si casi todo se decide mucho antes, puede

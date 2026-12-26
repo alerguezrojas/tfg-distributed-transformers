@@ -6,6 +6,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Bloque a bloque** (*Dentro del modelo* → *Cómo aprende*): la red como láminas en 3D, una por bloque, con las imágenes de
+  validación en cada una. Enseña en qué bloques se separan las clases y cuáles apenas cambia el entrenamiento
+  ([`docs/diseno_laminas.md`](docs/diseno_laminas.md)).
+- **Relieve de errores** (al lado de la anterior): las imágenes en un mapa, a la altura de su error. Separa las zonas que la red
+  no distingue de los fallos sueltos, que suelen ser casos raros o etiquetas dudosas
+  ([`docs/diseno_relieve.md`](docs/diseno_relieve.md)).
 - **Completar un run ya terminado con los pesos que guardó**: `paravit inspect <id>`, o el botón *Calcularlo* en *Dentro
   del modelo* y en *Errores*. En unos segundos añade la nube de imágenes, los errores y dónde se decide cada respuesta a
   los runs entrenados sin `--monitor`, y lo último a los anteriores a la 1.20.0. Es de una sola época y antes de guardar
@@ -15,6 +21,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 ### Cambiado
 
 - La nube de *Cómo aprende* no enseña el reproductor cuando solo hay una época.
+- Los entrenamientos nuevos con `--monitor` guardan también cómo es la red antes de entrenar, y la nube empieza ahí.
 
 ### Corregido
 

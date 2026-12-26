@@ -1,7 +1,8 @@
 # Cómo aprende: las imágenes como una nube que se mueve
 
 > Diseño del 24/12/2026, a petición del autor: ver el entrenamiento en 3D de una forma que sirva para algo.
-> Es la entrada de *Dentro del modelo* en los runs con `--monitor`.
+> Es la entrada de *Dentro del modelo* en los runs con `--monitor`. Con las mismas imágenes hay otras dos vistas:
+> [bloque a bloque](diseno_laminas.md) y [relieve de errores](diseno_relieve.md).
 
 ## 1. Por qué no basta con la red en 3D
 
@@ -60,6 +61,8 @@ En PANDA, las clases que más se mezclan son grados contiguos (ISUP 4 con 3, 2 c
 - `GET /api/runs/{id}/cloud` (`src/api/cloud.py`): por época, posiciones y vecinos (float32 en base64), clase
   predicha, acierto y clases mezcladas. Hasta 60 épocas y 2 000 imágenes, repartidas por igual. Una época con
   valores no finitos se deja fuera y se dice.
-- Web: `components/inside/Cloud3D.tsx` y `lib/cloud3d/` (`data.ts`, sin three.js; `scene.ts`, el dibujo, sobre el
-  `Stage` de la red en 3D). Estado en la URL: `epoch`, `pos`, `by` y `only`.
-- La primera época guardada es la **1, ya entrenada**: no hay foto de antes de entrenar.
+- Web: `components/inside/Cloud3D.tsx`, `components/inside/film.tsx` (lo común a las tres vistas: reproductor, leyenda, imagen
+  seguida) y `lib/cloud3d/` (`data.ts`, sin three.js; `scene.ts`, el dibujo, sobre el `Stage` de la red en 3D). Estado en la URL: `epoch`, `pos`, `by` y `only`.
+- La nube empieza **antes de entrenar** en los runs desde el 26/12/2026 (`start.npz`). En los anteriores empieza en la época 1,
+  ya entrenada; `paravit inspect` puede añadir la foto de antes si los pesos preentrenados están en la máquina. La tabla del §3 es
+  de runs sin ella.
