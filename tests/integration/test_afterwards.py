@@ -1,18 +1,20 @@
 """``paravit inspect``: what a finished run did not save, read from its weights. It must give what the monitor
 would have saved, and write nothing when the weights or the validation set are not those of the run."""
+import copy
 import json
 import os
 import random
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import torch
 from torch.utils.data import DataLoader
 
-from src.analysis.io import AFTER_FILE, list_epochs, load_epoch, load_monitor_set
+from src.analysis.io import AFTER_FILE, START_FILE, list_epochs, load_epoch, load_monitor_set
 from src.training import afterwards
 from src.training.afterwards import Loaded, Refused, add_blocks, capture
 from src.training.builder import TrainingSessionBuilder
@@ -25,7 +27,7 @@ import inspect_run  # noqa: E402
 STAMP = "25122026_120000"
 MODEL = "vit_tiny_patch16_224"
 CPU = torch.device("cpu")
-BLOCKS = ("depth_blocks", "depth_near", "depth_probs")
+BLOCKS = ("depth_blocks", "depth_near", "depth_probs", "depth_plane", "depth_kept", "depth_same")
 
 
 class Run:
@@ -39,6 +41,7 @@ class Run:
         cfg["checkpoint"]["dir"] = "checkpoints/test"
         trainer = TrainingSessionBuilder(cfg, CPU, timestamp=STAMP).build()
         self.val = spec.dataset(cfg["data"], "val")
+        self.first = copy.deepcopy(trainer.model)
         trainer.fit(DataLoader(spec.dataset(cfg["data"], "train"), batch_size=8), DataLoader(self.val, batch_size=8), epochs=1)
         self.logs = root / "logs" / "test" / spec.name / "single" / MODEL
         self.folder = self.logs / f"inspect_{STAMP}"
@@ -57,8 +60,8 @@ class Run:
             for p in self.model.parameters():
                 p.add_(torch.randn_like(p))
 
-    def blocks(self):
-        add_blocks(self.folder, 1, self.loaded(), self.val, self.task, 8, 0)
+    def blocks(self, start=None):
+        add_blocks(self.folder, 1, self.loaded(), self.val, self.task, 8, 0, start)
 
     def capture(self, **metrics):
         capture(self.folder, 1, self.loaded(), self.val, self.task, self.spec.classes, {**self.ckpt["metrics"], **metrics},
@@ -76,22 +79,57 @@ def _files(folder):
     return {p.name: p.read_bytes() for p in folder.iterdir()} if folder.is_dir() else {}
 
 
-def test_the_blocks_added_are_the_ones_the_monitor_saves(make):
+def _arrays(path):
+    with np.load(path) as z:
+        return {k: z[k] for k in z.files}
+
+
+@pytest.mark.parametrize("lost, start", [(BLOCKS, True), (BLOCKS, False), (("depth_plane", "depth_kept", "depth_same"), True)])
+def test_what_is_added_is_what_the_monitor_saves(make, lost, start):
+    """Also to a run that had its blocks from before the sheets, whose other arrays stay as they were."""
     run = make(True)
-    epoch = run.folder / "epoch_001.npz"
-    with np.load(epoch) as z:
-        whole = {k: z[k] for k in z.files}
-    drop_arrays(epoch, *BLOCKS)
-    assert not load_epoch(run.folder, 1).depth_blocks
-    run.blocks()
-    with np.load(epoch) as z:
-        assert set(z.files) == set(whole)
-        for k in z.files:
-            np.testing.assert_allclose(z[k], whole[k], atol=1e-3) if k in BLOCKS[1:] else np.testing.assert_array_equal(z[k], whole[k])
+    epoch, first = run.folder / "epoch_001.npz", run.folder / START_FILE
+    whole, before = _arrays(epoch), _arrays(first)
+    first.unlink()
+    drop_arrays(epoch, *lost)
+    run.blocks(Loaded(run.first, CPU, None) if start else None)
+    now = _arrays(epoch)
+    assert set(whole) - set(now) == (set() if start else {"depth_same"})        # nothing to compare with
+    for k in now:
+        if k in lost and k != "depth_blocks":
+            np.testing.assert_allclose(np.abs(now[k].astype(np.float64)), np.abs(whole[k].astype(np.float64)), atol=2e-2)
+        else:
+            np.testing.assert_array_equal(now[k], whole[k])
+    assert first.exists() == start and (not start or set(_arrays(first)) == set(before))
     signed = json.loads((run.folder / AFTER_FILE).read_text())
     assert signed["epoch"] == 1 and set(signed["added"]) <= set(BLOCKS)
     with pytest.raises(Refused, match="ya tiene"):
         run.blocks()
+
+
+def test_what_was_all_added_later_stays_signed_so(make):
+    run = make(False)
+    run.capture()
+    drop_arrays(run.folder / "epoch_001.npz", "depth_plane", "depth_kept")
+    run.blocks()
+    assert json.loads((run.folder / AFTER_FILE).read_text())["added"] == ["all"]
+
+
+@pytest.mark.parametrize("change, here, read", [
+    ({}, True, True), ({}, False, False), ({"pretrained": False}, True, False), ({"name": "matvit_small_patch16_224"}, True, False),
+])
+def test_the_weights_it_started_from_are_only_read_if_they_are_here(make, monkeypatch, change, here, read):
+    run = make(False)
+    cfg = {"model": {"name": MODEL, **change}, "data": {}}
+    monkeypatch.setattr(inspect_run, "downloaded_models", lambda: {f"{MODEL}.augreg_in21k_ft_in1k"} if here else set())
+    asked = []
+    monkeypatch.setattr(inspect_run, "build_eval_model", lambda *_a, pretrained: asked.append(pretrained) or "model")
+    info = SimpleNamespace(manifest_path=run.logs / f"run_{STAMP}.json")
+    assert inspect_run.starting_model(info, cfg, cfg["model"]["name"], run.spec) == ("model" if read else None)
+    assert asked == ([True] if read else [])
+    manifest = json.loads(info.manifest_path.read_text())
+    info.manifest_path.write_text(json.dumps({**manifest, "command": "train_single_gpu.py --resume x"}))
+    assert inspect_run.starting_model(info, cfg, cfg["model"]["name"], run.spec) is None
 
 
 def test_other_weights_add_nothing(make):

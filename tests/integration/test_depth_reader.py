@@ -112,10 +112,31 @@ def test_a_network_that_diverged_has_nothing_to_say():
 
 def test_too_many_images_or_classes_are_not_read(monkeypatch):
     monkeypatch.setattr(depth, "MAX_IMAGES", N - 1)
-    assert "depth_near" not in _read(_model("vit_tiny_patch16_224", img_size=32))[1]
+    assert set(_read(_model("vit_tiny_patch16_224", img_size=32))[1]) == {"depth_blocks", "depth_probs"}
     monkeypatch.setattr(depth, "MAX_VALUES", 12 * N * CLASSES - 1)
     reader, out, _, _ = _read(_model("vit_tiny_patch16_224", img_size=32))
     assert out == {} and reader._handles == []
+
+
+@pytest.mark.parametrize("name", ["vit_tiny_patch16_224", "resnet18"])
+def test_how_the_images_are_arranged_and_how_much_that_changed(name):
+    """A block that did not change is as it was; from the one that did, the later ones are not."""
+    model = _model(name, **({"img_size": 32} if "vit" in name else {}))
+    reader, out, probs, _ = _read(model)
+    blocks, targets = len(out["depth_blocks"]), np.eye(CLASSES, dtype=np.uint8)[np.arange(N) % CLASSES]
+    assert out["depth_plane"].shape == (blocks, N, 2) and "depth_same" not in out      # nothing to compare with
+    np.testing.assert_allclose((out["depth_plane"].astype(np.float64) ** 2).sum(axis=2).mean(axis=1), 1, atol=1e-2)
+    assert ((out["depth_kept"] > 0) & (out["depth_kept"] <= 1)).all()
+    start = reader.means()
+    changed = blocks // 2
+    with torch.no_grad():
+        for p in dict(model.named_modules())[out["depth_blocks"][changed]].parameters():
+            p.add_(torch.randn_like(p))
+    after, _, _, _ = _read(model)
+    same = after.arrays(probs, targets, start)["depth_same"]
+    np.testing.assert_allclose(same[:changed], 1, atol=1e-6)
+    assert (same[changed:] < 0.999).all()
+    assert "depth_same" not in after.arrays(probs, targets, {"another": start[out["depth_blocks"][0]]})
 
 
 def test_a_failure_stops_its_reading_and_neither_the_other_nor_the_forward():
@@ -125,7 +146,7 @@ def test_a_failure_stops_its_reading_and_neither_the_other_nor_the_forward():
     model.head = torch.nn.Sequential(torch.nn.Flatten(), torch.nn.LazyLinear(CLASSES))
     model(torch.zeros(1, 3, 32, 32))
     reader, out, probs, _ = _read(model)
-    assert set(out) == {"depth_near", "depth_blocks"}
+    assert set(out) == {"depth_near", "depth_blocks", "depth_plane", "depth_kept"}
     assert probs.shape == (N, CLASSES)
     assert "other signature" in str(reader.error) and reader._handles == []
 

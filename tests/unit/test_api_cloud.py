@@ -47,7 +47,7 @@ def test_an_epoch_that_diverged_is_left_out_and_said(make_client):  # noqa: F811
     np.savez_compressed(c.inspect_dir / "epoch_012.npz", probs=np.full((M, NC), 0.3, np.float16),
                         loss=np.zeros(M, np.float32), embeddings=bad)
     j = c.get(URL, headers={"X-Paravit-Lang": "es"}).json()
-    assert [e["epoch"] for e in j["epochs"]] == [1, 3] and j["notes"] == ["Sin una nube válida: época 12."]
+    assert [e["epoch"] for e in j["epochs"]] == [1, 3] and j["notes"] == ["Sin datos válidos: época 12."]
 
 
 @pytest.mark.parametrize("damage", ["none", "all"])

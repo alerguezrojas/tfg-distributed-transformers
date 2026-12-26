@@ -75,15 +75,20 @@ def chance(like: np.ndarray, classes: np.ndarray | None) -> float:
     return mean_share((like.sum(axis=1) - np.diag(like)) / (m - 1), classes)
 
 
-def neighbours(embeddings: np.ndarray, like: np.ndarray, classes: np.ndarray | None, k: int = K) -> Neighbours:
-    """``classes``: the class of each image, or ``None`` when an image can have several."""
+def nearest(embeddings: np.ndarray, k: int = K) -> np.ndarray:
+    """``(M, k)``: the images nearest to each one, itself left out, in no order."""
     x = np.asarray(embeddings, dtype=np.float64)
     x = x - x.mean(axis=0)
     sq = (x ** 2).sum(axis=1)
     dist = sq[:, None] + sq[None, :] - 2 * (x @ x.T)
     np.fill_diagonal(dist, np.inf)
     k = min(k, len(x) - 1)
-    near = np.argpartition(dist, k - 1, axis=1)[:, :k]
+    return np.argpartition(dist, k - 1, axis=1)[:, :k]
+
+
+def neighbours(embeddings: np.ndarray, like: np.ndarray, classes: np.ndarray | None, k: int = K) -> Neighbours:
+    """``classes``: the class of each image, or ``None`` when an image can have several."""
+    near = nearest(embeddings, k)
     share = np.take_along_axis(like, near, axis=1).mean(axis=1)
     return Neighbours(share, mean_share(share, classes), [] if classes is None else _mixed(near, classes))
 

@@ -254,13 +254,18 @@ def _event_metrics(run: RunInfo, epochs: list[int], state: RunState | None) -> l
 
 
 def _has_cloud(run: RunInfo) -> bool:
-    from src.api.cloud import has_cloud    # lazy, like the two below
+    from src.api.cloud import has_cloud    # lazy, like the three below
     return has_cloud(run)
 
 
 def _has_depth(run: RunInfo) -> bool:
     from src.api.depth import has_depth
     return has_depth(run)
+
+
+def _has_sheets(run: RunInfo) -> bool:
+    from src.api.sheets import has_sheets
+    return has_sheets(run)
 
 
 def _has_flow(run: RunInfo) -> bool:
@@ -650,6 +655,7 @@ class RunStore:
             gpus_used=gpu_count(run),
             has_layers=bool(state and (state.layers or state.activations)),
             has_xray=_has_xray(run), has_flow=_has_flow(run), has_cloud=_has_cloud(run), has_depth=_has_depth(run),
+            has_sheets=_has_sheets(run),
             live=live_progress(state, s.state == "running"))
 
     def _val_metrics(self, run: RunInfo, epochs: list[int],

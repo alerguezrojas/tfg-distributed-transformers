@@ -73,7 +73,7 @@ def _inspected(root, *, blocks, after=None):
     folder.mkdir()
     np.savez(folder / "monitor_set.npz", task=np.array("multiclass"))
     for e in (1, 2, 3):
-        np.savez(folder / f"epoch_{e:03d}.npz", probs=np.ones(2), **({"depth_blocks": np.array(["b"])} if e in blocks else {}))
+        np.savez(folder / f"epoch_{e:03d}.npz", probs=np.ones(2), **({"depth_plane": np.zeros(1)} if e in blocks else {}))
     if after:
         (folder / "after.json").write_text(json.dumps(after), encoding="utf-8")
     return folder
@@ -194,9 +194,9 @@ def test_the_epoch_completed_later_counts_although_it_is_in_the_middle(tmp_path)
     root = tmp_path
     root.joinpath("logs", "local", *FOLDER).mkdir(parents=True)
     folder = _inspected(root, blocks=(2,))
-    assert not cases.with_key(folder, "depth_blocks")       # only the first and the last are opened
+    assert not cases.with_key(folder, "depth_plane")       # only the first and the last are opened
     (folder / "after.json").write_text('{"epoch": 2, "added": ["depth_blocks"]}', encoding="utf-8")
-    assert cases.with_key(folder, "depth_blocks") and cases.added_after(folder) == (2, False)
+    assert cases.with_key(folder, "depth_plane") and cases.added_after(folder) == (2, False)
     (folder / "after.json").write_text("half a fi", encoding="utf-8")
     assert cases.added_after(folder) is None and cases.added_after(None) is None
 

@@ -31,7 +31,7 @@ from src.api import (
     diagnosis, diagnosis_schemas,
     dataset_routes, datasets, disk, error_routes, explore, explore_hub, explore_routes, flow, import_routes, inside, inside_schemas, inspection_routes,
     launch_routes, live_stream, model_catalog, model_routes, monitor_views, note_routes, predictor,
-    predictor_routes, queue_routes, replay, report_routes, run_schemas, sweep_routes, training, training_schemas,
+    predictor_routes, queue_routes, relief, relief_schemas, replay, report_routes, run_schemas, sheets, sheets_schemas, sweep_routes, training, training_schemas,
     xray, xray_schemas,
 )
 from src.api.best import best_by_dataset, standing
@@ -333,6 +333,22 @@ def get_depth(run_id: str, store: RunStore = Depends(get_store)) -> depth_schema
     """What the network would already answer after each block and how ordered the images are there, for
     the epochs that keep it. Runs from before it was saved: 200 with ``available: false``."""
     return depth.view(_run_or_404(store, run_id))
+
+
+@router.get("/runs/{run_id}/sheets",
+            summary="What each block makes of the followed images, epoch by epoch")
+def get_sheets(run_id: str, store: RunStore = Depends(get_store)) -> sheets_schemas.SheetsView:
+    """The images on the plane of each block, how ordered they are there and how much training changed it.
+    Runs from before it was saved: 200 with ``available: false``."""
+    return sheets.view(_run_or_404(store, run_id))
+
+
+@router.get("/runs/{run_id}/relief",
+            summary="The error of the followed images as heights over a map")
+def get_relief(run_id: str, store: RunStore = Depends(get_store)) -> relief_schemas.ReliefView:
+    """How far each image is from its right answer at every inspected epoch, on the arrangement of the last
+    one, and the failures that are alone or together. Without embeddings: 200 with ``available: false``."""
+    return relief.view(_run_or_404(store, run_id))
 
 
 @router.get("/runs/{run_id}/dynamics", response_model=case_schemas.DynamicsView,

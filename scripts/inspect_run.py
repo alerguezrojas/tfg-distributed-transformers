@@ -4,7 +4,8 @@ A run without ``--monitor`` gets its followed images, its cloud, its errors and 
 answer is decided; one with it, only the blocks if they are missing. Always of one epoch, the one the
 checkpoint is of. Before writing, the weights must give again what the run saved: the answers of the
 monitor or the validation metrics (src/training/afterwards.py). Nothing is trained and no file
-of the run is changed but the epoch that gains the blocks.
+of the run is changed but the epoch that gains the blocks. If the pretrained weights it started from are
+on this machine, how it was before training is read as well.
 
 Usage:
     uv run python scripts/inspect_run.py 22122026_195256
@@ -22,10 +23,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).parent))
 
-from eval import load_member, resolve_model_name  # noqa: E402
+from eval import build_eval_model, load_member, resolve_model_name  # noqa: E402
 from src import precision  # noqa: E402
 from src.analysis.io import list_epochs  # noqa: E402
 from src.data.registry import dataset_spec_from_config  # noqa: E402
+from src.explore.local import downloaded_models  # noqa: E402
 from src.run_manifest import for_this_machine, read_manifest  # noqa: E402
 from src.runs import weights  # noqa: E402
 from src.runs.log_parser import load_epoch_frame  # noqa: E402
@@ -63,6 +65,20 @@ def run_config(run: RunInfo, args) -> tuple[dict, str]:
     return cfg, run.precision or (cfg.get("training") or {}).get("precision") or "fp32"
 
 
+def starting_model(run: RunInfo, cfg: dict, name: str, spec):
+    """The network as it was before training: timm's pretrained weights, if they are here (nothing is
+    downloaded). ``None`` when they are not, or if the run did not start from them."""
+    import timm
+    from timm.models import get_pretrained_cfg
+    manifest = read_manifest(run.manifest_path) or {}
+    if cfg["model"].get("pretrained", True) is not True or "--resume" in (manifest.get("command") or "") or not timm.is_model(name):
+        return None
+    known = get_pretrained_cfg(name)
+    if known is None or f"{known.architecture}.{known.tag}" not in downloaded_models():
+        return None
+    return build_eval_model(cfg, name, spec, pretrained=True)
+
+
 def inspect(run: RunInfo, args) -> str:
     """Do it and say what was added. Raises ``Refused``."""
     table = load_epoch_frame(str(run.log_path), str(run.epoch_csv_path) if run.epoch_csv_path else None)
@@ -76,7 +92,8 @@ def inspect(run: RunInfo, args) -> str:
     task = spec.make_task(cfg)
     device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))
     print(f"Pesos: {checkpoint}   Dispositivo: {device}   Precisión: {kind if device.type == 'cuda' else 'fp32'}", flush=True)
-    model, ckpt = load_member(checkpoint, cfg, resolve_model_name(None, cfg, [checkpoint]), spec, device)
+    name = resolve_model_name(None, cfg, [checkpoint])
+    model, ckpt = load_member(checkpoint, cfg, name, spec, device)
     epoch = weights.epoch_of(table, int(ckpt["epoch"]), ckpt.get("metrics") or {})
     if epoch is None:
         raise afterwards.Refused("no se puede saber de qué época del run son los pesos: sus métricas no son las de "
@@ -85,14 +102,16 @@ def inspect(run: RunInfo, args) -> str:
     if device.type == "cuda":
         precision.apply_backend_flags(kind)
     loaded = afterwards.Loaded(model, device, precision.autocast_dtype(kind))
+    first = starting_model(run, cfg, name, spec)
+    start = None if first is None else afterwards.Loaded(first.to(device), device, precision.autocast_dtype(kind))
     batch = args.batch_size or min(int((cfg.get("training") or {}).get("batch_size", 32)), 64)
     workers = min(int(cfg["data"].get("num_workers", 0)), 4)
     folder = (run.manifest_path or run.log_path).parent / f"inspect_{run.timestamp}"
     if list_epochs(folder):
-        afterwards.add_blocks(folder, epoch, loaded, val, task, batch, workers)
+        afterwards.add_blocks(folder, epoch, loaded, val, task, batch, workers, start)
         return f"Añadidos los bloques de la época {epoch}"
     afterwards.capture(folder, epoch, loaded, val, task, spec.classes, ckpt.get("metrics") or {}, batch, workers,
-                       say=lambda text: print(text, flush=True))
+                       say=lambda text: print(text, flush=True), start=start)
     return f"Guardada la inspección de la época {epoch}"
 
 

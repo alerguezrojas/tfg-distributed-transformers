@@ -26,7 +26,7 @@ def _missing(run: RunInfo) -> str:
     directory = inspect_dir_of(run)
     if directory is None or not cases._epoch_files(directory):
         return "everything"
-    return "nothing" if cases.with_key(directory, "depth_blocks") else "blocks"
+    return "nothing" if cases.with_key(directory, "depth_plane") else "blocks"
 
 
 def _why_not(run: RunInfo, request: Request, store: RunStore) -> str:

@@ -8,11 +8,12 @@ from pathlib import Path
 
 import numpy as np
 
-from src.analysis.cloud import K, chance, common_axes, likeness, neighbours, place
-from src.analysis.dynamics import sample_correct
+from src.analysis.cloud import K, common_axes, neighbours, place
+from src.analysis.io import EpochData
 from src.api import cases, cloud_schemas
 from src.api.flow import _blob
-from src.api.monitor_views import _groups, _open, _version
+from src.api.followed import Followed, read, skipped_note, with_start
+from src.api.monitor_views import _open, _version
 from src.explore.dataset_view import inspect_dir_of
 from src.i18n import tr
 from src.runs.inspector_data import thin_epochs
@@ -40,8 +41,9 @@ def view(run: RunInfo) -> cloud_schemas.CloudView:
     directory, monitor, files, reason = _open(run)
     if reason or monitor is None or directory is None:
         return _none(reason or "")
+    files = with_start(directory, files)
     epochs = cases._epochs_with(files, "embeddings")
-    if not epochs:
+    if not any(epochs):
         return _none(tr("This run did not save embeddings. Enable them with `monitor.embeddings: true` (the "
                         "default) together with `--monitor`.",
                         "Este run no guardó embeddings. Se activan con `monitor.embeddings: true` (el valor "
@@ -54,59 +56,35 @@ def view(run: RunInfo) -> cloud_schemas.CloudView:
     made = _MEMO.get(key, lambda: _build(directory, monitor, files, epochs))
     if not made["epochs"]:
         return _none(tr("The embeddings of this run cannot be read.", "Los embeddings de este run no se pueden leer."))
-    skipped = made["skipped"]
-    notes = [tr("Without a valid cloud: epoch {e}.", "Sin una nube válida: época {e}.", e=", ".join(map(str, skipped)))] if skipped else []
     return cloud_schemas.CloudView(
         available=True, task=monitor.task, groups=made["groups"], k=made["k"], chance=made["chance"],
-        pos=made["pos"], labels=made["labels"], epochs=made["epochs"], notes=notes,
+        pos=made["pos"], labels=made["labels"], epochs=made["epochs"], notes=skipped_note(made["skipped"]),
         ordered=cases._single_label(run, monitor)[1])
-
-
-def _usable(directory: Path, files: dict[int, Path], epoch: int, n: int):
-    """The epoch, or ``None`` when it was thinned out meanwhile, is damaged or the network diverged."""
-    try:
-        data = cases._epoch(directory, files, epoch)
-    except cases.BadEpoch:
-        return None
-    x = data.embeddings
-    return data if x is not None and x.ndim == 2 and len(x) == n and np.isfinite(x).all() else None
 
 
 def _build(directory: Path, monitor, files: dict[int, Path], epochs: list[int]) -> dict:
     """The expensive part, without words in any language."""
-    n, classes, task = len(monitor.targets), list(monitor.classes), monitor.task
-    read = {e: d for e in epochs if (d := _usable(directory, files, e, n)) is not None}
-    if read:
-        width = read[max(read)].embeddings.shape[1]
-        read = {e: d for e, d in read.items() if d.embeddings.shape[1] == width}
-    if not read:
+    n = len(monitor.targets)
+
+    def usable(d: EpochData) -> bool:       # not if the network diverged
+        x = d.embeddings
+        return x is not None and x.ndim == 2 and len(x) == n and bool(np.isfinite(x).all())
+
+    data = read(directory, files, epochs, usable)
+    if not any(data):                       # nothing, or only before training
         return {"epochs": [], "skipped": epochs}
-    pick = np.unique(np.linspace(0, n - 1, min(n, MAX_POINTS)).round().astype(int))
-    targets = np.asarray(monitor.targets)[pick]
-    groups = [*classes, "multiple", "none"]
-    number = {name: i for i, name in enumerate(groups)}
-
-    def index(names) -> np.ndarray:
-        return np.array([number[str(g)] for g in names])
-
-    axes = common_axes(read[max(read)].embeddings[pick])
-    group = index(_groups(read[max(read)].probs[pick], targets, task, classes, 0.5)[0])
-    # Multi-label images are compared by the labels they share; the rest, by their class.
-    one = None if task == "multilabel" else group
-    like = likeness(targets if one is None else np.eye(len(groups))[one])
+    last = data[max(data)]
+    data = {e: d for e, d in data.items() if d.embeddings.shape[1] == last.embeddings.shape[1]}
+    images = Followed.of(monitor, last, np.unique(np.linspace(0, n - 1, min(n, MAX_POINTS)).round().astype(int)))
+    axes, like = common_axes(last.embeddings[images.pick]), images.like()
     out = []
-    for e, d in sorted(read.items()):
-        thr = d.threshold if d.threshold is not None else 0.5
-        xyz, kept = place(d.embeddings[pick], axes)
-        near = neighbours(d.embeddings[pick], like, one)
-        probs = d.probs[pick]
+    for e, d in data.items():
+        xyz, kept = place(d.embeddings[images.pick], axes)
+        near = neighbours(d.embeddings[images.pick], like, images.one)
         out.append(cloud_schemas.CloudEpoch(
             epoch=e, xyz=_blob(xyz.astype(np.float32)), kept=round(kept, 4),
-            share=_blob(near.share.astype(np.float32)), score=round(near.score, 4),
-            pred=index(_groups(probs, targets, task, classes, thr)[1]).tolist(),
-            correct=[bool(v) for v in sample_correct(probs, targets, task, thr)],
+            share=_blob(near.share.astype(np.float32)), score=round(near.score, 4), **images.answers(d),
             mixed=[cloud_schemas.CloudMix(group=a, other=b, share=round(v, 4), chance=round(r, 4))
                    for a, b, v, r in near.mixed]))
-    return {"epochs": out, "skipped": [e for e in epochs if e not in read], "groups": groups,
-            "k": min(K, len(pick) - 1), "chance": round(chance(like, one), 4),
-            "pos": pick.tolist(), "labels": [np.flatnonzero(row > 0).tolist() for row in targets]}
+    return {"epochs": out, "skipped": [e for e in epochs if e not in data], "groups": images.groups,
+            "k": min(K, len(images.pick) - 1), "chance": images.chance(), "pos": images.pick.tolist(), "labels": images.labels()}
