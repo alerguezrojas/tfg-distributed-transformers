@@ -5628,7 +5628,7 @@
             "type": "string"
           },
           "pred": {
-            "description": "Predicted class of each image, index in `groups`.",
+            "description": "Predicted class of each image followed, index in `groups`.",
             "items": {
               "type": "integer"
             },
@@ -5648,15 +5648,9 @@
             "title": "Random"
           },
           "right": {
-            "description": "Share of the images it answers well.",
+            "description": "Share of `images` it answers well.",
             "title": "Right",
             "type": "number"
-          },
-          "zones": {
-            "default": false,
-            "description": "Each network has its own part of this map.",
-            "title": "Zones",
-            "type": "boolean"
           }
         },
         "required": [
@@ -5730,6 +5724,12 @@
             "title": "Groups",
             "type": "array"
           },
+          "images": {
+            "default": 0,
+            "description": "How many images those are.",
+            "title": "Images",
+            "type": "integer"
+          },
           "joint": {
             "anyOf": [
               {
@@ -5751,7 +5751,7 @@
                 "type": "null"
               }
             ],
-            "description": "The same test for the mean against the better one.",
+            "description": "The same test for the mean against the better one; if both are, the largest.",
             "title": "Joint Chance"
           },
           "k": {
@@ -5846,6 +5846,30 @@
             },
             "title": "Who",
             "type": "array"
+          },
+          "whole": {
+            "default": false,
+            "description": "`right`, `chance`, `joint` and `classes` are of the whole validation; false, of the images the monitor follows.",
+            "title": "Whole",
+            "type": "boolean"
+          },
+          "zones": {
+            "anyOf": [
+              {
+                "enum": [
+                  "few",
+                  "no",
+                  "some",
+                  "yes"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the lead goes by kinds of image; `few`: hardly any image has a clear one. Null without maps.",
+            "title": "Zones"
           }
         },
         "required": [

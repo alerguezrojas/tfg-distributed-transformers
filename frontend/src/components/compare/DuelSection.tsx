@@ -17,22 +17,30 @@ export function DuelSection({ c: { view, runNames }, ids }: { c: Ctx; ids: strin
   const asked = (key: string) => ids.find((id) => id === params.get(key)) ?? null;
   const [first, other] = [asked("first"), asked("second")];
   const second = other === first ? null : other;
-  const q = useQuery({ queryKey: ["duel", ids, first, second], queryFn: () => api.duel(ids, first, second), placeholderData: (before) => before });
+  const selection = ids.join();
+  const q = useQuery({
+    queryKey: ["duel", selection, first, second], queryFn: () => api.duel(ids, first, second),
+    placeholderData: (before, query) => (query?.queryKey[1] === selection ? before : undefined),    // another pair of the same runs
+  });
   const nameOf = (id: string) => runNames[view.runs.findIndex((r) => r.id === id)] ?? id;
   const at = (id: string) => view.series.findIndex((s) => s.run_ids.includes(id));
-  const data = q.data;
+  // What is above may still be of the runs that were compared before.
+  const data = q.data?.runs!.every((r) => at(r.id) >= 0) ? q.data : undefined;
   const sides = data?.available ? data.sides! : null;
-  const colours = sides && sides.map((s, i) => COMPARE_DARK[(at(s.id) + (i && at(s.id) === at(sides[0]!.id) ? 1 : 0)) % COMPARE_DARK.length]!);
+  // Two runs of one series have its colour above: here the second one takes a colour that no series has.
+  const colours = sides && sides.map((s, i) => COMPARE_DARK[(i && at(s.id) === at(sides[0]!.id) ? view.series.length : at(s.id)) % COMPARE_DARK.length]!);
 
   if (data && !sides && !data.runs!.length) return null;      // none of them was monitored
+  const here = data?.runs!.map((r) => r.id) ?? [];
+  const a = sides?.[0]!.id ?? first ?? here.find((id) => id !== second);
+  const pair = [a, sides?.[1]!.id ?? second ?? here.find((id) => id !== a)] as [string, string];
   const choose = (key: "first" | "second", id: string) =>
     setParams((prev) => {
       const next = new URLSearchParams(prev);
-      const [a, b] = sides!.map((s) => s.id) as [string, string];
+      const [one, two] = pair;
       // The one chosen on the other side: they change places.
-      const pair = key === "first" ? [id, id === b ? a : b] : [id === a ? b : a, id];
-      next.set("first", pair[0]!);
-      next.set("second", pair[1]!);
+      next.set("first", key === "first" ? id : id === one ? two : one);
+      next.set("second", key === "second" ? id : id === two ? one : two);
       next.delete("only");
       return next;
     }, { replace: true });
@@ -40,18 +48,18 @@ export function DuelSection({ c: { view, runNames }, ids }: { c: Ctx; ids: strin
   return (
     <Section
       title={t("duel.title")} description={t("duel.desc")}
-      actions={sides && data!.runs!.length > 2 && (
+      actions={here.length > 2 && (
         <div className="flex flex-wrap items-center gap-2 text-ui text-ink-2">
           {(["first", "second"] as const).map((key, i) => (
-            <Select key={key} aria-label={t(i ? "duel.second" : "duel.first")} value={sides[i]!.id} onChange={(e) => choose(key, e.target.value)} className="max-w-72">
+            <Select key={key} aria-label={t(i ? "duel.second" : "duel.first")} value={pair[i]} onChange={(e) => choose(key, e.target.value)} className="max-w-72">
               {data!.runs!.map((r) => <option key={r.id} value={r.id}>{nameOf(r.id)}</option>)}
             </Select>
           ))}
         </div>
       )}
     >
-      {q.isPending && <p className="m-0 text-ui text-ink-2">{t("duel.loading")}</p>}
-      {q.error && !data && <p className="m-0 text-ui">{t("duel.error", { message: q.error.message })}</p>}
+      {!data && !q.error && <p className="m-0 text-ui text-ink-2">{t("duel.loading")}</p>}
+      {!data && q.error && <p className="m-0 text-ui">{t("duel.error", { message: q.error.message })}</p>}
       {data && !sides && <p className="m-0 text-ui text-ink-2">{data.reason}</p>}
       {sides && (
         <Suspense fallback={<p className="m-0 text-ui text-ink-2">{t("duel.loading")}</p>}>

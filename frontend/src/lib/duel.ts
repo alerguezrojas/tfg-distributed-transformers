@@ -1,5 +1,6 @@
 import type { DuelView } from "./api";
 import { readImages, type Images } from "./cloud3d/data";
+import { fmtInt } from "./format";
 import { decode } from "./net3d/data";
 
 /** Who answers an image well (``who`` of the API). */
@@ -32,4 +33,15 @@ export const RARE = 0.05;
 /** A probability in words that can be read: never "0 %". */
 export function rarely(p: number): string {
   return p < 0.01 ? "<\u00a01\u00a0%" : `${Math.round(100 * p)}\u00a0%`;
+}
+
+/** With one decimal: with the whole validation, less than a point can be told. */
+export const share = (v: number): string => `${fmtInt(100 * v, 1)}\u00a0%`;
+
+/** What comes of putting the two together, against the better one. */
+export function together(v: Pick<DuelView, "sides" | "joint" | "joint_chance">): { say: "duel.jointSame" | "duel.jointYes" | "duel.jointMaybe" | "duel.jointWorse" | "duel.jointNo"; points: string } {
+  const points = Math.round(1000 * (v.joint! - Math.max(...v.sides!.map((s) => s.right)))) / 10;
+  const sure = v.joint_chance! < RARE;
+  const say = points === 0 ? "duel.jointSame" : points > 0 ? (sure ? "duel.jointYes" : "duel.jointMaybe") : sure ? "duel.jointWorse" : "duel.jointNo";
+  return { say, points: `${points > 0 ? "+" : ""}${fmtInt(points, 1)}` };
 }

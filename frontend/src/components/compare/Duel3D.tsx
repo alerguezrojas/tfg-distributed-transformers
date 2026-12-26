@@ -3,18 +3,19 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useT } from "../../i18n";
 import type { DuelView } from "../../lib/api";
 import { groupName } from "../../lib/cloud3d/data";
-import { BOTH, FIRST, NEITHER, RARE, SECOND, paintDuel, rarely, readDuel } from "../../lib/duel";
+import { BOTH, FIRST, NEITHER, RARE, SECOND, paintDuel, rarely, readDuel, share, together } from "../../lib/duel";
 import { sampleImageUrl } from "../../lib/errorsApi";
+import { fmtInt } from "../../lib/format";
 import { decode } from "../../lib/net3d/data";
 import { DuelScene } from "../../lib/relief3d/scene";
 import { cn } from "../../lib/utils";
+import { Notice } from "../inside/common";
 import { PanelEnd, SlabView, percent, trueText, useScene } from "../inside/film";
 import { Group } from "../inside/slab";
 import { Segmented } from "../ui/primitives";
 
 const SHOWN = 8;
 const GREY = "#8a929c", DARK = "#4d555f";                  // both and neither: they say nothing of which is better
-const signed = (v: number) => `${v > 0 ? "+" : ""}${Math.round(100 * v)}`;
 
 /** The same images answered by two networks: up where the first is nearer the right answer, down where the second. */
 export function Duel3D({ data, names, colours }: { data: DuelView; names: string[]; colours: string[] }) {
@@ -57,8 +58,8 @@ export function Duel3D({ data, names, colours }: { data: DuelView; names: string
     { key: FIRST, name: t("duel.only", { name: names[0]! }) }, { key: SECOND, name: t("duel.only", { name: names[1]! }) },
     { key: BOTH, name: t("duel.both") }, { key: NEITHER, name: t("duel.neither") },
   ];
-  const best = Math.max(sides[0]!.right, sides[1]!.right);
-  const here = map ? sides[map.i]! : null;
+  const here = map && !stage.broken ? sides[map.i]! : null;
+  const joint = together(data);
   const thumb = (i: number, size: number) => sampleImageUrl(sides[0]!.id, pos[i]!, "tissue", null, size);
 
   const panel = (
@@ -73,7 +74,7 @@ export function Duel3D({ data, names, colours }: { data: DuelView; names: string
             </dl>
           </div>
           <p className="m-0 text-ui">
-            {lead[picked] === 0 ? t("duel.leadNone") : t("duel.lead", { name: names[lead[picked]! > 0 ? 0 : 1]!, v: Math.round(100 * Math.abs(lead[picked]!)) })}
+            {Math.round(100 * lead[picked]!) === 0 ? t("duel.leadNone") : t("duel.lead", { name: names[lead[picked]! > 0 ? 0 : 1]!, v: Math.round(100 * Math.abs(lead[picked]!)) })}
           </p>
           <div className="flex flex-wrap items-center gap-3 text-ui">
             {sides.map((s, k) => <Link key={s.id} to={`/runs/${s.id}/errors?view=samples&epoch=${s.epoch}&pos=${pos[picked]}`}>{t("duel.open", { name: names[k]! })}</Link>)}
@@ -101,18 +102,19 @@ export function Duel3D({ data, names, colours }: { data: DuelView; names: string
       <Group title={t("duel.better")}>
         <dl className="tnum m-0 flex flex-col gap-0.5 text-ui [&_dd]:m-0">
           {sides.map((s, k) => (
-            <div key={s.id} className="flex justify-between gap-3"><dt className="min-w-0 truncate" title={names[k]}>{names[k]}</dt><dd>{percent(s.right)}</dd></div>
+            <div key={s.id} className="flex justify-between gap-3"><dt className="min-w-0 truncate" title={names[k]}>{names[k]}</dt><dd>{share(s.right)}</dd></div>
           ))}
-          <div className="flex justify-between gap-3"><dt>{t("duel.joint")}</dt><dd>{percent(data.joint!)}</dd></div>
+          <div className="flex justify-between gap-3"><dt>{t("duel.joint")}</dt><dd>{share(data.joint!)}</dd></div>
         </dl>
-        <p className="m-0 text-ui">{t(data.chance! < RARE ? "duel.real" : "duel.maybeChance", { p: rarely(data.chance!) })}</p>
         <p className="m-0 text-ui">
-          {data.joint! <= best ? t("duel.jointNo") : t(data.joint_chance! < RARE ? "duel.jointYes" : "duel.jointMaybe", { v: signed(data.joint! - best), p: rarely(data.joint_chance!) })}
+          {sides[0]!.right === sides[1]!.right ? t("duel.same") : t(data.chance! < RARE ? "duel.real" : "duel.maybeChance", { p: rarely(data.chance!) })}
         </p>
+        <p className="m-0 text-ui">{t(joint.say, { v: joint.points, p: rarely(data.joint_chance!) })}</p>
+        <p className="m-0 text-xs text-ink-2">{t(data.whole ? "duel.whole" : "duel.followed", { n: fmtInt(data.images!) })}</p>
       </Group>
       {here && (
         <Group title={t("duel.zones")}>
-          <p className="m-0 text-ui">{t(here.zones ? "duel.zonesYes" : "duel.zonesNo")}</p>
+          <p className="m-0 text-ui">{t(`duel.zones.${data.zones!}`)}</p>
           {maps.length > 1 && (
             <Segmented
               label={t("duel.map")} options={maps.map((m) => ({ value: String(m.i + 1), label: t(m.i ? "duel.mapSecond" : "duel.mapFirst") }))}
@@ -144,7 +146,14 @@ export function Duel3D({ data, names, colours }: { data: DuelView; names: string
       {here && <PanelEnd scene={scene}>{t("duel.how", { k: data.k!, a: sides[0]!.epoch, b: sides[1]!.epoch, e: here.drawn! })}</PanelEnd>}
     </>
   );
-  if (!map) return <div className="flex max-w-3xl flex-col gap-5">{panel}</div>;       // no embeddings: only the figures
+  if (!here) {                                             // nothing to draw or nowhere to: only the figures
+    return (
+      <div className="flex max-w-3xl flex-col gap-5">
+        {stage.broken && <Notice>{t("net.noWebgl")}</Notice>}
+        {panel}
+      </div>
+    );
+  }
   return (
     <SlabView
       {...stage} imageOf={(i) => thumb(i, 96)} onPick={(i) => set("pos", i === null ? null : pos[i]!)}

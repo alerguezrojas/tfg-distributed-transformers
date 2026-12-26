@@ -4562,7 +4562,7 @@ export interface components {
             id: string;
             /**
              * Pred
-             * @description Predicted class of each image, index in `groups`.
+             * @description Predicted class of each image followed, index in `groups`.
              */
             pred: number[];
             /**
@@ -4572,15 +4572,9 @@ export interface components {
             random?: number | null;
             /**
              * Right
-             * @description Share of the images it answers well.
+             * @description Share of `images` it answers well.
              */
             right: number;
-            /**
-             * Zones
-             * @description Each network has its own part of this map.
-             * @default false
-             */
-            zones: boolean;
         };
         /**
          * DuelView
@@ -4618,13 +4612,19 @@ export interface components {
              */
             groups: string[];
             /**
+             * Images
+             * @description How many images those are.
+             * @default 0
+             */
+            images: number;
+            /**
              * Joint
              * @description Share answered well by the mean of the two.
              */
             joint?: number | null;
             /**
              * Joint Chance
-             * @description The same test for the mean against the better one.
+             * @description The same test for the mean against the better one; if both are, the largest.
              */
             joint_chance?: number | null;
             /**
@@ -4675,6 +4675,17 @@ export interface components {
              * @default []
              */
             who: number[];
+            /**
+             * Whole
+             * @description `right`, `chance`, `joint` and `classes` are of the whole validation; false, of the images the monitor follows.
+             * @default false
+             */
+            whole: boolean;
+            /**
+             * Zones
+             * @description Whether the lead goes by kinds of image; `few`: hardly any image has a clear one. Null without maps.
+             */
+            zones?: ("few" | "no" | "some" | "yes") | null;
         };
         /** DynamicsSample */
         DynamicsSample: {

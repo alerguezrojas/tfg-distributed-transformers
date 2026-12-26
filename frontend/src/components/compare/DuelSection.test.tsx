@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Providers, createQueryClient } from "../../App";
 import { COMPARE_DARK } from "../../lib/compareCharts";
+import { DuelScene } from "../../lib/relief3d/scene";
 import { duelView } from "../../test/cloudFixtures";
 import type { Ctx } from "./CompareSections";
 import { DuelSection } from "./DuelSection";
@@ -57,22 +58,66 @@ describe("two of the compared runs, image by image", () => {
     const box = await group("Which gets more right");
     expect(plain(box)).toContain("The difference may be chance: two networks just as good would give one like this or larger 40 % of the time.");
     expect(plain(box)).toContain("they give +25 points over the better one.");
+    expect(plain(box)).toContain("On the 5,400 validation images.");
     cleanup();
     open(duelView({ chance: 0.001, joint: 0.5, joint_chance: 1 }));
     const other = plain(await group("Which gets more right"));
-    expect(other).toContain("does not look like chance: two networks just as good would give one like this < 1 % of the time.");
-    expect(other).toContain("they do not beat the better one");
+    expect(other).toContain("does not look like chance: two networks just as good would give one like this or larger < 1 % of the time.");
+    expect(other).toContain("they do as well as the better one");
+    cleanup();
+    const even = duelView();
+    open({ ...even, chance: 1, whole: false, images: 4, sides: even.sides!.map((s) => ({ ...s, right: 0.6 })) });
+    const same = plain(await group("Which gets more right"));
+    expect(same).toContain("Both are right as many times.");
+    expect(same).toContain("On the 4 images the monitor follows");
     cleanup();
     open(duelView({ joint_chance: 0.3 }));
     expect(plain(await group("Which gets more right"))).toContain("+25 points over the better one, which may be chance (30 %).");
   });
 
-  it("each network has its own map and its own zones", async () => {
+  it("each network has its own map, and what is said of the zones goes for both", async () => {
     open();
-    expect(await group("By zones")).toHaveTextContent("The differences group together");
+    expect(await group("By zones")).toHaveTextContent("It goes by zones: there are kinds of image");
     await userEvent.click(screen.getByRole("button", { name: "By the second" }));
-    expect(await group("By zones")).toHaveTextContent("The differences are scattered");
+    expect(await group("By zones")).toHaveTextContent("It goes by zones: there are kinds of image");
     expect(screen.getByTestId("where")).toHaveTextContent("map=2");
+    cleanup();
+    open(duelView({ zones: "few" }));
+    expect(await group("By zones")).toHaveTextContent("Hardly any image has a clear difference.");
+  });
+
+  it("does not mix the runs of now with the answers of the ones before", async () => {
+    const at = (ids: string[]) => ({ view: { runs: ids.map((id) => ({ id })), series: ids.map((id) => ({ run_ids: [id] })) }, runNames: ids }) as unknown as Ctx;
+    const answers: Record<string, object> = { "r1,r2,r3": duelView(), "r2,r3": { ...duelView(), runs: [{ id: "r2", epoch: 5 }, { id: "r3", epoch: 6 }], sides: duelView().sides!.map((s, i) => ({ ...s, id: IDS[i + 1]! })) } };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(answers[new URL(url, "http://x").searchParams.get("runs")!]))));
+    const client = createQueryClient();
+    const page = (ids: string[], c: Ctx) => <Providers client={client}><MemoryRouter><DuelSection c={c} ids={ids} /></MemoryRouter></Providers>;
+    const { rerender } = render(page(IDS, at(IDS)));
+    await group("By class");
+    rerender(page(["r2", "r3"], at(IDS)));                                      // the address changes before the comparison does
+    rerender(page(["r2", "r3"], at(["r2", "r3"])));
+    await vi.waitFor(() => expect(screen.getByRole("heading", { name: "Where r2 is nearer" })).toBeInTheDocument());
+    rerender(page(IDS, at(["r2", "r3"])));                                      // and back: these answers name a run that is not above yet
+    expect(screen.getByText("Reading the answers...")).toBeInTheDocument();
+  });
+
+  it("two runs of one series are told apart, with a colour that nobody has above", async () => {
+    open(duelView(), "", { ...ctx, view: { ...ctx.view, series: [{ run_ids: ["r1", "r2"] }, { run_ids: ["r3"] }] } } as unknown as Ctx);
+    await group("By class");
+    expect(scene.setSides).toHaveBeenLastCalledWith(COMPARE_DARK[0], COMPARE_DARK[2]);
+  });
+
+  it("another pair can be chosen when the answers of this one cannot be read", async () => {
+    open({ available: false, reason: "Cannot be read.", runs: duelView().runs });
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "First run" }), "ResNet-50");
+    expect(screen.getByTestId("where")).toHaveTextContent("first=r3&second=r2");
+  });
+
+  it("without WebGL the figures are still there", async () => {
+    vi.mocked(DuelScene).mockImplementationOnce(function () { throw new Error("no WebGL"); });
+    open();
+    expect(await screen.findByText(/WebGL/)).toBeInTheDocument();
+    expect(await group("Which gets more right")).toBeInTheDocument();
   });
 
   it("follows an image and says what each one answers", async () => {

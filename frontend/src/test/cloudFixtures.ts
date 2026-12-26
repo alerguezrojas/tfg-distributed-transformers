@@ -40,12 +40,12 @@ export function reliefView(over: Partial<ReliefView> = {}): ReliefView {
 
 /** The same images answered by two runs: both, only the first, only the second and neither. */
 export function duelView(over: Partial<DuelView> = {}): DuelView {
-  const side = (id: string, epoch: number, pred: number[], zones: boolean) => ({
-    id, epoch, right: 0.5, pred, correct: pred.map((p, i) => p === [0, 0, 1, 2][i]), floor: blob([4, 2], [0, 0, 1, 0, 0, 1, -2, 1]), drawn: 3, gathered: 0.3, random: 0.1, zones,
+  const side = (id: string, epoch: number, pred: number[], right: number) => ({
+    id, epoch, right, pred, correct: pred.map((p, i) => p === [0, 0, 1, 2][i]), floor: blob([4, 2], [0, 0, 1, 0, 0, 1, -2, 1]), drawn: 3, gathered: 0.3, random: 0.1,
   });
   return {
-    ...images, runs: [{ id: "r1", epoch: 4 }, { id: "r2", epoch: 5 }, { id: "r3", epoch: 6 }], sides: [side("r1", 4, [0, 0, 0, 1], true), side("r2", 5, [0, 1, 1, 0], false)],
-    lead: blob([4], [0, 0.75, -0.5, 0.25]), who: [0, 1, 2, 3], chance: 0.4, joint: 0.75, joint_chance: 0.01, ahead: [[1, 3], [2]],
+    ...images, runs: [{ id: "r1", epoch: 4 }, { id: "r2", epoch: 5 }, { id: "r3", epoch: 6 }], sides: [side("r1", 4, [0, 0, 0, 1], 0.5), side("r2", 5, [0, 1, 1, 0], 0.45)],
+    lead: blob([4], [0, 0.75, -0.5, 0.25]), who: [0, 1, 2, 3], zones: "yes" as const, whole: true, images: 5400, chance: 0.4, joint: 0.75, joint_chance: 0.01, ahead: [[1, 3], [2]],
     classes: [{ group: 0, images: 2, right: [1, 0.5] }, { group: 1, images: 1, right: [0, 1] }, { group: 2, images: 1, right: [0, 0] }], ...over,
   };
 }

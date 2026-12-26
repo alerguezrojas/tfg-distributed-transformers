@@ -121,4 +121,35 @@ def test_answers_that_cannot_be_read_and_maps_that_are_not_there(pair):
 
 def test_without_embeddings_there_are_figures_but_no_map(pair):
     j = pair(emb=()).get(_url(STAMP, OTHER)).json()
-    assert j["available"] and [s["floor"] for s in j["sides"]] == [None, None] and not any(s["zones"] for s in j["sides"])
+    assert j["available"] and [s["floor"] for s in j["sides"]] == [None, None] and j["zones"] is None
+
+
+def _validation(folder, rng, n=90, classes=3, **over):
+    y = np.eye(classes, dtype=np.uint8)[np.arange(n) % classes]
+    p = rng.random((n, classes)).astype(np.float16)
+    _change(folder / "epoch_005.npz", **{"val_probs": p, "val_targets": y, **over})
+    return p, y
+
+
+def test_which_is_better_is_told_by_the_whole_validation_if_both_kept_it(pair):
+    c = pair()
+    before = c.get(_url(STAMP, OTHER)).json()
+    rng = np.random.default_rng(1)
+    (p, y), (q, _) = _validation(c.inspect_dir, rng), _validation(c.twin, rng)
+    j = c.get(_url(STAMP, OTHER)).json()
+    assert (before["whole"], before["images"], j["whole"], j["images"]) == (False, M, True, 90)
+    right = [x.argmax(axis=1) == y.argmax(axis=1) for x in (p, q)]
+    assert [s["right"] for s in j["sides"]] == [pytest.approx(r.mean(), abs=1e-4) for r in right]
+    assert [k["images"] for k in j["classes"]] == [30, 30, 30]
+    assert (j["who"], j["lead"], j["ahead"]) == (before["who"], before["lead"], before["ahead"])       # the ones that are drawn
+
+
+@pytest.mark.parametrize("change", [
+    {"val_targets": np.eye(3, dtype=np.uint8)[np.zeros(90, dtype=int)]}, {"val_probs": np.full((90, 3), np.nan)},
+    {"val_probs": np.zeros((80, 3)), "val_targets": np.eye(3, dtype=np.uint8)[np.arange(80) % 3]}])
+def test_another_validation_is_not_put_beside_it(pair, change):
+    c = pair()
+    _validation(c.inspect_dir, np.random.default_rng(1))
+    _validation(c.twin, np.random.default_rng(2), **change)
+    j = c.get(_url(STAMP, OTHER)).json()
+    assert j["available"] and (j["whole"], j["images"]) == (False, M)

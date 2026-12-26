@@ -1,6 +1,8 @@
 """Dos runs frente a frente: las respuestas de dos redes a las mismas imágenes."""
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from src.api.xray_schemas import FlowArray
@@ -14,14 +16,13 @@ class DuelRun(BaseModel):
 class DuelSide(BaseModel):
     id: str
     epoch: int
-    right: float = Field(description="Share of the images it answers well.")
-    pred: list[int] = Field(description="Predicted class of each image, index in `groups`.")
+    right: float = Field(description="Share of `images` it answers well.")
+    pred: list[int] = Field(description="Predicted class of each image followed, index in `groups`.")
     correct: list[bool]
     floor: FlowArray | None = Field(default=None, description="`[image][2]`: the map of the images as this network arranges them.")
     drawn: int | None = Field(default=None, description="Epoch whose arrangement is the map.")
     gathered: float | None = Field(default=None, description="On its map, correlation of the lead of each image with that of its neighbours.")
     random: float | None = Field(default=None, description="What chance gives 19 times out of 20 for `gathered`.")
-    zones: bool = Field(default=False, description="Each network has its own part of this map.")
 
 
 class DuelClass(BaseModel):
@@ -45,8 +46,11 @@ class DuelView(BaseModel):
     sides: list[DuelSide] = Field(default=[], description="The two networks.")
     lead: FlowArray | None = Field(default=None, description="`[image]`, from -1 to 1: how much lower the error of the first is.")
     who: list[int] = Field(default=[], description="Who answers each image well: 0 both, 1 the first, 2 the second, 3 neither.")
+    zones: Literal["few", "no", "some", "yes"] | None = Field(default=None, description="Whether the lead goes by kinds of image; `few`: hardly any image has a clear one. Null without maps.")
+    whole: bool = Field(default=False, description="`right`, `chance`, `joint` and `classes` are of the whole validation; false, of the images the monitor follows.")
+    images: int = Field(default=0, description="How many images those are.")
     chance: float | None = Field(default=None, description="Probability of such a difference if both were as good (exact McNemar test).")
     joint: float | None = Field(default=None, description="Share answered well by the mean of the two.")
-    joint_chance: float | None = Field(default=None, description="The same test for the mean against the better one.")
+    joint_chance: float | None = Field(default=None, description="The same test for the mean against the better one; if both are, the largest.")
     ahead: tuple[list[int], list[int]] = Field(default=([], []), description="Images with the clearest lead of each one.")
     classes: list[DuelClass] = []
