@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers, createQueryClient } from "../App";
 import { LangProvider, setCurrentLang } from "../i18n";
 import { ThemeProvider } from "../lib/theme";
-import { chestAbsent, datasetRows, pandaView } from "../test/datasetFixtures";
+import { chestAbsent, datasetRows, pandaView, worthMachine } from "../test/datasetFixtures";
 import { runRow } from "../test/fixtures";
 
 // ECharts needs a canvas, which jsdom does not have: the options are checked in datasets.test.ts.
@@ -204,6 +204,19 @@ describe("Dataset page", () => {
     expect(within(table).getByRole("link", { name: "ViT-B/16" })).toHaveAttribute("href", "/runs/29112026_164316");
     expect(within(section).getByRole("link", { name: "Compare runs of PANDA" })).toHaveAttribute("href", "/compare?dataset=panda");
     expect(within(section).getByRole("link", { name: "All 113 runs in the table" })).toHaveAttribute("href", "/runs?dataset=panda");
+  });
+
+  it("says which run is worth its time, one machine at a time", async () => {
+    const view = pandaView();
+    view.runs.worth = [worthMachine(), worthMachine({ env: "kaggle", enough: null })];
+    mockApi({ ...API, "/api/datasets/panda": view });
+    renderAt("/datasets/panda");
+    const card = (await screen.findByRole("heading", { name: "Which run is worth its time" })).closest("div.flex-col")! as HTMLElement;
+    expect(within(card).getByText(/gets to 0\.855 in 1 h 40 min\. Within 0\.02 of it there is ViT-S\/16/)).toBeInTheDocument();
+    expect(within(card).getByTestId("chart")).toHaveTextContent("QWK of each run against how long it took, on verode");
+    await userEvent.click(within(card).getByRole("button", { name: "kaggle" }));
+    expect(within(card).getByText(/None that takes clearly less/)).toBeInTheDocument();
+    expect(within(card).getByTestId("chart")).toHaveTextContent("on kaggle");
   });
 
   it("shows the fact sheet with the licence and the link to the source", async () => {

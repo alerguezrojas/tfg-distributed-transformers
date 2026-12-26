@@ -7,6 +7,7 @@ import { splitTitle } from "../../lib/runs";
 import { cn, fmtDate, fmtMetric } from "../../lib/utils";
 import { Block } from "../predictor/common";
 import { EmptyState, TD, TH } from "../ui/primitives";
+import { Worth } from "./Worth";
 
 /** The best runs of the dataset by its main metric: the same figures as the table of Runs (the first
  * one is the card of ``/api/runs/best``), with the way on to Compare and to the filtered table. */
@@ -55,6 +56,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
           </table>
         </div>
       )}
+      {r.worth.length > 0 && r.metric_name && <Worth machines={r.worth} metric={r.metric_name} near={r.near} />}
       {r.missing_metric && r.metric_name && (
         <p className="m-0 text-ui text-ink-2">{t("ds.runs.fallback", { missing: r.missing_metric, metric: r.metric_name })}</p>
       )}

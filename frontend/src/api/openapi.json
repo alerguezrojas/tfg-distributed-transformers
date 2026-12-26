@@ -4806,17 +4806,32 @@
             "title": "N Without Metric",
             "type": "integer"
           },
+          "near": {
+            "description": "How much below the best one still counts as nearly as good, in the metric.",
+            "title": "Near",
+            "type": "number"
+          },
           "primary": {
             "default": false,
             "description": "The metric is the fixed one of the dataset's card.",
             "title": "Primary",
             "type": "boolean"
+          },
+          "worth": {
+            "default": [],
+            "description": "Machines with at least three runs, the one with most runs first.",
+            "items": {
+              "$ref": "#/components/schemas/WorthMachine"
+            },
+            "title": "Worth",
+            "type": "array"
           }
         },
         "required": [
           "n_runs",
           "n_scored",
-          "best"
+          "best",
+          "near"
         ],
         "title": "DatasetRuns",
         "type": "object"
@@ -17738,6 +17753,89 @@
           "tone"
         ],
         "title": "VerdictOut",
+        "type": "object"
+      },
+      "WorthMachine": {
+        "description": "The finished runs of the dataset on one machine, by what they reached and how long they took.",
+        "properties": {
+          "best": {
+            "description": "Run id of the one that got furthest.",
+            "title": "Best",
+            "type": "string"
+          },
+          "enough": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Run id of the quickest one within `near` of the best; null if none of them takes clearly less time.",
+            "title": "Enough"
+          },
+          "env": {
+            "title": "Env",
+            "type": "string"
+          },
+          "runs": {
+            "description": "The quickest first.",
+            "items": {
+              "$ref": "#/components/schemas/WorthRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "env",
+          "runs",
+          "best",
+          "enough"
+        ],
+        "title": "WorthMachine",
+        "type": "object"
+      },
+      "WorthRun": {
+        "properties": {
+          "edge": {
+            "description": "No other run of the machine gets as far in the same time or less.",
+            "title": "Edge",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seconds": {
+            "description": "How long the run took.",
+            "title": "Seconds",
+            "type": "number"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "value": {
+            "description": "Best validation value of the metric.",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "run_id",
+          "title",
+          "model",
+          "seconds",
+          "value",
+          "edge"
+        ],
+        "title": "WorthRun",
         "type": "object"
       },
       "XrayAttention": {
