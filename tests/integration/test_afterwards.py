@@ -108,6 +108,28 @@ def test_what_is_added_is_what_the_monitor_saves(make, lost, start):
         run.blocks()
 
 
+def test_how_it_was_before_training_can_be_added_later(make):
+    """The blocks were added when the weights it started from were not on the machine."""
+    run = make(True)
+    epoch, first = run.folder / "epoch_001.npz", run.folder / START_FILE
+    whole, before = _arrays(epoch), _arrays(first)
+    first.unlink()
+    drop_arrays(epoch, *BLOCKS)
+    run.blocks()
+    with pytest.raises(Refused, match="no están en esta máquina"):
+        run.blocks()
+    kept = _arrays(epoch)
+    run.blocks(Loaded(run.first, CPU, None))
+    now, start = _arrays(epoch), _arrays(first)
+    np.testing.assert_allclose(now.pop("depth_same"), whole["depth_same"], atol=2e-2)
+    assert set(start) == set(before) and set(now) == set(kept)
+    for k in kept:
+        np.testing.assert_array_equal(now[k], kept[k])
+    assert set(json.loads((run.folder / AFTER_FILE).read_text())["added"]) == set(BLOCKS)       # both times
+    with pytest.raises(Refused, match="ya tiene la lectura de los bloques$"):
+        run.blocks(Loaded(run.first, CPU, None))
+
+
 def test_what_was_all_added_later_stays_signed_so(make):
     run = make(False)
     run.capture()

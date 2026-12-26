@@ -8146,10 +8146,10 @@ export interface components {
             error: string;
             /**
              * Missing
-             * @description What the run did not save and its weights can still give.
+             * @description What the run did not save and its weights can still give; `start`: only how the network was before training.
              * @enum {string}
              */
-            missing: "everything" | "blocks" | "nothing";
+            missing: "everything" | "blocks" | "start" | "nothing";
             /**
              * Possible
              * @description The run has ended, its weights are here and its dataset is known.

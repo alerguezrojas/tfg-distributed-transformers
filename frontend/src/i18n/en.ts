@@ -2384,6 +2384,7 @@ export const en = {
   "inside.mode.depth": "Where it decides",
   "weights.offerAll": "The predictions of each image are missing: the run was trained without --monitor or they are not on this machine. The weights it kept can still give the cloud of images, the errors and where each answer is decided, for a single epoch and without training again.",
   "weights.offerBlocks": "What each block of the network does with the images is missing: in which one each answer is decided and how it arranges them. The weights it kept can still tell, for a single epoch and without training again.",
+  "weights.offerStart": "How the network saw the images before training is missing, and it is what tells what training has changed. The pretrained weights it started from are on this machine and can still tell it.",
   "weights.do": "Work it out",
   "weights.running": "Reading the weights.",
   "weights.reading": "Reading the validation set: {share}.",

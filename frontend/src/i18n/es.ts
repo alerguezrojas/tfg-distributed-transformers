@@ -2385,6 +2385,7 @@ export const es: Record<MessageKey, string> = {
   "inside.mode.depth": "Dónde se decide",
   "weights.offerAll": "Faltan las predicciones de cada imagen: el run se entrenó sin --monitor o no están en esta máquina. Con los pesos que guardó se pueden sacar ahora la nube de imágenes, los errores y dónde se decide cada respuesta, de una sola época y sin volver a entrenar.",
   "weights.offerBlocks": "Falta lo que hace cada bloque de la red con las imágenes: en cuál se decide cada respuesta y cómo las ordena. Los pesos que guardó todavía lo pueden decir, de una sola época y sin volver a entrenar.",
+  "weights.offerStart": "Falta cómo veía las imágenes la red antes de entrenar, que es con lo que se sabe qué ha cambiado el entrenamiento. Los pesos preentrenados de los que partió están en esta máquina y todavía lo pueden decir.",
   "weights.do": "Calcularlo",
   "weights.running": "Leyendo los pesos.",
   "weights.reading": "Leyendo la validación: {share}.",

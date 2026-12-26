@@ -4,7 +4,8 @@ import base64
 import numpy as np
 import pytest
 
-from src.api import sheets
+from src.analysis.io import load_epoch
+from src.api import cases, sheets
 from tests.unit.test_api_monitor_views import D, M, NC, STAMP, make_client  # noqa: F401
 
 SHEETS, RELIEF = (f"/api/runs/{STAMP}/{name}" for name in ("sheets", "relief"))
@@ -130,6 +131,17 @@ def test_an_epoch_whose_embeddings_were_let_go_still_has_its_heights(client):
     assert {1, 3, 5} <= {e["epoch"] for e in j["epochs"]} and j["drawn"] == 5
 
 
+def test_the_map_is_of_the_last_epoch_whose_embeddings_can_be_read(client):
+    """The network diverged, or the training let them go between the listing and the reading."""
+    c = client(emb=(1, 3, 5))
+    path = c.inspect_dir / "epoch_005.npz"
+    with np.load(path) as z:
+        data = {k: z[k] for k in z.files}
+    np.savez(path, **{**data, "embeddings": np.full_like(data["embeddings"], np.nan)})
+    j = c.get(RELIEF).json()
+    assert j["available"] and j["drawn"] == 3 and 5 in {e["epoch"] for e in j["epochs"]}
+
+
 def test_without_embeddings_there_is_no_map(client):
     c = client(emb=())
     j = c.get(RELIEF, headers=ES).json()
@@ -142,3 +154,16 @@ def test_the_cloud_starts_before_training(client):
     _add(c, (0,))
     j = c.get(f"/api/runs/{STAMP}/cloud").json()
     assert [e["epoch"] for e in j["epochs"]] == [0, 1, 3] and _values(j["epochs"][0]["xyz"]).shape == (M, 3)
+
+
+def test_the_whole_validation_is_not_read_for_the_views_in_3d(client, monkeypatch):
+    """They hold every epoch at once, and with a big validation set it is most of each file."""
+    seen = []
+    real = cases.load_epoch
+    monkeypatch.setattr(cases, "load_epoch", lambda *a: seen.append(real(*a)) or seen[-1])
+    c = client()
+    _add(c, (0, 1, 3), val_probs=np.zeros((90, NC)), val_targets=np.zeros((90, NC)))
+    for view in ("sheets", "relief", "cloud", "depth"):
+        assert c.get(f"/api/runs/{STAMP}/{view}").json()["available"], view
+    assert seen and all(d.val_probs is None and d.val_targets is None and d.cam is None for d in seen)
+    assert load_epoch(c.inspect_dir, 1).val_probs is not None

@@ -22,6 +22,7 @@ from src.runs.run_registry import RunInfo
 MAX_EPOCHS = 40             # epochs sent, spread evenly
 MAX_BLOCKS = 24             # sheets sent, spread evenly with the first and the last
 KEY = "depth_plane"
+READ = ("depth_blocks", "depth_near", "depth_kept", "depth_same", KEY)
 
 _MEMO = cases._ImageCache(8)
 
@@ -67,7 +68,7 @@ def _rounded(values) -> list[float]:
 
 def _build(directory: Path, monitor, files: dict[int, Path], epochs: list[int]) -> dict:
     """The expensive part, without words in any language."""
-    data = read(directory, files, epochs, lambda d: _usable(d, len(monitor.targets)))
+    data = read(directory, files, epochs, READ, lambda d: _usable(d, len(monitor.targets)))
     if not any(data):                       # nothing, or only before training
         return {"epochs": []}
     last = data[max(data)]

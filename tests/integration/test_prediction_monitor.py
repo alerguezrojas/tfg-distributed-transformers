@@ -349,6 +349,19 @@ def test_a_resumed_run_has_no_picture_of_before_training(tmp_path, offset):
     assert (monitor.dir / "start.npz").exists() == (offset == 0)
 
 
+def test_a_failed_first_picture_does_not_hide_a_failed_capture(tmp_path):
+    monitor = _monitor(tmp_path)
+    def broken(*_a):
+        raise OSError("disk full")
+    monitor.prepare, monitor.keep_start, monitor._capture = lambda: None, broken, broken
+    with pytest.warns(RuntimeWarning, match="before training"):
+        monitor.on_fit_start(2)
+    with pytest.warns(RuntimeWarning, match="disk full") as said:
+        for epoch in (1, 2):
+            monitor.on_epoch_end(epoch, 9, {}, {}, 0.0, False, 1.0)
+    assert len(said) == 1
+
+
 def test_a_failed_thinning_does_not_hide_a_failed_capture(tmp_path, monkeypatch):
     monitor = _monitor(tmp_path)
     monkeypatch.setattr("src.training.monitor.drop_arrays", lambda *_a: (_ for _ in ()).throw(OSError("busy")))

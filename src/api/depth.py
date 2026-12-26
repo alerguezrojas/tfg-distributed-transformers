@@ -75,7 +75,7 @@ def _rounded(values) -> list[float]:
 
 def _build(directory: Path, monitor, files: dict[int, Path], epochs: list[int]) -> dict:
     """The expensive part, without words in any language."""
-    data = read(directory, files, epochs, lambda d: _usable(d, len(monitor.targets)))
+    data = read(directory, files, epochs, ("depth_blocks", "depth_probs", "depth_near"), lambda d: _usable(d, len(monitor.targets)))
     if not data:
         return {"epochs": []}
     last = data[max(data)]

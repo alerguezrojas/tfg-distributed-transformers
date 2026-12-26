@@ -72,7 +72,7 @@ def starting_model(run: RunInfo, cfg: dict, name: str, spec):
     import timm
     from timm.models import get_pretrained_cfg
     manifest = read_manifest(run.manifest_path) or {}
-    if cfg["model"].get("pretrained", True) is not True or "--resume" in (manifest.get("command") or "") or not timm.is_model(name):
+    if not weights.from_pretrained({**manifest, "config": cfg}) or not timm.is_model(name):
         return None
     known = get_pretrained_cfg(name)
     if known is None or f"{known.architecture}.{known.tag}" not in downloaded_models():

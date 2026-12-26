@@ -83,6 +83,13 @@ describe("what the weights of a run can still tell", () => {
     expect(container).toHaveTextContent("");
   });
 
+  it("offers how it was before training, next to what was already added", async () => {
+    show([lacks({ missing: "start", added: { epoch: 3, everything: true } })]);
+    expect(await screen.findByText(/How the network saw the images before training is missing/)).toBeInTheDocument();
+    expect(screen.getByText(/of epoch 3 only/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Work it out" })).toBeInTheDocument();
+  });
+
   it("says apart that only the blocks were added", async () => {
     show([lacks({ missing: "nothing", added: { epoch: 3, everything: false } })]);
     expect(await screen.findByText(/What each block does is known for epoch 3 only/)).toBeInTheDocument();

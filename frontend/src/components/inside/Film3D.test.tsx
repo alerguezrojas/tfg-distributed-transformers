@@ -48,6 +48,17 @@ describe("the network block by block", () => {
     expect(sheets.setEpoch).toHaveBeenLastCalledWith(1);
   });
 
+  it.each([
+    [[0.4, 0.6], "Training has changed every block."],
+    [[0.4, 0], null],
+  ])("with a changed first block (%j) says %s", async (same, said) => {
+    const view = sheetsView();
+    open("?mode=sheets", { sheets: { ...view, epochs: view.epochs.map((e) => ({ ...e, same: same.map((v) => 1 - v) })) } });
+    const box = await section("From input to output");
+    if (said) expect(box).toHaveTextContent(said);
+    else expect(box).not.toHaveTextContent("Training has");
+  });
+
   it("puts one sheet in front and goes back to all of them", async () => {
     open("?mode=sheets");
     const block = await screen.findByRole("button", { name: "Block 6" });

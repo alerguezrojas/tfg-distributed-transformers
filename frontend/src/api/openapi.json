@@ -13832,10 +13832,11 @@
             "type": "string"
           },
           "missing": {
-            "description": "What the run did not save and its weights can still give.",
+            "description": "What the run did not save and its weights can still give; `start`: only how the network was before training.",
             "enum": [
               "everything",
               "blocks",
+              "start",
               "nothing"
             ],
             "title": "Missing",
