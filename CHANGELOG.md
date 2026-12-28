@@ -4,6 +4,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- Trabajo relacionado sobre preentrenar con imágenes médicas o genéricas, frente a lo medido con HistoEncoder en PANDA
+  ([`docs/research/preentrenamiento_medico_o_generico.md`](docs/research/preentrenamiento_medico_o_generico.md)).
+
 ## [1.22.0] - 2026-12-28
 
 ### Añadido
