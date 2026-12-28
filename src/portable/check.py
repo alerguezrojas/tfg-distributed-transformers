@@ -20,6 +20,7 @@ TIMEOUT_S = 90
 #: What a run says it has -> the views that must answer then.
 NEEDS = {"has_cloud": ("cloud", "relief"), "has_sheets": ("sheets",), "has_depth": ("depth",),
          "has_xray": ("xray",), "has_flow": ("flow",), "has_layers": ("layers",)}
+_RUN = "/api/runs/{run_id}/"
 _SKIP = re.compile(r"/stream$|/explore/hub/|/report/html$")          # endless, needs internet, only after making it
 
 
@@ -63,38 +64,45 @@ def _chosen(runs: list[dict], details: Callable[[str], dict], per_dataset: int) 
     return [r for mine in by_dataset.values() for r in sorted(mine, key=best)[:per_dataset]]
 
 
-def check(port: int, per_dataset: int = 1, say: Callable[[str], None] = print) -> Result:
-    result = Result()
+class _Asker:
+    """Asks and notes what fails."""
 
-    def ask(path: str, must: bool = False) -> bytes:
-        status, body = _get(port, path)
-        result.asked += 1
+    def __init__(self, port: int, say: Callable[[str], None]) -> None:
+        self.result, self._port, self._say = Result(), port, say
+
+    def __call__(self, path: str, must: bool = False) -> bytes:
+        status, body = _get(self._port, path)
+        self.result.asked += 1
         if status in (0, 500) or status > 500 or (must and status != 200):
-            result.failed.append(f"{path}: {status or 'no answer'}")
-            say(f"  FAILS {path} ({status or 'no answer'})")
+            self.result.failed.append(f"{path}: {status or 'no answer'}")
+            self._say(f"  FAILS {path} ({status or 'no answer'})")
         return body if status == 200 else b"null"
 
+
+def _datasets(ask: _Asker) -> None:
+    for name in [quote(d["name"]) for d in json.loads(ask("/api/datasets", must=True)) or []]:
+        ask(f"/api/datasets/{name}", must=True)
+        page = json.loads(ask(f"/api/datasets/{name}/map")) or {}
+        ask(f"/api/datasets/{name}/map/points", must=bool(page.get("available")))
+        ask(f"/api/datasets/{name}/classes/0/image")
+
+
+def check(port: int, per_dataset: int = 1, say: Callable[[str], None] = print) -> Result:
+    ask = _Asker(port, say)
     ask("/", must=True)
     known = routes(json.loads(ask("/openapi.json", must=True)) or {"paths": {}})
     for path in known:
         if "{" not in path:
             ask(path)
     runs = json.loads(ask("/api/runs", must=True)) or []
-    result.runs = len(runs)
-    names = [d["name"] for d in json.loads(ask("/api/datasets", must=True)) or []]
-    for name in names:
-        ask(f"/api/datasets/{quote(name)}", must=True)
-        page = json.loads(ask(f"/api/datasets/{quote(name)}/map")) or {}
-        ask(f"/api/datasets/{quote(name)}/map/points", must=bool(page.get("available")))
-        ask(f"/api/datasets/{quote(name)}/classes/0/image")
-    of_run = [p.removeprefix("/api/runs/{run_id}/") for p in known
-              if p.startswith("/api/runs/{run_id}/") and "{" not in p.removeprefix("/api/runs/{run_id}/")]
-    chosen = _chosen(runs, lambda i: json.loads(ask(f"/api/runs/{i}", must=True)) or {}, per_dataset)
-    for run in chosen:
-        needed = {view for flag, views in NEEDS.items() if run.get(flag) for view in views}
-        for view in of_run:
+    ask.result.runs = len(runs)
+    _datasets(ask)
+    views = [p.removeprefix(_RUN) for p in known if p.startswith(_RUN) and "{" not in p.removeprefix(_RUN)]
+    for run in _chosen(runs, lambda i: json.loads(ask(f"/api/runs/{i}", must=True)) or {}, per_dataset):
+        needed = {view for flag, of_flag in NEEDS.items() if run.get(flag) for view in of_flag}
+        for view in views:
             ask(f"/api/runs/{run['id']}/{view}", must=view in needed)
-    return result
+    return ask.result
 
 
 def run(port: int, wait_s: float = 120) -> int:

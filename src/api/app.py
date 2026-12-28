@@ -689,7 +689,7 @@ def in_wsl(release: str | None = None) -> bool:
 
 def url_of(port: int) -> str:
     """The address for the browser. From Windows, a program in WSL is at ``localhost``, not always at 127.0.0.1."""
-    return f"http://{'localhost' if in_wsl() else HOST}:{port}"
+    return ("http://localhost:" if in_wsl() else "http://127.0.0.1:") + str(port)
 
 
 def open_browser(url: str) -> bool:

@@ -62,6 +62,7 @@ def _refusal(err: fetch.Refused) -> HTTPException:
 
 
 @router.post("/downloads", response_model=es.DownloadState, summary="Download a network or a dataset",
+             responses={409: {"description": "It is on its way, or it needs PyTorch"}, 422: {"description": "It cannot be downloaded"}},
              dependencies=[Depends(write_guard("download"))])
 def start_download(body: es.DownloadRequest, state: LaunchState = Depends(get_state),
                    explorer: explore.Explorer = Depends(get_explorer)) -> es.DownloadState:

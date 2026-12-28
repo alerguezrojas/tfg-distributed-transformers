@@ -35,10 +35,8 @@ def _of_dataset(name: str, layout: local.Layout, examples: list[local.Example]) 
     """``(name inside the package, file)`` of what the page of ``name`` opens."""
     if name == "bigearthnet":
         yield f"{_BIGEARTHNET}/{layout.metadata.name}", layout.metadata
-        for e in examples:
-            patch = local.patch_folder(layout.root, str(e.ref))
-            for f in sorted(patch.glob("*_B0[234].tif")):
-                yield f"{_BIGEARTHNET}/{_PATCHES}/{f.relative_to(layout.root).as_posix()}", f
+        bands = (f for e in examples for f in sorted(local.patch_folder(layout.root, str(e.ref)).glob("*_B0[234].tif")))
+        yield from ((f"{_BIGEARTHNET}/{_PATCHES}/{f.relative_to(layout.root).as_posix()}", f) for f in bands)
     elif name in local.PANDA_FAMILY:
         for f in _tables(layout.root):
             yield f"{name}/{f.name}", f

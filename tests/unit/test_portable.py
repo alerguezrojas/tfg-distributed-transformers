@@ -126,8 +126,9 @@ def test_a_file_cut_on_the_way_is_not_left(served):
     entries = json.loads(server.list)
     entries[0]["size"] += 1
     server.list = json.dumps(entries).encode()
+    source = _from(server)
     with pytest.raises(r.CannotReceive, match="did not arrive whole"):
-        r.receive(_from(server), away)
+        r.receive(source, away)
     assert not (away / entries[0]["name"]).exists()
     assert not list(away.rglob("*.part"))
 
@@ -215,8 +216,9 @@ def test_only_what_is_in_the_list_and_with_the_code(served):
     for path in ("/99", "/-1", "/..", "/etc/passwd", "/logs", "/", "/%30"):
         assert _ask(server, path) == 404
     assert _ask(server, "/0", None) == 403
+    wrong = _from(server, "WRONG")
     with pytest.raises(r.CannotReceive, match="code"):
-        r.receive(_from(server, "WRONG"), away)
+        r.receive(wrong, away)
     for _ in range(s.MAX_WRONG):
         _ask(server, "/0", "WRONG")
     assert _ask(server, "/0") == 403                     # closed also for the right one
@@ -228,8 +230,9 @@ def test_the_code_is_typed_by_hand():
 
 
 def test_nobody_there_says_what_to_look_at():
+    nobody = r.Network("127.0.0.1:9", CODE)
     with pytest.raises(r.CannotReceive, match="paravit share"):
-        r.Network("127.0.0.1:9", CODE).entries()
+        nobody.entries()
     with pytest.raises(r.CannotReceive, match="not an address"):
         r.Network("host:port", CODE)
 
@@ -241,15 +244,17 @@ def test_the_same_in_a_zip(clones, tmp_path):
     assert s.write_zip(files, s.listing(files), target) == target.stat().st_size
     assert r.receive(r.Zip(target), away).new == 3
     assert (away / f"{RUN}/train_02012026_000000.log").read_text() == "new run"
+    other = r.Zip(_write(tmp_path, "other.zip"))
     with pytest.raises(r.CannotReceive, match="not a file of"):
-        r.Zip(_write(tmp_path, "other.zip")).entries()
+        other.entries()
 
 
 def test_without_space_nothing_is_written(served, monkeypatch):
     server, _, away = served
     monkeypatch.setattr(r.shutil, "disk_usage", lambda p: type("U", (), {"free": 10})())
+    source = _from(server)
     with pytest.raises(r.CannotReceive, match="not enough space"):
-        r.receive(_from(server), away)
+        r.receive(source, away)
     assert not (away / "jobs").exists()
 
 
@@ -319,6 +324,14 @@ def test_without_torch_it_answers_with_the_known_ones(tmp_path, monkeypatch):
     assert store.model("vit_tiny_patch16_224", 3, 9, 224).params_m > 5
     assert store.dataset("panda") == (3, 6)
     assert asked == []
+
+
+def test_without_torch_nothing_is_kept_as_impossible(tmp_path, monkeypatch):
+    from src.api import profiles
+    monkeypatch.setattr(profiles, "has_torch", lambda: False)
+    store = profiles.ProfileStore(tmp_path / "p.json", known=tmp_path / "none.json")
+    assert store.model("resnet50d", 3, 6, 224) is None
+    assert not (tmp_path / "p.json").exists()                 # with torch, later, it is measured
 
 
 @pytest.fixture

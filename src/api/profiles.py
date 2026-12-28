@@ -119,7 +119,10 @@ class ProfileStore:
 
     @staticmethod
     def _subprocess(args: list[str]):
-        """Run the worker; the decoded JSON, or ``_MISSING`` if it failed (not cached)."""
+        """Run the worker; the decoded JSON, or ``_MISSING`` if it failed (not cached). Without torch it would answer
+        that no network can be measured, and that would be kept also for when torch is installed."""
+        if not has_torch():
+            return _MISSING
         try:
             done = subprocess.run([sys.executable, "-m", "src.api.profile_worker", *args],
                                   cwd=ROOT, capture_output=True, text=True, timeout=TIMEOUT_S)

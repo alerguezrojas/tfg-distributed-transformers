@@ -170,29 +170,30 @@ def _fits(entries: list[Entry], root: Path) -> bool:
     return not frontend.is_current(root) and any(e.name == f"{bundle.DIST}/version.txt" and e.sha256 == mine for e in entries)
 
 
+def _missing(entries: list[Entry], places: list[Path | None], same: list[bool], new_web: bool,
+             result: Result) -> list[tuple[int, Entry, Path]]:
+    """What has to be brought; ``result`` notes why the others do not."""
+    todo = []
+    for i, (entry, target) in enumerate(zip(entries, places)):
+        if target is None:
+            result.refused.append(entry.name)
+        elif same[i]:
+            result.same += 1
+        elif target.exists() and bundle.is_result(entry.name):
+            result.kept.append(entry.name)
+        elif new_web or not entry.name.startswith(f"{bundle.DIST}/"):
+            todo.append((i, entry, target))
+    return todo
+
+
 def receive(source: Source, root: Path, start: Callable[[int, int], None] = lambda files, size: None,
             step: Callable[[int], None] = lambda size: None) -> Result:
     """Bring what is missing. ``start`` is told how many files and bytes there are to bring; ``step``, what arrives."""
-    result, todo, photos = Result(), [], []
-    entries = source.entries()
-    new_web = _fits(entries, root)
+    result, entries = Result(), source.entries()
     with ThreadPoolExecutor(WORKERS) as pool:
         places = [bundle.place(root, e.name) for e in entries]
         same = list(pool.map(lambda pair: pair[0] is not None and _is_same(*pair), zip(places, entries)))
-        for i, (entry, target) in enumerate(zip(entries, places)):
-            if target is None:
-                result.refused.append(entry.name)
-                continue
-            if entry.name.startswith(f"{PHOTOS}/"):
-                photos.append(entry.name.removeprefix(f"{PHOTOS}/"))
-            if same[i]:
-                result.same += 1
-            elif entry.name.startswith(f"{bundle.DIST}/") and not new_web:
-                continue
-            elif target.exists() and bundle.is_result(entry.name):
-                result.kept.append(entry.name)
-            else:
-                todo.append((i, entry, target))
+        todo = _missing(entries, places, same, _fits(entries, root), result)
         size = sum(e.size for _, e, _ in todo)
         free = shutil.disk_usage(root).free
         if size > free:
@@ -208,6 +209,7 @@ def receive(source: Source, root: Path, start: Callable[[int, int], None] = lamb
                     result.new += 1
     apart = {*result.kept, *result.changed}
     bundle.ignore(root, (e.name for e in entries if bundle.is_result(e.name) and e.name not in apart))
+    photos = [e.name.removeprefix(f"{PHOTOS}/") for e, p in zip(entries, places) if p and e.name.startswith(f"{PHOTOS}/")]
     if photos:
         profile = root / "configs" / "machines" / f"{PROFILE}.yaml"
         profile.write_text(samples.profile(photos, (root / PHOTOS).resolve()), encoding="utf-8")

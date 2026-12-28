@@ -9,7 +9,6 @@ import io
 import shutil
 import tempfile
 import tomllib
-import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -50,7 +49,7 @@ def bring(root: Path, opener=urllib.request.urlopen) -> None:
     try:
         with opener(url_of(wanted), timeout=_TIMEOUT_S) as answer:
             data = answer.read(MAX_BYTES + 1)
-    except (OSError, urllib.error.URLError) as err:
+    except OSError as err:
         raise NotAvailable(f"it could not be downloaded ({err})") from err
     if len(data) > MAX_BYTES:
         raise NotAvailable("the file is too large")
