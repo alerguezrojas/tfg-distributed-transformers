@@ -4,6 +4,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-28
+
 ### Añadido
 
 - **La web en otro equipo** ([`docs/portatil.md`](docs/portatil.md)): `./paravit share` en el que tiene los datos y
@@ -2229,7 +2231,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.21.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.22.0...HEAD
+[1.22.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.18.0...v1.19.0
