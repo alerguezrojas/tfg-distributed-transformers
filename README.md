@@ -119,6 +119,9 @@ los datasets en una órbita 3D y debajo está la lista de runs.
 | **Ver cómo aprende** | **Saber dónde se decide** |
 | ![Imágenes de validación como nube de puntos en 3D, coloreadas por clase](docs/img/web/nube.png) | ![Parte de las imágenes con la respuesta ya decidida en cada bloque de la red](docs/img/web/bloques.png) |
 | Las imágenes de validación se agrupan por clase época a época; dice cuáles se mezclan. | En qué bloque de la red queda decidida cada respuesta y qué clases necesitan llegar hasta el final. |
+| **Mirar un dataset antes de entrenar** | **Recorrer la red bloque a bloque** |
+| ![Imágenes de un dataset en 3D, vistas por una red preentrenada](docs/img/web/mapa.png) | ![Imágenes de validación en una lámina por bloque de la red](docs/img/web/laminas.png) |
+| Qué clases van a costar, qué imágenes conviene mirar y qué acierto se tiene ya sin entrenar. | En qué bloques se separan las clases y cuáles apenas cambia el entrenamiento. |
 
 ## Resultados
 

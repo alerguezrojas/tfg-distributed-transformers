@@ -6,19 +6,19 @@
 
 ## Estado actual
 
-> Actualizado el 26/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 28/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.20.0** (24/12/2026): entender un entrenamiento por dentro (*Cómo aprende*, *Diagnóstico* y *Dónde se
-decide*), datasets de Hugging Face y el catálogo de timm por familias.
+**Dónde estamos:** publicada la **1.21.0** (28/12/2026): vistas en 3D para antes, durante y después de entrenar (*Antes de entrenar*,
+*Bloque a bloque*, *Relieve de errores*), comparar dos runs imagen a imagen, *Qué run compensa* y completar runs ya terminados.
 Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
 
-**Hecho después (25 y 26/12/2026, en `develop`, sin publicar):**
+**Hecho en la 1.21.0 (25 y 26/12/2026):**
 
 - [x] Completar los runs ya terminados con los pesos que guardaron: `paravit inspect` y el botón *Calcularlo* ([`inspeccion.md`](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Completados los 89 runs del autor que conservaban pesos (los datos están solo en su máquina: `inspect_*/` no se versiona).
 - [x] *Cómo aprende* → *Bloque a bloque*: la red como láminas en 3D, qué bloques separan las clases y cuáles cambia el entrenamiento ([`diseno_laminas.md`](diseno_laminas.md)).
@@ -31,7 +31,7 @@ cambió el código).
 - [x] *Qué run compensa*, en la página de cada dataset: acierto frente a tiempo, máquina a máquina. En dos ejes, no en tres: en los runs
   guardados la energía va casi a la par del tiempo (correlación de 0,96 a 0,997, salvo en DermaMNIST, 0,68).
 
-**En curso (26/12/2026): más vistas en 3D de *Dentro del modelo*.** Han de servir para cualquier dataset y red, no solo los
+**En curso (28/12/2026): más vistas en 3D de *Dentro del modelo*.** Han de servir para cualquier dataset y red, no solo los
 médicos: las hechas están probadas con EuroSAT (ViT y ConvNeXt), BigEarthNet y PANDA. Siguientes, en este orden:
 
 - [ ] Coste de la red en 3D: parámetros, tiempo y memoria de cada bloque, medidos frente a predichos.
