@@ -4,6 +4,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-28
+
 ### Añadido
 
 - **Bloque a bloque** (*Dentro del modelo* → *Cómo aprende*): la red como láminas en 3D, una por bloque, con las imágenes de
@@ -2209,7 +2211,9 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.20.0...v1.21.0
+[1.20.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.1...v1.17.0
