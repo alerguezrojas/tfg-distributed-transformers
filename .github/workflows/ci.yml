@@ -78,6 +78,13 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+      # Un clon recién hecho, sin PyTorch: `./paravit web` monta su entorno y todas las páginas contestan.
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+      - name: The web of a clean clone answers
+        working-directory: .
+        run: ./paravit web --check
+
   # La web construida en un navegador real (frontend/e2e/), sobre una copia de los logs/ versionados. Usa el
   # Chrome que ya trae el runner; no se descarga ningún navegador.
   browser:

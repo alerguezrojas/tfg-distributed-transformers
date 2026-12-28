@@ -295,10 +295,16 @@ def discover_runs(root: Path = Path(".")) -> list[RunInfo]:
     return ordered
 
 
+def _stamp_order(path: Path) -> tuple[str, str]:
+    """``benchmark_DDMMYYYY_HHMMSS.csv`` in order of date; one with another name goes last."""
+    found = re.search(r"\d{8}_\d{6}", path.name)
+    return (timestamp_sort_key(found.group()) if found else "", str(path))
+
+
 def discover_benchmark_csvs(root: Path = Path(".")) -> list[Path]:
-    """Returns all benchmark CSVs sorted by modification time."""
+    """All the benchmark CSVs, the newest first, by the date in the name: in a clone every file has the date of
+    the clone."""
     logs_root = root / "logs"
     if not logs_root.exists():
         return []
-    paths = list(logs_root.rglob("benchmark_*.csv"))
-    return sorted(paths, key=lambda p: p.stat().st_mtime, reverse=True)
+    return sorted(logs_root.rglob("benchmark_*.csv"), key=_stamp_order, reverse=True)

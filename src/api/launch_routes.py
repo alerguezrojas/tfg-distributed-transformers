@@ -22,6 +22,7 @@ from src.api.predictor import Predictor
 from src.api.service import RunStore
 from src.i18n import tr
 from src.jobs import job_queue, runner
+from src.jobs.hardware import has_torch, no_torch
 
 ACTION_HEADER = "X-Paravit-Action"
 _REMEMBERED = 256                     # idempotency keys kept (the oldest are forgotten)
@@ -84,6 +85,10 @@ def _forbidden(en: str, es: str, status: int = 403) -> HTTPException:
     return HTTPException(status_code=status, detail=tr(en, es))
 
 
+#: Actions whose process imports PyTorch (the form of Launch says it among its checks).
+_NEEDS_TORCH = frozenset({"launch", "benchmark", "inspect", "map", "classify"})
+
+
 def write_guard(action: str, *, writes: bool = True,
                 content_types: tuple[str, ...] = ("application/json",)) -> Callable[[Request], None]:
     """Dependency of every POST. ``action`` is the value the client must send in
@@ -99,6 +104,8 @@ def write_guard(action: str, *, writes: bool = True,
         if writes and write_locked(request, state):
             raise _forbidden("Writing needs the link that paravit web prints: open the web with it (it sets a cookie).",
                              "Para escribir hay que abrir la web con el enlace que imprime paravit web (pone una cookie).")
+        if action in _NEEDS_TORCH and not has_torch():
+            raise HTTPException(status_code=409, detail=no_torch())
         if request.headers.get(ACTION_HEADER) != action:
             raise HTTPException(status_code=403, detail=tr(
                 "Missing or wrong {h} header.", "Falta la cabecera {h} o no es correcta.", h=ACTION_HEADER))

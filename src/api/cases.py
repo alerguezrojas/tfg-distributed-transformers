@@ -306,6 +306,17 @@ def _biopsies(run: RunInfo, state: Any, directory: Path, monitor: MonitorSet):
     return root, cfg, out
 
 
+def originals(run: RunInfo, state: Any) -> list[Path]:
+    """The images of the dataset that the cases of ``run`` open on this machine (none outside PANDA)."""
+    directory = inspect_dir_of(run)
+    monitor = _monitor(directory) if directory is not None else None
+    if monitor is None:
+        return []
+    root, cfg, bios = _biopsies(run, state, directory, monitor)
+    paths = [case_images.mosaic_path(root, cfg, b.image_id) for b in bios or [] if b is not None]
+    return [p for p in paths if p is not None]
+
+
 def _consistent(directory: Path, monitor: MonitorSet, bios: list) -> bool:
     """The rebuilt partition is the run's: each case's label (and centre, when ``groups.npz`` has
     it) matches the CSV. If not, no sample id is shown rather than another biopsy's."""

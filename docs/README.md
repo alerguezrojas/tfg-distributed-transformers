@@ -10,6 +10,7 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 |---|---|
 | [Primeros pasos](primeros_pasos.md) | Instalación, primer entrenamiento, mapa del código y protocolo para comparar modelos |
 | [Guía de uso](guia_de_uso.md) | Comandos, configuración, estrategias, artefactos, web y solución de problemas |
+| [La web en otro equipo](portatil.md) | Llevar la web con todos los datos a un segundo equipo: `./paravit share`, `receive` y `web` |
 | [Configuraciones](../configs/README.md) | Qué fichero de `configs/` usar en cada caso |
 | [Datasets](datasets/README.md) | Cómo se describe y se añade un dataset. Fichas: [BigEarthNet-S2](datasets/bigearthnet.md), [MedMNIST](datasets/medmnist.md), [PANDA](datasets/panda.md), [los de Hugging Face](datasets/huggingface.md) y, para validación externa, [SICAPv2](datasets/sicapv2.md) y [Arvaniti](datasets/arvaniti.md). [Copias entre train y test](datasets/copias.md) |
 | [Modelos](modelos/README.md) | Cómo se elige y se añade un modelo, sonda lineal frente a ajuste fino, y licencias |

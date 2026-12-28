@@ -1,3 +1,6 @@
+# Un script de bash con finales de línea de Windows no arranca en WSL.
+paravit text eol=lf
+
 # GitHub Linguist — estadísticas de lenguaje del repositorio.
 # Los .ipynb son JSON con las salidas incrustadas (gráficas/imágenes en base64),
 # así que por bytes pesan más que todo el código y falsean la barra de lenguajes.

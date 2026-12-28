@@ -25,7 +25,7 @@ from PIL import Image
 
 from src.data import hf_store
 from src.data.cards import card_of
-from src.explore.dataset_stats import CLASS_NAMES, _canon_label, class_gallery_index, load_rgb_image
+from src.explore.dataset_stats import CLASS_NAMES, _canon_label, class_gallery_index, load_rgb_image, patch_folder  # noqa: F401
 
 SPLIT_ORDER = ("train", "val", "test")
 _PARQUET_SPLITS = {"train": "train", "validation": "val", "test": "test"}
@@ -329,6 +329,11 @@ def _mosaic(folder: Path, image_id: str) -> Path:
     return folder / f"{Path(image_id).name}.jpg"
 
 
+def example_mosaic(name: str, root: Path, image_id: str) -> Path:
+    """The mosaic that :func:`render` opens for an example of the PANDA family."""
+    return _mosaic(root / _MOSAICS[name], image_id)
+
+
 def _jpeg(array: np.ndarray) -> bytes:
     img = Image.fromarray(array)
     side = max(img.size)
@@ -351,7 +356,7 @@ def render(name: str, layout: Layout, example: Example) -> bytes | None:
         if name == "bigearthnet":
             arr = load_rgb_image(layout.root, str(example.ref)) if layout.root else None
         elif name in PANDA_FAMILY:
-            path = _mosaic(layout.root / _MOSAICS[name], str(example.ref))
+            path = example_mosaic(name, layout.root, str(example.ref))
             arr = np.asarray(Image.open(path).convert("RGB")) if path.is_file() else None
         elif hf_store.is_hub(name) and layout.root:
             folder = layout.root / name

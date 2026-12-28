@@ -193,6 +193,7 @@ def _form_problems(form: ls.LaunchForm, spec: JobSpec, have: int,
 
 
 _CHECK_LABELS = {
+    preflight.TORCH: ("PyTorch", "PyTorch"),
     "config": ("Config", "Config"),
     "dataset": ("Dataset", "Dataset"),
     "gpus": ("GPUs", "GPU"),
@@ -201,6 +202,7 @@ _CHECK_LABELS = {
     "no clash with other jobs": ("No clash with other jobs", "Sin choque con otros jobs"),
 }
 _OK_DETAILS = {
+    "installed": ("Installed.", "Instalado."),
     "data.root found": ("The dataset folder exists.", "La carpeta del dataset existe."),
     "all found": ("All found.", "Todas encontradas."),
     "free": ("Free.", "Libres."),
@@ -232,6 +234,8 @@ def _check_item(c: preflight.Check) -> ls.CheckItem:
     detail = tr(*_OK_DETAILS[c.detail]) if c.detail in _OK_DETAILS else _prefixed(c.detail)
     if c.name == "config" and c.ok:
         detail = c.detail                      # the path
+    if c.name == preflight.TORCH and not c.ok:
+        detail = hardware.no_torch()
     return ls.CheckItem(id=c.name.replace(" ", "-"), level=level, label=label, detail=detail)
 
 

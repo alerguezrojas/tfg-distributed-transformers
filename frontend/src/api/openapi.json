@@ -19550,15 +19550,11 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "It is on its way, or it needs PyTorch"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "It cannot be downloaded"
           }
         },
         "summary": "Download a network or a dataset",

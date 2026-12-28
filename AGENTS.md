@@ -19,10 +19,10 @@ multi-dataset y mejora del predictor analítico con medidas de más máquinas.
 ```bash
 uv sync                                  # entorno (Python 3.12, gestionado con uv)
 uv run pytest -q                         # tests: solo CPU, sin GPU ni dataset (~1,5 min)
-uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | explain | compare-preds | select-ensemble | arch | runs | report | health | inspect | map | copies | compact | import | web | download | menu
+uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | explain | compare-preds | select-ensemble | arch | runs | report | health | inspect | map | copies | share | receive | compact | import | web | download | menu
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 uv run paravit.py train --strategy single --config configs/train.yaml --dry-run   # ver el comando sin ejecutar
-uv run paravit.py web                    # la web (API + frontend construido), en 127.0.0.1:8600
+./paravit web                            # la web en 127.0.0.1:8600, también en un clon sin instalar nada (docs/portatil.md)
 ```
 
 Entrenar de verdad necesita GPU y el dataset (rutas en `configs/*.yaml`). Para probar el código
@@ -65,6 +65,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/run_notes.py` | Notas y etiquetas del usuario (`logs/run_notes.json`): datos propios, no recalculables; nunca se pisa un fichero que no se entiende |
 | `src/cli.py`, `src/commands.py`, `src/config_io.py` | CLI Typer (`cli_jobs.py`: `paravit jobs`, `--detach` y `--queue`; `cli_estimate.py`: lo que imprime `estimate`; `cli_menu.py`: menú; `cli_common.py`: lo que comparten), la orden de cada script (`build_*_cmd`, pura) y carga de YAML; lanzadores `paravit.py` / `tfg.py` (alias) |
 | `src/saved_comparisons.py`, `src/user_file.py` | Comparaciones guardadas de la web (`logs/comparisons.json`) y el fichero de datos del usuario que comparten con las notas (escritura atómica, candado, copia `.bak`, nunca se pisa lo que no se entiende) |
+| `src/portable/`, `paravit` | La web en otro equipo ([cómo](docs/portatil.md)): `./paravit` (lanzador; sin `.venv`, entorno pequeño del grupo `web`, sin torch), `paravit share`/`receive` (lo que no está en git, por la red local o en zip), `frontend.py` (interfaz construida de la versión), `check.py` (`web --check`); las redes sin torch salen de `src/api/known_profiles.json` (`scripts/build_web_profiles.py`) |
 | `src/remote/` | `paravit sync`: copia por rsync/ssh (reutiliza una conexión maestra, `BatchMode`, sin contraseñas ni host en el repo) los logs de un clúster a `logs/<env>/`; estado en `jobs/remote/<perfil>.json` que lee `GET /api/live` ([guía](docs/web_v2.md)) |
 | `src/runs/` | Leer e interpretar los runs de `logs/` (puro, sin torch), para la API, el informe y la CLI: descubrirlos (`run_registry.py`), lectores de logs/CSV/eventos, estado, veredicto y resumen (`run_summary.py`, sobre `analysis/verdict.py`) y cada run frente a su predicción y su benchmark (`run_check.py`) |
 | `src/views/` | Lo que enseñan las páginas de la web, sin interfaz ni torch: figura de la arquitectura (`arch_figure.py`, también `paravit arch`), comparar (`compare_*.py`), textos y tablas del predictor (`predictor_*.py`) y lógica de Lanzar (`launch_form.py`). Usa `src/runs/`, nunca al revés; ninguna de las dos importa `src.api` |
