@@ -120,6 +120,7 @@ export function runDetail(): RunDetail {
     has_flow: false,
     has_cloud: false,
     has_depth: false,
+    has_sheets: false,
   };
 }
 

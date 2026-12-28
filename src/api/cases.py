@@ -9,18 +9,20 @@ Sin torch ni matplotlib: el mapa de color es una LUT de NumPy y las imágenes se
 from __future__ import annotations
 
 import io
+import json
 import re
 import zipfile
 import threading
 import zlib
 from collections import OrderedDict
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from PIL import Image
 
-from src.analysis.io import MonitorSet, load_epoch, load_groups, load_monitor_set
+from src.analysis.io import AFTER_FILE, MonitorSet, load_epoch, load_groups, load_monitor_set
 from src.api import case_schemas
 from src.api.service import _num
 from src.run_manifest import read_manifest
@@ -86,6 +88,26 @@ def _epoch_files(directory: Path) -> dict[int, Path]:
             if (m := _EPOCH_FILE.match(f.name))}
 
 
+def added_after(directory: Path | None) -> tuple[int, bool] | None:
+    """``(epoch, everything)`` of what was read from the weights once the run had ended
+    (``src/training/afterwards.py``): the whole inspection, or only the blocks of that epoch. ``None``
+    as well when the run had its blocks and only the comparison with its start was added."""
+    try:
+        data = json.loads((directory / AFTER_FILE).read_text(encoding="utf-8")) if directory else None
+        return (int(data["epoch"]), "all" in data["added"]) if data and set(data["added"]) - {"depth_same"} else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def with_key(directory: Path, key: str) -> bool:
+    """Whether some epoch holds ``key``. The first and the last tell for all of them
+    (``monitor.embeddings_every``), and so does the one that was completed later."""
+    files = sorted(_epoch_files(directory).items())
+    after = added_after(directory)
+    looked = {**dict(files[:1] + files[-1:]), **{e: f for e, f in files if after and e == after[0]}}
+    return any(_epochs_with({e: f}, key) for e, f in looked.items())
+
+
 def _epochs_with(files: dict[int, Path], key: str) -> list[int]:
     """Epochs whose ``.npz`` holds ``key`` (only the zip directory is read, not the arrays)."""
     out = []
@@ -111,7 +133,7 @@ def _monitor(directory: Path) -> MonitorSet | None:
         return None
 
 
-def _epoch(directory: Path, files: dict[int, Path], epoch: int):
+def _epoch(directory: Path, files: dict[int, Path], epoch: int, only: Collection[str] | None = None):
     path = files.get(epoch)
     if path is None:
         raise BadEpoch(_no_data(epoch))
@@ -119,7 +141,7 @@ def _epoch(directory: Path, files: dict[int, Path], epoch: int):
     if note:
         raise BadEpoch(note)
     try:
-        return load_epoch(directory, next(e for e in files if e == epoch))
+        return load_epoch(directory, next(e for e in files if e == epoch), only)
     except NPZ_ERRORS as exc:
         raise BadEpoch(tr("Epoch {e} has no readable inspection data",
                           "La época {e} no tiene datos de inspección legibles", e=epoch)) from exc

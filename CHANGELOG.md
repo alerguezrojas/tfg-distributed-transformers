@@ -4,6 +4,43 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-28
+
+### Añadido
+
+- **Bloque a bloque** (*Dentro del modelo* → *Cómo aprende*): la red como láminas en 3D, una por bloque, con las imágenes de
+  validación en cada una. Enseña en qué bloques se separan las clases y cuáles apenas cambia el entrenamiento
+  ([`docs/diseno_laminas.md`](docs/diseno_laminas.md)).
+- **Relieve de errores** (al lado de la anterior): las imágenes en un mapa, a la altura de su error. Separa las zonas que la red
+  no distingue de los fallos sueltos, que suelen ser casos raros o etiquetas dudosas
+  ([`docs/diseno_relieve.md`](docs/diseno_relieve.md)).
+- **Una imagen propia en la nube** (*Cómo aprende* → *Nube*): dice entre cuáles la pone la red y avisa si no se parece a nada
+  de lo que conoce, por muy segura que sea la respuesta ([`docs/diseno_nube.md`](docs/diseno_nube.md#5-una-imagen-propia)).
+- **Imagen a imagen** (*Comparar*): dos runs ante las mismas imágenes de validación. Dice quién acierta cada una, si la
+  diferencia puede ser casualidad, si juntar los dos mejora al mejor y si la ventaja va por tipos de imagen
+  ([`docs/diseno_frente.md`](docs/diseno_frente.md)).
+- **Antes de entrenar** (página de cada dataset, y `paravit map <dataset>`): las imágenes en 3D como las ve una red preentrenada.
+  Dice qué clases van a costar, qué imágenes conviene mirar, si test se parece a val y qué acierto se tiene ya sin entrenar ([`docs/diseno_mapa.md`](docs/diseno_mapa.md)).
+- **Qué run compensa** (página de cada dataset, en *Mejores runs*): lo que alcanzó cada run frente a lo que tardó, máquina a
+  máquina, y cuál se queda cerca del mejor en mucho menos tiempo.
+- **Completar un run ya terminado con los pesos que guardó**: `paravit inspect <id>`, o el botón *Calcularlo* en *Dentro
+  del modelo* y en *Errores*. En unos segundos añade la nube de imágenes, los errores y dónde se decide cada respuesta a
+  los runs entrenados sin `--monitor`, y lo último a los anteriores a la 1.20.0. Es de una sola época y antes de guardar
+  comprueba que los pesos dan los resultados del run
+  ([`docs/inspeccion.md`](docs/inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)).
+
+### Cambiado
+
+- La nube de *Cómo aprende* no enseña el reproductor cuando solo hay una época.
+- Durante un entrenamiento, la nube y el relieve ya no dan un salto ni pierden la cámara al llegar cada época: solo se mueve lo
+  que la red ha aprendido.
+- Los entrenamientos nuevos con `--monitor` guardan también cómo es la red antes de entrenar, y la nube empieza ahí.
+
+### Corregido
+
+- *Probar una imagen* fallaba en los runs entrenados con datasets de Hugging Face.
+- `paravit inspect` fallaba con «Too many open files» en los datasets con muchas imágenes de validación.
+
 ## [1.20.0] - 2026-12-24
 
 ### Añadido
@@ -2174,7 +2211,9 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.20.0...v1.21.0
+[1.20.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.1...v1.17.0

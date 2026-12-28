@@ -34,7 +34,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, Subset
 
-from src.training.depth import KEYS as DEPTH_KEYS, DepthReader
+from src.analysis.io import START_FILE
+from src.training.depth import HEAVY as HEAVY_DEPTH, DepthReader
 from src.training.events import TrainingListener
 
 #: Defaults of the ``monitor:`` config section (docs/inspeccion.md).
@@ -43,6 +44,8 @@ MONITOR_DEFAULTS: dict = {
     "embeddings": True, "embeddings_every": 5, "depth": True, "gradcam": 16, "full_val_max": 4_000_000,
     "layers": True, "architecture": True, "attention": True, "system_interval_s": 5,
 }
+
+SAME_THUMBNAIL = 2.0                    # mean difference, of 255 levels
 
 #: Defaults of ``monitor.xray`` (docs/diseno_radiografia.md §3).
 XRAY_DEFAULTS: dict = {
@@ -64,7 +67,7 @@ def monitor_config(cfg: dict) -> dict:
 # ── Epochs that keep their embeddings ─────────────────────────────────────────
 
 class SpacedEpochs:
-    """Which inspected epochs keep their heavy arrays (embeddings and blocks): the first
+    """Which inspected epochs keep their heavy arrays (embeddings and early answers): the first
     one, another every ``spacing`` epochs, the best so far and the latest. The last two change as
     the training goes on, so an epoch is only let go once another takes its place: a run that stops
     at any point (early stopping, a budget, a crash) still has its best and its last epoch."""
@@ -92,6 +95,20 @@ def drop_arrays(path: Path, *keys: str) -> None:
         if not set(keys) & set(z.files):
             return
         arrays = {k: z[k] for k in z.files if k not in keys}
+    write_arrays(path, arrays)
+
+
+def rewrite_arrays(path: Path, more: dict[str, np.ndarray]) -> None:
+    """Rewrite an ``.npz`` with ``more`` arrays, atomically as well; the ones it had stay as they are."""
+    with np.load(path, allow_pickle=False) as z:
+        if clash := set(more) & set(z.files):
+            raise ValueError(f"{path.name} already has {sorted(clash)}")
+        arrays = {k: z[k] for k in z.files}
+    write_arrays(path, {**arrays, **more})
+
+
+def write_arrays(path: Path, arrays: dict[str, np.ndarray]) -> None:
+    """An ``.npz`` that appears whole or not at all, in place of the one there was."""
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
         with tmp.open("wb") as f:
@@ -282,18 +299,26 @@ def panel_positions(targets: np.ndarray, p: int) -> np.ndarray:
     return np.array(sorted(out), dtype=np.int64)
 
 
-def thumbnails(images: torch.Tensor, side: int) -> np.ndarray:
+def thumbnails(images: torch.Tensor, side: int, true_colour: bool = False) -> np.ndarray:
     """(B, C, H, W) model inputs → (B, side, side, 3) uint8, each channel scaled to
-    its own range (normalization constants are dataset-specific)."""
+    its own range (normalization constants are dataset-specific). ``true_colour``: the
+    channels of an image share one range, which keeps its hue."""
     x = images[:, :3].float()
-    lo = x.amin(dim=(2, 3), keepdim=True)
-    hi = x.amax(dim=(2, 3), keepdim=True)
+    over = (1, 2, 3) if true_colour else (2, 3)
+    lo = x.amin(dim=over, keepdim=True)
+    hi = x.amax(dim=over, keepdim=True)
     x = (x - lo) / (hi - lo).clamp(min=1e-6)
     x = F.interpolate(x, size=(side, side), mode="bilinear", antialias=True,
                       align_corners=False)
     if x.shape[1] == 1:
         x = x.repeat(1, 3, 1, 1)
     return (x.clamp(0, 1) * 255).round().to(torch.uint8).permute(0, 2, 3, 1).cpu().numpy()
+
+
+def same_thumbnail(image: torch.Tensor, stored: np.ndarray) -> bool:
+    """Whether ``image`` gives the stored thumbnail, but for the rounding of another version of torch."""
+    now = thumbnails(image[None], stored.shape[0])[0].astype(np.int16)
+    return float(np.abs(now - stored.astype(np.int16)).mean()) <= SAME_THUMBNAIL
 
 
 def per_sample_loss(logits: torch.Tensor, targets: torch.Tensor,
@@ -351,6 +376,7 @@ class PredictionMonitor(TrainingListener):
         self._panel = np.zeros(0, dtype=np.int64)
         self._cam_ok = True
         self._depth_warned = False
+        self._start: dict[str, np.ndarray] = {}  # what each block said before the first step
         self._spaced = SpacedEpochs(int(self._cfg["embeddings_every"]))
         self._selection = selection              # value the best epoch is chosen by
         self._best_value = -math.inf
@@ -381,12 +407,20 @@ class PredictionMonitor(TrainingListener):
 
     def on_fit_start(self, epochs):
         try:
-            self._prepare()
+            self.prepare()
         except Exception as exc:  # noqa: BLE001 — never stop the training
             self._indices = None
             self._warn("set-up", exc)
+            return
+        try:
+            self.keep_start()
+        except Exception as exc:  # noqa: BLE001
+            self._warn("the picture of before training", exc)
+            self._warned = False                    # a lost epoch must still be said
 
-    def _prepare(self) -> None:
+    def prepare(self) -> None:
+        """Choose the images to follow and write ``monitor_set.npz``. It raises: ``on_fit_start`` is
+        what keeps a failure away from the training."""
         self.dir.mkdir(parents=True, exist_ok=True)
         labels = getattr(self._val, "targets", None)
         labels = torch.as_tensor(labels) if labels is not None else None
@@ -459,36 +493,89 @@ class PredictionMonitor(TrainingListener):
         return True
 
     def _thin_epochs(self, epoch: int, is_best: bool) -> None:
-        """Take the embeddings and the reading of the blocks out of the epochs that no longer need
-        them (``embeddings_every``)."""
+        """Take the embeddings and the early answers out of the epochs that no longer need them
+        (``embeddings_every``)."""
         for old in self._spaced.add(epoch, is_best):
             try:
-                drop_arrays(self._epoch_path(old), "embeddings", *DEPTH_KEYS)
+                drop_arrays(self._epoch_path(old), "embeddings", HEAVY_DEPTH)
             except Exception as exc:  # noqa: BLE001 — a larger file is no reason to stop
                 if not self._thin_warned:       # its own flag: a lost capture must still be said
                     self._thin_warned = True
-                    warnings.warn(f"prediction monitor: the embeddings and blocks of epoch {old} could not be "
+                    warnings.warn(f"prediction monitor: the embeddings and answers of epoch {old} could not be "
                                   f"removed ({exc!r}); the file stays whole", RuntimeWarning, stacklevel=2)
 
+    def follow(self, indices: np.ndarray, targets: np.ndarray) -> None:
+        """The images of a ``monitor_set.npz`` that already exists, without their Grad-CAM panel."""
+        self._indices, self._targets = np.asarray(indices), torch.as_tensor(np.asarray(targets))
+
+    def keep_start(self) -> None:
+        """``start.npz``: the followed images as the network sees them before its first step. A run that
+        goes on from a checkpoint has none: its weights are trained already."""
+        resumed = getattr(self._trainer, "_epoch_offset", 0) > 0
+        if not resumed and (self._cfg["embeddings"] or self._cfg["depth"]):
+            write_arrays(self.dir / START_FILE, self.read_start(self._trainer))
+
+    def read_start(self, trainer) -> dict[str, np.ndarray]:
+        """The arrays of ``start.npz`` with the weights of ``trainer``, which every later epoch is compared
+        with. The early answers are left out: a head that has learnt nothing gives none."""
+        arrays, self._start = self._answers(trainer)
+        arrays.pop(HEAVY_DEPTH, None)
+        return arrays
+
     def _capture(self, epoch: int, val_m: dict) -> Path:
+        arrays, xray, xray_s = self._read()
+        arrays.update(self._full_val(val_m))
+        path = self._epoch_path(epoch)
+        np.savez_compressed(path, **arrays)
+        self._xray_pending = (epoch, xray, xray_s) if xray is not None else None
+        return path
+
+    def capture(self, epoch: int, val_m: dict) -> Path:
+        """Write ``epoch_<EEE>.npz`` with the weights as they are now, outside a training."""
+        return self._capture(epoch, val_m)
+
+    def read(self) -> dict[str, np.ndarray]:
+        """What :meth:`capture` would write of the followed images, without writing it."""
+        return self._read()[0]
+
+    def _read(self) -> tuple[dict[str, np.ndarray], dict | None, float]:
+        """The arrays of the followed images, those of the X-ray and the seconds this one took."""
         model = forward_module(self._trainer.model)
         core = core_classifier(self._trainer.model)
         device = self._trainer.device
         was_training = model.training
-        xray_s = 0.0
+        arrays, _ = self._answers(self._trainer)
+        model.eval()
+        try:
+            if len(self._panel) and self._cam_ok:
+                arrays.update(self._cams(model, core, device, arrays["probs"]))
+            t_xray = time.time()
+            xray = self._xray_sample(model, core, device)
+            xray_s = time.time() - t_xray
+        finally:
+            model.train(was_training)
+        return arrays, xray, xray_s
+
+    def _answers(self, trainer) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray]]:
+        """One forward over the followed images: predictions, loss, embeddings and what was read after
+        each block, and the means of the blocks (:meth:`DepthReader.means`)."""
+        model = forward_module(trainer.model)
+        core = core_classifier(trainer.model)
+        device = trainer.device
+        was_training = model.training
         head = last_linear(core) if self._cfg["embeddings"] else None
         feats: list[torch.Tensor] = []
         hook = (head.register_forward_hook(lambda _m, inp, _o: feats.append(inp[0].detach()))
                 if head is not None else None)
         probs, losses = [], []
         depth = (DepthReader(core, last_linear(core), self._task.probabilities, len(self._indices))
-                 if self._cfg["depth"] else contextlib.nullcontext())
+                 if self._cfg["depth"] else None)
         model.eval()
         try:
             # Same autocast as eval_epoch, so the subset's probabilities match the
             # validation ones under amp/bf16.
-            autocast = getattr(self._trainer, "_autocast", None)
-            with torch.no_grad(), depth:
+            autocast = getattr(trainer, "_autocast", None)
+            with torch.no_grad(), depth or contextlib.nullcontext():
                 for images, y in self._loader():
                     with autocast() if autocast is not None else contextlib.nullcontext():
                         logits = model(images.to(device))
@@ -498,36 +585,23 @@ class PredictionMonitor(TrainingListener):
                     losses.append(per_sample_loss(self._task.main_logits(logits),
                                                   self._task.main_targets(y),
                                                   self._task.sigmoid_outputs).cpu())
-            arrays = {"probs": torch.cat(probs).numpy().astype(np.float16),
-                      "loss": torch.cat(losses).numpy().astype(np.float32)}
-            if feats:
-                arrays["embeddings"] = torch.cat([f.float().cpu() for f in feats]) \
-                    .numpy().astype(np.float16)
-            if hook is not None:
-                hook.remove()
-                hook = None
-            arrays.update(self._depth_arrays(depth, torch.cat(probs)))
-            if len(self._panel) and self._cam_ok:
-                arrays.update(self._cams(model, core, device, arrays["probs"]))
-            t_xray = time.time()
-            xray = self._xray_sample(model, core, device)
-            xray_s = time.time() - t_xray
         finally:
             if hook is not None:
                 hook.remove()
             model.train(was_training)
-        arrays.update(self._full_val(val_m))
-        path = self._epoch_path(epoch)
-        np.savez_compressed(path, **arrays)
-        self._xray_pending = (epoch, xray, xray_s) if xray is not None else None
-        return path
+        arrays = {"probs": torch.cat(probs).numpy().astype(np.float16),
+                  "loss": torch.cat(losses).numpy().astype(np.float32)}
+        if feats:
+            arrays["embeddings"] = torch.cat([f.float().cpu() for f in feats]).numpy().astype(np.float16)
+        if depth is None:
+            return arrays, {}
+        arrays.update(self._depth_arrays(depth, torch.cat(probs)))
+        return arrays, depth.means()
 
-    def _depth_arrays(self, depth, probs: torch.Tensor) -> dict[str, np.ndarray]:
+    def _depth_arrays(self, depth: DepthReader, probs: torch.Tensor) -> dict[str, np.ndarray]:
         """What was read after each block. A failure is said once, with its own flag: a capture lost
         later must still be said."""
-        if not isinstance(depth, DepthReader):
-            return {}
-        arrays = depth.arrays(probs.numpy(), self._targets.numpy())
+        arrays = depth.arrays(probs.numpy(), self._targets.numpy(), self._start)
         if depth.error is not None and not self._depth_warned:
             self._depth_warned = True
             warnings.warn(f"prediction monitor: reading the blocks failed ({depth.error!r}); the "

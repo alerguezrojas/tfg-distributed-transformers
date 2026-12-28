@@ -8,7 +8,7 @@ from starlette.responses import Response
 
 from src.api import cases
 from src.api import error_schemas as S
-from src.api.error_csv import CsvData, csv_confusion, csv_load, csv_per_class
+from src.api.error_csv import CsvData, csv_confusion, csv_load, csv_only_epochs, csv_per_class
 from src.api.error_data import (
     MAX_PAGE,
     THUMB_SIDE,
@@ -19,6 +19,7 @@ from src.api.error_data import (
     Source,
     Unavailable,
     load,
+    monitor_dir,
 )
 from src.api.error_samples import (
     Flip,
@@ -60,10 +61,13 @@ def _guard(store: RunStore, run_id: str, source: str, epoch: int | None,
            csv: Callable[[CsvData], Any] | None = None):
     """Load the data and build a view; ``empty(reason)`` answers when the run has none. ``csv``
     is the fallback of a validation view for a run with the CSVs of `--layers confusion` but
-    without the prediction monitor."""
+    without the prediction monitor, or for an epoch that only they tell."""
     run = _run_or_404(store, run_id)
     try:
         try:
+            directory = monitor_dir(run, store.state(run), store.root) if csv and source == VAL else None
+            if directory is not None and epoch in csv_only_epochs(run, directory):
+                raise Unavailable
             return build(load(store, run, source, epoch))
         except Unavailable:
             if csv is None or source != VAL:
@@ -164,9 +168,12 @@ def get_per_class(run_id: str, source: Source = VAL, epoch: int | None = EPOCH,
     """Precision, recall and F1 of each class at ``threshold`` (default: the one the epoch
     recorded; the argmax in multiclass), with the samples of the class (support) and, for
     validation, the trend over the inspected epochs (each at its own recorded threshold unless
-    ``threshold`` is given)."""
-    return _guard(store, run_id, source, epoch, _none(S.PerClassResult),
-                  lambda ld: per_class_view(ld, data, threshold), csv=csv_per_class)
+    ``threshold`` is given). A run completed from its weights has one: the trend is that of its CSV."""
+    def build(ld: Loaded) -> S.PerClassResult:
+        run = _run_or_404(store, run_id)
+        only = csv_only_epochs(run, ld.directory) if ld.directory is not None else []
+        return per_class_view(ld, data, threshold, csv_load(store, run, only[0]) if only else None)
+    return _guard(store, run_id, source, epoch, _none(S.PerClassResult), build, csv=csv_per_class)
 
 
 @router.get("/runs/{run_id}/errors/curves", response_model=S.CurvesResult,

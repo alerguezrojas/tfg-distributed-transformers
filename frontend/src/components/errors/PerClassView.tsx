@@ -123,7 +123,7 @@ function Body({ r }: { r: PerClassResult }) {
           <ClassChips label={t("err.pc.trendClasses")} names={names} value={chosen} onChange={setPicked} max={8} />
           <ChartCard
             title={t("err.pc.byEpoch", { metric: t(TREND_LABELS[metric]) })}
-            note={t("err.pc.trendNote", { n: chosen.length, where: r.threshold == null ? t("err.pc.trendArgmax") : scope.threshold != null ? t("err.pc.thr", { t: f2(r.threshold) }) : t("err.pc.trendRecorded") })}
+            note={t("err.pc.trendNote", { n: chosen.length, where: r.trend_origin === "csv" ? t("err.pc.trendCsv") : r.threshold == null ? t("err.pc.trendArgmax") : scope.threshold != null ? t("err.pc.thr", { t: f2(r.threshold) }) : t("err.pc.trendRecorded") })}
             option={trend}
             label={t("err.pc.trendLabel", { metric: t(TREND_LABELS[metric]) })}
             table={trendTable(r, metric, chosen)}

@@ -24,6 +24,7 @@ predict = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(predict)
 
 from src.data.registry import dataset_spec_from_config  # noqa: E402
+from src.training.monitor import thumbnails  # noqa: E402
 from src.training.tasks import MultiLabelTask  # noqa: E402
 from eval import build_eval_model  # noqa: E402
 
@@ -204,6 +205,24 @@ def test_explain_tells_when_no_class_of_a_multilabel_task_passes(tmp_path, capsy
     assert ("Ninguna clase supera el umbral" in capsys.readouterr().out) is under
 
 
+def test_the_vectors_are_what_the_last_layer_reads(setup, tmp_path):
+    cfg, cfg_path, checkpoint, _, images = setup
+    out, csv = tmp_path / "v.npz", tmp_path / "p.csv"
+    _run(cfg_path, [checkpoint], images, "--vectors", str(out), "--out", str(csv))
+    table = pd.read_csv(csv)
+    with np.load(out) as z:
+        vectors, epoch, metrics = z["vectors"], int(z["epoch"]), json.loads(str(z["metrics"]))
+    model = build_eval_model(cfg, "resnet18", dataset_spec_from_config(cfg))
+    model.load_state_dict(torch.load(checkpoint, weights_only=True)["model_state_dict"])
+    head = predict.last_linear(model)
+    with torch.no_grad():
+        probs = head(torch.as_tensor(vectors)).softmax(1).numpy()
+    assert vectors.shape == (len(images), 512) and epoch == 3 and metrics == {}
+    np.testing.assert_allclose(probs, table[[c for c in table if c.startswith("p_")]].to_numpy(), atol=1e-4)
+    with pytest.raises(SystemExit):
+        predict.parse_args(["x.png", "--checkpoint", "a", "--checkpoint", "b", "--vectors", "v.npz"])
+
+
 def test_the_picture_of_a_sixteen_bit_image_is_not_white(tmp_path):
     ramp = np.linspace(0, 40000, 64 * 64).reshape(64, 64).astype(np.uint16)
     Image.fromarray(ramp).save(tmp_path / "x.png")
@@ -230,7 +249,7 @@ def _monitor(folder, val, indices=(3, 1)):
     folder.mkdir()
     at = list(indices)
     np.savez(folder / "monitor_set.npz", indices=np.array(at), targets=val.y[at].numpy().astype(np.uint8),
-             thumbs=predict.thumbnails(val.x[at], 16), classes=np.array(["a", "b", "c"]), task=np.array("multilabel"))
+             thumbs=thumbnails(val.x[at], 16), classes=np.array(["a", "b", "c"]), task=np.array("multilabel"))
     return folder
 
 

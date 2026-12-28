@@ -8,7 +8,9 @@ For the images of the prediction monitor, in the same forward that gives their p
   so with the last block gives back the real predictions: a network that reads its head in another
   way is left without it instead of getting a wrong figure;
 * **how ordered the images are**: the labels each one shares with its nearest ones
-  (:func:`src.analysis.cloud.neighbours`) on the mean of the patches. Valid for any network.
+  (:func:`src.analysis.cloud.neighbours`) on the mean of the patches. Valid for any network;
+* **how they are arranged** (:mod:`src.analysis.sheets`): that same mean on a plane, and how much it looks
+  like the one of before the first step.
 
 Nothing of the training changes: no gradients, no random numbers, and the head's hooks do not run.
 """
@@ -20,11 +22,13 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from src.analysis.cloud import likeness, neighbours
+from src.analysis.sheets import alike, plane
 
 MAX_IMAGES = 2000               # the neighbours need a distance for each pair
 MAX_VALUES = 4_000_000          # blocks × images × classes of the early answers
 SAME = 0.02                     # largest difference in a probability with the real prediction
-KEYS = ("depth_blocks", "depth_probs", "depth_near")
+HEAVY = "depth_probs"           # not kept at every epoch (``monitor.embeddings_every``)
+KEYS = ("depth_blocks", HEAVY, "depth_near", "depth_plane", "depth_kept", "depth_same")
 _CLASS_ATTENTION = ("cls_attn_blocks", "blocks_token_only")     # their class token joins later
 
 
@@ -131,14 +135,16 @@ class DepthReader:
         z = z.to(self._head.weight.device)
         return self._probabilities(F.linear(z, self._head.weight, self._head.bias).float()).cpu()
 
-    def arrays(self, probs: np.ndarray, targets: np.ndarray) -> dict[str, np.ndarray]:
-        """The arrays for the epoch's file; empty if there was nothing to read."""
+    def arrays(self, probs: np.ndarray, targets: np.ndarray,
+               start: dict[str, np.ndarray] | None = None) -> dict[str, np.ndarray]:
+        """The arrays for the epoch's file; empty if there was nothing to read. ``start``: the
+        :meth:`means` of before the first step."""
         out: dict[str, np.ndarray] = {}
         try:
             if (early := self._early_answers(probs)) is not None:
-                out["depth_probs"] = early
-            if (near := self._neighbours(targets)) is not None:
-                out["depth_near"] = near
+                out[HEAVY] = early
+            if means := self.means():
+                out |= self._arrangement(means, targets, start)
         except Exception as exc:  # noqa: BLE001 — never stop the training
             self.error = self.error or exc
         if out:
@@ -155,12 +161,23 @@ class DepthReader:
         real = read[-1].shape == probs.shape and np.abs(read[-1] - probs).max() <= SAME
         return read.astype(np.float16) if real else None
 
-    def _neighbours(self, targets: np.ndarray) -> np.ndarray | None:
-        kept = [self._mean[i] for i in self._kept()]
-        if not self._near or len(self._order) < len(self._blocks) or not all(kept):
-            return None
-        means = [torch.cat(m).numpy() for m in kept]
-        if not all(len(m) == self._n and np.isfinite(m).all() for m in means):     # it diverged, or they are not images
-            return None
+    def means(self) -> dict[str, np.ndarray]:
+        """``{block: (M, D)}``, the mean of the patches of each image, in the order they ran. Empty if some
+        block could not be read, if it diverged or if these are not the images that were expected."""
+        kept = self._kept()
+        if not self._near or len(self._order) < len(self._blocks) or not all(self._mean[i] for i in kept):
+            return {}
+        means = {self._blocks[i][0]: torch.cat(self._mean[i]).numpy() for i in kept}
+        return means if all(len(m) == self._n and np.isfinite(m).all() for m in means.values()) else {}
+
+    @staticmethod
+    def _arrangement(means: dict[str, np.ndarray], targets: np.ndarray,
+                     start: dict[str, np.ndarray] | None) -> dict[str, np.ndarray]:
         like = likeness(targets)
-        return np.stack([neighbours(m, like, None).share for m in means]).astype(np.float16)
+        planes = [plane(m) for m in means.values()]
+        out = {"depth_near": np.stack([neighbours(m, like, None).share for m in means.values()]).astype(np.float16),
+               "depth_plane": np.stack([xy for xy, _ in planes]).astype(np.float16),
+               "depth_kept": np.array([kept for _, kept in planes], dtype=np.float32)}
+        if start and start.keys() == means.keys():
+            out["depth_same"] = np.array([alike(m, start[name]) for name, m in means.items()], dtype=np.float32)
+        return out

@@ -1,0 +1,74 @@
+{
+  "v": 1,
+  "type": "run_manifest",
+  "source": "training",
+  "run_id": "26122026_102848",
+  "dataset": "hf_blanchon_eurosat_rgb",
+  "task": "multiclass",
+  "classes": [
+    "Annual Crop",
+    "Forest",
+    "Herbaceous Vegetation",
+    "Highway",
+    "Industrial Buildings",
+    "Pasture",
+    "Permanent Crop",
+    "Residential Buildings",
+    "River",
+    "SeaLake"
+  ],
+  "model": "vit_small_patch16_224",
+  "mode": "single",
+  "world_size": 1,
+  "select_metric": "f1",
+  "ordinal": false,
+  "config": {
+    "data": {
+      "name": "hf_blanchon_eurosat_rgb",
+      "image_size": 224,
+      "crop": 0.7,
+      "hflip": false,
+      "num_workers": 4,
+      "root": "<data_root:huggingface>"
+    },
+    "model": {
+      "name": "vit_small_patch16_224",
+      "pretrained": true,
+      "dropout": 0.1
+    },
+    "training": {
+      "epochs": 6,
+      "batch_size": 64,
+      "lr": 0.0001,
+      "lr_min": 1e-06,
+      "weight_decay": 0.05,
+      "warmup_epochs": 1,
+      "llrd_decay": 0.75,
+      "grad_clip": 1.0,
+      "early_stopping_patience": 5,
+      "log_batch_every": 10,
+      "seed": 42,
+      "select_by": "f1",
+      "precision": "amp"
+    },
+    "checkpoint": {
+      "dir": "checkpoints/local"
+    },
+    "output": {
+      "env": "local"
+    }
+  },
+  "env": {
+    "host": "local",
+    "python": "3.12.3",
+    "torch": "2.15.0+cu132",
+    "timm": "1.0.32",
+    "git_commit": "69c14f9",
+    "git_dirty": true,
+    "devices": [
+      "NVIDIA GeForce RTX 3060 Ti"
+    ]
+  },
+  "epochs": 6,
+  "command": "train_single_gpu.py --config configs/hf_blanchon_eurosat_rgb.local.yaml --precision amp --monitor --epochs 6 --model vit_small_patch16_224"
+}

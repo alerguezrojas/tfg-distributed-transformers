@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { BeforeTraining } from "../components/dataset/BeforeTraining";
 import { BestRuns } from "../components/dataset/BestRuns";
 import { Copies } from "../components/dataset/Copies";
 import { Distribution } from "../components/dataset/Distribution";
@@ -23,6 +24,7 @@ const SECTIONS = [
   ["origin", "secnav.origin"],
   ["distribution", "secnav.distribution"],
   ["examples", "secnav.examples"],
+  ["map", "secnav.map"],
   ["copies", "secnav.copies"],
   ["runs", "secnav.runs"],
   ["facts", "secnav.facts"],
@@ -83,6 +85,7 @@ function Body({ view, split, onSplit }: { view: DatasetView; split: string | nul
       {view.origin && <Origin origin={view.origin} />}
       <Distribution view={view} split={split} onSplit={onSplit} />
       <Examples view={view} />
+      <BeforeTraining dataset={view.name} />
       {view.copies && <Copies copies={view.copies} />}
       <BestRuns view={view} />
       <FactSheet view={view} />

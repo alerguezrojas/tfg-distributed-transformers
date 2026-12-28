@@ -4,6 +4,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 
+
 class DatasetSizes(BaseModel):
     train: int | None = None
     val: int | None = None
@@ -115,6 +116,24 @@ class DatasetRunRow(BaseModel):
     state_label: str
 
 
+class WorthRun(BaseModel):
+    run_id: str
+    title: str
+    model: str
+    seconds: float = Field(description="How long the run took.")
+    value: float = Field(description="Best validation value of the metric.")
+    edge: bool = Field(description="No other run of the machine gets as far in the same time or less.")
+
+
+class WorthMachine(BaseModel):
+    """The finished runs of the dataset on one machine, by what they reached and how long they took."""
+
+    env: str
+    runs: list[WorthRun] = Field(description="The quickest first.")
+    best: str = Field(description="Run id of the one that got furthest.")
+    enough: str | None = Field(description="Run id of the quickest one within `near` of the best; null if none of them takes clearly less time.")
+
+
 class DatasetRuns(BaseModel):
     metric_name: str | None = None
     primary: bool = Field(default=False, description="The metric is the fixed one of the dataset's card.")
@@ -123,6 +142,8 @@ class DatasetRuns(BaseModel):
     missing_metric: str | None = Field(default=None, description="The card's main metric when no run recorded it (the most used one is used instead).")
     n_without_metric: int = Field(default=0, description="Finished runs left out because they did not record the metric.")
     best: list[DatasetRunRow]
+    worth: list[WorthMachine] = Field(default=[], description="Machines with at least three runs, the one with most runs first.")
+    near: float = Field(description="How much below the best one still counts as nearly as good, in the metric.")
 
 
 class SplitCopies(BaseModel):

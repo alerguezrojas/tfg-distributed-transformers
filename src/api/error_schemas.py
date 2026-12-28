@@ -169,6 +169,7 @@ class PerClassResult(_Base):
     threshold: float | None = None
     trend_epochs: list[int] = Field(default_factory=list)
     trend: list[ClassTrend] = Field(default_factory=list)
+    trend_origin: str = "monitor"         # monitor | csv (the trainer's own decision rule)
 
 
 # ── ROC and PR ─────────────────────────────────────────────────────────────────────────────

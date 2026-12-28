@@ -18,6 +18,7 @@ from typing import Any
 
 import numpy as np
 
+from src.analysis import worth
 from src.api import dataset_schemas as ds
 from src.api import run_schemas
 from src.api.best import best_by_dataset, primary_name, top_runs
@@ -36,6 +37,8 @@ from src.runs.run_meta import RunMeta, long_name_text, metric_info
 from src.runs.run_registry import RunInfo
 
 MAX_BEST = 8
+MIN_WORTH = 3               # with fewer runs on a machine there is nothing to choose
+ENDED = ("completed", "early_stopped")
 _IMAGE_CACHE = 64
 
 
@@ -513,14 +516,36 @@ class DatasetCatalog:
         ranked = top_runs(rows, info.name, MAX_BEST)
         if ranked is None:
             return ds.DatasetRuns(metric_name=primary_name(info.name), primary=primary_name(info.name) is not None,
-                                  n_runs=len(mine), n_scored=0, best=[])
+                                  n_runs=len(mine), n_scored=0, best=[], near=worth.NEAR)
         pool, top = ranked
+        near = worth.near_of(pool.metric)
         return ds.DatasetRuns(
             metric_name=pool.metric, primary=pool.primary, missing_metric=pool.missing, n_runs=len(mine), n_scored=len(pool.runs),
             n_without_metric=pool.n_without_metric,
             best=[ds.DatasetRunRow(run_id=r.id, title=r.title, model=r.model, started_at=r.started_at,
                                    best_val=r.best_val, test=r.test, state=r.state, state_label=state_label(r.state))
-                  for r in top])
+                  for r in top],
+            near=near, worth=_worth(pool.runs, near))
+
+
+def _worth(rows: list[run_schemas.RunRow], near: float) -> list[ds.WorthMachine]:
+    """What each run reached against its time, machine by machine: only the runs that ended on their own."""
+    by_env: dict[str, list[run_schemas.RunRow]] = {}
+    for r in rows:
+        if r.state in ENDED and r.duration_s and r.best_val is not None:
+            by_env.setdefault(r.env, []).append(r)
+    out = []
+    for env, mine in sorted(by_env.items(), key=lambda e: (-len(e[1]), e[0])):
+        if len(mine) < MIN_WORTH:
+            continue
+        mine.sort(key=lambda r: (r.duration_s, r.started_at))
+        seconds, values = [r.duration_s for r in mine], [r.best_val for r in mine]
+        edge, enough = worth.frontier(seconds, values), worth.enough(seconds, values, near)
+        out.append(ds.WorthMachine(
+            env=env, best=mine[edge[-1]].id, enough=None if enough is None else mine[enough].id,
+            runs=[ds.WorthRun(run_id=r.id, title=r.title, model=r.model, seconds=r.duration_s, value=r.best_val, edge=i in edge)
+                  for i, r in enumerate(mine)]))
+    return out
 
 
 #: What is published about a dataset and the search cannot see (docs/datasets/copias.md).

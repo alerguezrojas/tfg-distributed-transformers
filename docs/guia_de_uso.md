@@ -791,7 +791,7 @@ que hace la aplicación y, debajo, la lista de runs.
 | **Runs** | Entrenamientos en curso, una tarjeta por dataset con su mejor resultado (al pulsarla filtra la lista) y los runs por días, con su curva de validación |
 | **Run** | Un entrenamiento: resumen, consola mientras entrena, curvas y reproducción época a época, errores, interior del modelo y registro |
 | **En curso** | Entrenamientos y benchmark en marcha, cola, trabajos lanzados desde la web, clústeres remotos y avisos del navegador |
-| **Comparar** | Hasta 12 runs de un mismo dataset, elegidos en tarjetas: si la diferencia es significativa, qué ajustes cambian y cuánto cuesta cada uno |
+| **Comparar** | Hasta 12 runs de un mismo dataset, elegidos en tarjetas: si la diferencia es significativa, qué ajustes cambian, cuánto cuesta cada uno y qué imágenes acierta cada cual |
 | **Lanzar** | Pestaña de entrenamiento (formulario, estimación y comprobaciones) y pestaña de benchmark de esta máquina |
 | **Predictor** | Tiempo, memoria y energía de una configuración, con su rango probable; los ajustes recomendados para una red, unas GPU y unas horas (*Elegir ajustes*); su error frente a runs reales y los informes de benchmark |
 | **Dataset** | Clases, particiones y resultados de cada dataset; en *Explorar*, buscar en Hugging Face y descargar uno para entrenar con él, o los de MedMNIST |
@@ -823,6 +823,12 @@ de imagen, opciones de memoria, lote y precisión. Si falta algo, la página dic
 
 ![Cómo aprende: las imágenes de validación como nube en 3D](img/web/nube.png)
 
+![Bloque a bloque: las imágenes en una lámina por bloque de la red](img/web/laminas.png)
+
+![Relieve de errores: cada imagen a la altura de su error](img/web/relieve.png)
+
+![Imagen a imagen: dos runs ante las mismas imágenes](img/web/frente.png)
+
 ![Dónde se decide la respuesta, bloque a bloque](img/web/bloques.png)
 
 ![Predicción de una configuración, con su rango probable](img/web/predictor.png)
@@ -835,9 +841,25 @@ guardados del run. Dice qué usa el modelo, no si hace bien en usarlo ([cómo le
 (runs con `--monitor`): al reproducir el entrenamiento, si va bien, las de una misma clase se van juntando. Sirve para ver qué clases se
 confunden y qué imágenes conviene revisar; al pulsar un punto se ve su foto ([cómo se calcula](diseno_nube.md)).
 
+**Saber si una imagen es de las que la red conoce.** En la misma nube, *Una imagen propia* coloca cualquier imagen entre las de
+validación y avisa si no se parece a ninguna. Una red responde siempre, también ante lo que nunca ha visto
+([cuánto acierta el aviso](diseno_nube.md#5-una-imagen-propia)). Necesita los pesos guardados del run.
+
+**Ver qué hace cada bloque.** *Cómo aprende* → *Bloque a bloque* pone las mismas imágenes en una lámina por bloque de la red.
+Dice en cuáles se separan las clases y cuáles apenas ha cambiado el entrenamiento, que son los candidatos a congelar
+([cómo se calcula](diseno_laminas.md)).
+
+**Encontrar dónde falla.** *Cómo aprende* → *Relieve de errores* da a cada imagen la altura de su error. Las zonas que no se hunden
+son grupos que la red no distingue; las imágenes altas entre otras acertadas son casos raros o etiquetas que conviene mirar
+([cómo se calcula](diseno_relieve.md)). Funciona también con los runs antiguos con `--monitor`.
+
+**Elegir entre dos runs, o juntarlos.** *Comparar* → *Imagen a imagen* pone dos runs ante las mismas imágenes de validación: cuáles
+acierta cada uno, si la diferencia puede ser casualidad y si la media de los dos mejora al mejor ([cómo se calcula](diseno_frente.md)).
+Hacen falta dos runs con `--monitor` del mismo dataset.
+
 **Saber cuánta red hace falta.** *Dentro del modelo* → *Cómo funciona* → *Dónde se decide* dice en qué bloque queda
 decidida la respuesta de cada imagen y qué clases necesitan llegar hasta el final. Si casi todo se decide mucho antes, puede
-bastar una red con menos bloques ([cómo se mide](diseno_bloques.md)). Solo en runs con `--monitor` desde la 1.20.0.
+bastar una red con menos bloques ([cómo se mide](diseno_bloques.md)). En runs con `--monitor` desde la 1.20.0; a los demás se les puede añadir.
 
 **Saber qué fue mal.** *Dentro del modelo* → *Diagnóstico* contesta en frases cortas si al run le faltó entrenar, si
 memoriza, qué clase falla o si la GPU espera por los datos, con lo que conviene hacer y un enlace a la gráfica que lo
@@ -848,6 +870,22 @@ para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la rad
 3D ([inspección](inspeccion.md)). La red en 3D dibuja la arquitectura del run y recorre cada pieza con
 los valores medidos ([contrato](diseno_red3d.md)). Cuando faltan, la página dice qué opción los
 genera. La arquitectura y la API están en [la web por dentro](web_v2.md).
+
+**Mirar un dataset antes de entrenar.** En su página, *Antes de entrenar* → **Mirar el dataset** (o `uv run paravit.py map
+medmnist_derma`) coloca sus imágenes en 3D con una red preentrenada que ya esté descargada. Dice qué clases van a costar, qué
+imágenes conviene mirar, si test se parece a val y qué acierto hay que superar ([cuánto acierta](diseno_mapa.md)).
+
+![Antes de entrenar: las imágenes de PathMNIST vistas por una red preentrenada](img/web/mapa.png)
+
+**Saber qué run compensa.** En la misma página, debajo de *Mejores runs*, cada punto es un run terminado: a la derecha los que más
+tardaron, arriba los que más alcanzaron. La frase dice cuánto costó el mejor y cuál se queda cerca en bastante menos tiempo (al
+menos una cuarta parte menos). *Cerca* es 0,02, o 0,005 si la métrica es el AUC. Solo se comparan tiempos de la misma máquina, y
+hacen falta tres runs terminados en ella. Mira la validación; para dar una diferencia tan pequeña por buena hacen falta varias semillas.
+
+**Completar un run que ya terminó.** Si el run conserva sus pesos, el botón **Calcularlo** (o `uv run paravit.py inspect <id>`)
+añade en unos segundos la nube, los errores y dónde se decide cada respuesta, sin volver a entrenar. Es de una sola época, y
+antes de guardar comprueba que los pesos dan los resultados del run
+([qué se puede recuperar](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)).
 
 **Traer runs de otra máquina:** en *Runs*, el botón **Importar runs** recibe un zip con la carpeta `logs/`
 de esa máquina (por ejemplo, la salida de un kernel de Kaggle). Cada run va a su carpeta y lo que ya

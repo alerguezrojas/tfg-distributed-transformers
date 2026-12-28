@@ -6,17 +6,41 @@
 
 ## Estado actual
 
-> Actualizado el 24/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 28/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.20.0** (24/12/2026): entender un entrenamiento por dentro (*Cómo aprende*, *Diagnóstico* y *Dónde se
-decide*), datasets de Hugging Face y el catálogo de timm por familias.
+**Dónde estamos:** publicada la **1.21.0** (28/12/2026): vistas en 3D para antes, durante y después de entrenar (*Antes de entrenar*,
+*Bloque a bloque*, *Relieve de errores*), comparar dos runs imagen a imagen, *Qué run compensa* y completar runs ya terminados.
 Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
+
+**Hecho en la 1.21.0 (25 y 26/12/2026):**
+
+- [x] Completar los runs ya terminados con los pesos que guardaron: `paravit inspect` y el botón *Calcularlo* ([`inspeccion.md`](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Completados los 89 runs del autor que conservaban pesos (los datos están solo en su máquina: `inspect_*/` no se versiona).
+- [x] *Cómo aprende* → *Bloque a bloque*: la red como láminas en 3D, qué bloques separan las clases y cuáles cambia el entrenamiento ([`diseno_laminas.md`](diseno_laminas.md)).
+- [x] *Cómo aprende* → *Relieve de errores*: qué zonas no aprende la red y qué fallos están sueltos ([`diseno_relieve.md`](diseno_relieve.md)).
+- [x] *Cómo aprende* → *Nube* → *Una imagen propia*: entre cuáles cae y si se parece a algo conocido ([`diseno_nube.md`](diseno_nube.md#5-una-imagen-propia)). Solo en la nube: para las láminas habría que guardar los ejes de cada bloque.
+- [x] *Comparar* → *Imagen a imagen*: dos runs ante las mismas imágenes, si la diferencia es casualidad y si conviene juntarlos ([`diseno_frente.md`](diseno_frente.md)).
+- [x] Las vistas en 3D, en directo: la nube y el relieve siguen el entrenamiento sin saltos entre épocas.
+- [x] El monitor guarda cómo es la red antes de entrenar (`start.npz`), y `paravit inspect` lo añade a los runs antiguos.
+- [x] *Antes de entrenar*, en la página de cada dataset y con `paravit map`: qué clases costarán, qué imágenes mirar y si test se parece a val ([`diseno_mapa.md`](diseno_mapa.md)).
+- [x] *Qué run compensa*, en la página de cada dataset: acierto frente a tiempo, máquina a máquina. En dos ejes, no en tres: en los runs
+  guardados la energía va casi a la par del tiempo (correlación de 0,96 a 0,997, salvo en DermaMNIST, 0,68).
+
+**En curso (28/12/2026): más vistas en 3D de *Dentro del modelo*.** Han de servir para cualquier dataset y red, no solo los
+médicos: las hechas están probadas con EuroSAT (ViT y ConvNeXt), BigEarthNet y PANDA. Siguientes, en este orden:
+
+- [ ] Coste de la red en 3D: parámetros, tiempo y memoria de cada bloque, medidos frente a predichos.
+- [ ] Varias GPU: cálculo, comunicación y espera (necesita VERODE o Kaggle).
+
+Descartada la atención apilada sobre la imagen: repite lo que ya enseñan *La red en 3D* y *Atención*.
+
+En la máquina del autor, `paravit inspect` ha vuelto a pasar por los 89 runs con pesos: todos tienen láminas. La foto de antes de
+entrenar solo la pueden tener 74: los otros 15 (12 de MatViT y 3 de HistoEncoder) no parten de pesos de timm.
 
 **Hecho en la 1.20.0 (24/12/2026, a petición del autor):**
 
@@ -25,7 +49,7 @@ cambió el código).
 - [x] Descargar los de Hugging Face que tengan imagen y clase, y entrenar con ellos ([`huggingface.md`](datasets/huggingface.md)).
 - [x] Explorar modelos: el catálogo de timm a la vista por familias, cada una con el dibujo de su arquitectura.
 - [x] *Dentro del modelo* con menos pestañas: *Cómo aprende*, *Cómo funciona* y *Diagnóstico* ([`diagnostico.md`](diagnostico.md)).
-- [x] En qué bloque se decide la respuesta: *Cómo funciona* → *Dónde se decide*, solo en runs nuevos ([`diseno_bloques.md`](diseno_bloques.md)).
+- [x] En qué bloque se decide la respuesta: *Cómo funciona* → *Dónde se decide* ([`diseno_bloques.md`](diseno_bloques.md)).
 
 **Para retomar (23/12/2026), en este orden:**
 

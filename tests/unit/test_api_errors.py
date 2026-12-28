@@ -591,3 +591,29 @@ def test_the_csv_per_class_scores_are_the_file_values(csv_client):
 def test_the_csv_is_never_used_for_the_test_source(csv_client):
     j = csv_client.get(url("/confusion", source="test")).json()
     assert j["available"] is False
+
+
+def test_a_run_completed_from_its_weights_keeps_the_epochs_of_the_csvs(tmp_path):
+    folder = make_run(tmp_path, test=False)
+    _write_csvs(folder)
+    inspected = folder / f"inspect_{STAMP}"
+    (inspected / "epoch_001.npz").unlink()          # the weights are those of epoch 2
+    client = TestClient(create_app(tmp_path, dist=tmp_path / "nodist"), base_url="http://127.0.0.1")
+    assert client.get(url()).json()["epochs"] == [2]
+    assert client.get(url("/confusion", epoch=1)).status_code == 400
+    (inspected / "after.json").write_text('{"epoch": 2, "added": ["all"]}', encoding="utf-8")
+    ov = client.get(url()).json()
+    assert (ov["epochs"], ov["epoch"], ov["origin"]) == ([1, 2], 2, "monitor") and all(v["available"] for v in ov["views"])
+    before = client.get(url(epoch=1), headers={"X-Paravit-Lang": "es"}).json()
+    assert (before["epochs"], before["epoch"], before["best_epoch"], before["origin"]) == ([1, 2], 1, 2, "csv")
+    views = {v["key"]: v for v in before["views"]}
+    assert views["confusion"]["available"] and views["per-class"]["available"]
+    assert not views["samples"]["available"] and views["samples"]["needs"] == "Solo la época 2 tiene las predicciones de cada imagen."
+    assert client.get(url("/confusion", epoch=1)).json()["matrix"][2] == [0.0, 0.5, 0.5]
+    assert client.get(url("/per-class", epoch=1)).json()["origin"] == "csv"
+    assert ov["sources"][0]["detail"].startswith("The predictions read from its weights")
+    now = client.get(url("/per-class")).json()          # one epoch has predictions: how they moved is in the CSV
+    assert (now["origin"], now["epoch"], now["trend_origin"], now["trend_epochs"]) == ("monitor", 2, "csv", [1, 2])
+    assert [c["f1"] for c in now["trend"]] == [[0.7, 0.9], [0.8, 0.85], [0.6, 0.8]]
+    assert client.get(url("/confusion", epoch=2)).json()["origin"] == "monitor"
+    assert client.get(url("/confusion", epoch=9)).status_code == 400

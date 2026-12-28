@@ -40,6 +40,8 @@ export function parseCompare(search: URLSearchParams): CompareState {
  * (``?theme=``). Ids are written as they are, so a link reads ``?runs=a,b,c``. */
 export function compareSearch(state: CompareState, keep: URLSearchParams = new URLSearchParams()): string {
   const own = new Set(["dataset", "runs", "ref", "agg", "base"]);
+  // Of another dataset, what was being looked at in "Image by image" is other images.
+  if (keep.has("dataset") && keep.get("dataset") !== state.dataset) for (const k of ["first", "second", "map", "only", "pos"]) own.add(k);
   const parts: string[] = [];
   for (const [k, v] of keep) if (!own.has(k)) parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
   if (state.dataset) parts.push(`dataset=${encodeURIComponent(state.dataset)}`);

@@ -1,7 +1,8 @@
 # Cómo aprende: las imágenes como una nube que se mueve
 
 > Diseño del 24/12/2026, a petición del autor: ver el entrenamiento en 3D de una forma que sirva para algo.
-> Es la entrada de *Dentro del modelo* en los runs con `--monitor`.
+> Es la entrada de *Dentro del modelo* en los runs con `--monitor`. Con las mismas imágenes hay otras dos vistas:
+> [bloque a bloque](diseno_laminas.md) y [relieve de errores](diseno_relieve.md).
 
 ## 1. Por qué no basta con la red en 3D
 
@@ -52,6 +53,12 @@ lineal) y el monitor ya lo guarda para 512 imágenes fijas de validación. Vale 
 
 En PANDA, las clases que más se mezclan son grados contiguos (ISUP 4 con 3, 2 con 1).
 
+**Durante el entrenamiento** la nube crece con cada época. Los ejes salen de la última, así que cada época nueva los cambia, y la
+nube entera daba un salto: en una prueba con EuroSAT, los puntos se movían entre 0,8 y 1,6 veces el radio de la nube, casi todo
+por el cambio de ejes. La página la gira (o la refleja) para dejarla lo más parecida posible a la que estaba en pantalla
+(Procrustes ortogonal, `lib/cloud3d/turn.ts`), y lo que queda, de 0,3 a 0,1, es lo que aprendió la red. El giro no cambia las
+distancias. El relieve de errores hace lo mismo con su mapa.
+
 ## 4. Datos, API y límites
 
 - Usa los *embeddings* de `epoch_<EEE>.npz` ([formato](inspeccion.md)); no se guarda nada nuevo. Con
@@ -60,6 +67,42 @@ En PANDA, las clases que más se mezclan son grados contiguos (ISUP 4 con 3, 2 c
 - `GET /api/runs/{id}/cloud` (`src/api/cloud.py`): por época, posiciones y vecinos (float32 en base64), clase
   predicha, acierto y clases mezcladas. Hasta 60 épocas y 2 000 imágenes, repartidas por igual. Una época con
   valores no finitos se deja fuera y se dice.
-- Web: `components/inside/Cloud3D.tsx` y `lib/cloud3d/` (`data.ts`, sin three.js; `scene.ts`, el dibujo, sobre el
-  `Stage` de la red en 3D). Estado en la URL: `epoch`, `pos`, `by` y `only`.
-- La primera época guardada es la **1, ya entrenada**: no hay foto de antes de entrenar.
+- Web: `components/inside/Cloud3D.tsx`, `components/inside/film.tsx` (lo común a las tres vistas: reproductor, leyenda, imagen
+  seguida) y `lib/cloud3d/` (`data.ts`, sin three.js; `scene.ts`, el dibujo, sobre el `Stage` de la red en 3D). Estado en la URL: `epoch`, `pos`, `by` y `only`.
+- La nube empieza **antes de entrenar** en los runs desde el 26/12/2026 (`start.npz`). En los anteriores empieza en la época 1,
+  ya entrenada; `paravit inspect` puede añadir la foto de antes si los pesos preentrenados están en la máquina. La tabla del §3 es
+  de runs sin ella.
+
+## 5. Una imagen propia
+
+Se elige una imagen cualquiera y aparece en la nube, unida a sus 10 más parecidas. Contesta a dos preguntas: entre cuáles la pone
+la red y **si se parece a algo que conoce**. La segunda hace falta porque una red responde siempre con una de sus clases, y a veces
+muy segura: la de EuroSAT (imágenes de satélite) dice que una foto de piel es «SeaLake» con un 80 %.
+
+- **Cómo se mide.** La distancia media a sus 10 más cercanas, con el vector completo, frente a la de cada imagen seguida a las
+  suyas ([Sun et al., 2022](https://arxiv.org/abs/2204.06507)). Si es mayor que la del 99 % de ellas, sale el aviso.
+- **Solo en la época de los pesos** que guardó el run. La página va a esa época. Con el run en marcha, cada época nueva cambia los
+  ejes de la nube: el punto se quita y hay que volver a colocarla.
+- **No se guarda** nada de la imagen, que se clasifica en la CPU como en
+  [*Probar una imagen*](web_v2.md#probar-una-imagen) (unos 4 s con ViT-S).
+
+**Probado el 26/12/2026** con dos redes entrenadas en EuroSAT y 512 imágenes seguidas. Parte de las imágenes con aviso:
+
+| Imágenes | ViT-S | ConvNeXt-T |
+|---|---|---|
+| EuroSAT, que la red no había visto | 1 % | 1 % |
+| Piel (DermaMNIST) | 100 % | 99 % |
+| Retina (RetinaMNIST) | 100 % | 100 % |
+| Radiografías (ChestMNIST) | 100 % | 100 % |
+| Tejido (PathMNIST) | 91 % | 67 % |
+| Ruido | 100 % | 90 % |
+| Un color liso | 74 % | 0 % |
+
+**Que no salga el aviso no prueba nada**: con ConvNeXt no sale nunca ante un color liso. La página lo dice. Y que salga no
+prueba que la respuesta esté mal: también salta con imágenes del mismo tipo tomadas o procesadas de otra forma (en una prueba
+orientativa con 48 recortes de satélite de otra fuente, en cerca de la mitad). Con menos de 100 imágenes seguidas salta más a menudo sin motivo: con 50, en una de cada 50.
+
+![Una foto de piel en la nube de una red entrenada con imágenes de satélite](img/web/imagen_propia.png)
+
+Código: `newcomer` en `src/analysis/cloud.py`, `place_image` en `src/api/cloud.py` (`POST /api/runs/{id}/classify?place=true`),
+`scripts/predict.py --vectors` y `components/inside/OwnImage.tsx`.

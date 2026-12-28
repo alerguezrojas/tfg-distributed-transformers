@@ -75,15 +75,42 @@ def chance(like: np.ndarray, classes: np.ndarray | None) -> float:
     return mean_share((like.sum(axis=1) - np.diag(like)) / (m - 1), classes)
 
 
-def neighbours(embeddings: np.ndarray, like: np.ndarray, classes: np.ndarray | None, k: int = K) -> Neighbours:
-    """``classes``: the class of each image, or ``None`` when an image can have several."""
+def nearest(embeddings: np.ndarray, k: int = K) -> np.ndarray:
+    """``(M, k)``: the images nearest to each one, itself left out, in no order."""
     x = np.asarray(embeddings, dtype=np.float64)
     x = x - x.mean(axis=0)
     sq = (x ** 2).sum(axis=1)
     dist = sq[:, None] + sq[None, :] - 2 * (x @ x.T)
     np.fill_diagonal(dist, np.inf)
     k = min(k, len(x) - 1)
-    near = np.argpartition(dist, k - 1, axis=1)[:, :k]
+    return np.argpartition(dist, k - 1, axis=1)[:, :k]
+
+
+@dataclass(frozen=True)
+class Newcomer:
+    near: list[int]         # the images nearest to it, the nearest first
+    rarity: float           # share of the images that are closer to their own neighbours than it is to its own
+
+
+#: A newcomer farther from its neighbours than this share of the images is like nothing the network knows.
+STRANGE = 0.99
+
+
+def newcomer(vector: np.ndarray, embeddings: np.ndarray, k: int = K) -> Newcomer:
+    """An image that is not among ``embeddings`` ``(M, D)``, by its vector ``(D,)`` at the same epoch. Its distance to
+    the nearest ones is measured against that of the images themselves (Sun et al., 2022)."""
+    x = np.asarray(embeddings, dtype=np.float64)
+    centre = x.mean(axis=0)
+    x = x - centre
+    to_it = np.linalg.norm(x - (np.asarray(vector, dtype=np.float64) - centre), axis=1)
+    near = np.argsort(to_it, kind="stable")[:min(k, len(x) - 1)]
+    own = np.linalg.norm(x[nearest(x, k)] - x[:, None], axis=2).mean(axis=1)
+    return Newcomer(near.tolist(), float((own < to_it[near].mean()).mean()))
+
+
+def neighbours(embeddings: np.ndarray, like: np.ndarray, classes: np.ndarray | None, k: int = K) -> Neighbours:
+    """``classes``: the class of each image, or ``None`` when an image can have several."""
+    near = nearest(embeddings, k)
     share = np.take_along_axis(like, near, axis=1).mean(axis=1)
     return Neighbours(share, mean_share(share, classes), [] if classes is None else _mixed(near, classes))
 

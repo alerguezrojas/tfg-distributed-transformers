@@ -10,7 +10,7 @@ from pathlib import Path as FilePath
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from starlette.concurrency import run_in_threadpool
 
-from src.api import cases, classify, classify_schemas as cs
+from src.api import cases, classify, classify_schemas as cs, cloud
 from src.api.error_data import monitor_dir
 from src.api.launch_routes import get_store, write_guard
 from src.api.service import RunStore
@@ -78,7 +78,7 @@ def get_classify(run_id: str, request: Request, store: RunStore = Depends(get_st
     info = cs.ClassifyInfo(reason="", max_bytes=classify.MAX_IMAGE_BYTES)
     try:
         setup, _ = _sample_setup(request, run, store)
-        info.weights, info.medical = setup.checkpoint.name, setup.dataset not in classify.NOT_MEDICAL
+        info.weights, info.medical = setup.checkpoint.name, classify.medical(setup.dataset)
     except classify.Unavailable as err:
         info.samples = str(err)
     try:
@@ -86,7 +86,7 @@ def get_classify(run_id: str, request: Request, store: RunStore = Depends(get_st
     except classify.Unavailable as err:
         info.reason = str(err)
         return info
-    info.weights, info.medical = setup.checkpoint.name, setup.dataset not in classify.NOT_MEDICAL
+    info.weights, info.medical = setup.checkpoint.name, classify.medical(setup.dataset)
     info.expects = setup.expects
     return info
 
@@ -95,15 +95,18 @@ def get_classify(run_id: str, request: Request, store: RunStore = Depends(get_st
              dependencies=[Depends(write_guard("classify", content_types=classify.CONTENT_TYPES))],
              openapi_extra={"requestBody": {"required": True, "content": {
                  kind: {"schema": {"type": "string", "format": "binary"}} for kind in classify.CONTENT_TYPES}}})
-async def classify_image(run_id: str, request: Request, explain: bool = False,
+async def classify_image(run_id: str, request: Request, explain: bool = False, place: bool = False,
                          store: RunStore = Depends(get_store)) -> cs.Classification:
     """The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.
-    With ``explain`` it also covers the image part by part to see what held up the answer."""
+    With ``explain`` it also covers the image part by part to see what held up the answer; with ``place``
+    it says where the image falls in the cloud of the run."""
     run = _run(store, run_id)
     data = await request.body()
     with _as_http():
         setup = await run_in_threadpool(_setup, request, run, store)
-        answer = await run_in_threadpool(classify.classify, setup, data, explain)
+        answer = await run_in_threadpool(classify.classify, setup, data, explain, place)
+    if place:
+        answer["place"] = await run_in_threadpool(cloud.place_image, run, store.frame(run), answer.pop("vector"))
     return cs.Classification(**answer)
 
 

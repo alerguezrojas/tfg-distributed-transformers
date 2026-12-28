@@ -140,6 +140,7 @@ class RunDetail(BaseModel):
                            "`step_*`, see /xray): the X-ray mode of Inside the model.")
     has_cloud: bool = Field(default=False, description="The run saved embeddings (see /cloud).")
     has_depth: bool = Field(default=False, description="The run saved what the network knows after each block (see /depth).")
+    has_sheets: bool = Field(default=False, description="The run saved how each block arranges the images (see /sheets).")
     has_flow: bool = Field(default=False, description="The run recorded the network in motion (see /flow).")
     live: LiveProgress | None = Field(
         default=None, description="Current epoch and batch while the run is `running`; else null.")
