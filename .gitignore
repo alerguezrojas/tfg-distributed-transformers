@@ -264,3 +264,7 @@ node_modules
 *.tsbuildinfo
 frontend/test-results/
 !frontend/src/lib/
+
+# La web en otro equipo (docs/portatil.md): el entorno pequeño de ./paravit y las fotos que trae `paravit receive`
+/.venv-web/
+/data/shared/

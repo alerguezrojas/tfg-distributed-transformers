@@ -13,10 +13,10 @@
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.21.0** (28/12/2026): vistas en 3D para antes, durante y después de entrenar (*Antes de entrenar*,
+**Dónde estamos:** publicada la **1.22.0** (28/12/2026): la web en otro equipo, con todos los datos y sin PyTorch, con
+`./paravit share` y `./paravit receive` ([`portatil.md`](portatil.md)). Antes, el mismo día, la 1.21.0: vistas en 3D para antes, durante y después de entrenar (*Antes de entrenar*,
 *Bloque a bloque*, *Relieve de errores*), comparar dos runs imagen a imagen, *Qué run compensa* y completar runs ya terminados.
-Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
-cambió el código).
+Para verla: `./paravit web` (antes, `pnpm build` en `frontend/` si cambió el código de la interfaz).
 
 **Hecho en la 1.21.0 (25 y 26/12/2026):**
 

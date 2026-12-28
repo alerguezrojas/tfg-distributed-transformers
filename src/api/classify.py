@@ -29,6 +29,7 @@ from PIL import Image, UnidentifiedImageError
 from src.data.cards import card_of
 from src.data.hf_store import is_hub
 from src.i18n import tr
+from src.jobs.hardware import has_torch, no_torch
 from src.run_manifest import for_this_machine, read_manifest
 from src.runs import weights
 from src.runs.run_registry import RunInfo
@@ -117,6 +118,8 @@ def setup_of(run: RunInfo, root: Path, datasets: dict[str, dict] | None, *, loos
     """``datasets`` is the registry as ``ProfileStore.catalog`` gives it (reading it here would
     import torch). ``loose``: for image files, which not every dataset can read; its own samples it
     always can. Raises :class:`Unavailable`."""
+    if not has_torch():
+        raise Unavailable(no_torch())
     manifest = read_manifest(run.manifest_path) or {}
     cfg = manifest.get("config")
     if not isinstance(cfg, dict) or not isinstance(cfg.get("data"), dict) or not isinstance(cfg.get("model"), dict):

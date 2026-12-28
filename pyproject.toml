@@ -1,6 +1,6 @@
 [project]
 name = "tfg-distributed-transformers"
-version = "1.21.0"
+version = "1.22.0"
 description = "ParaViT-Lab: distributed training of Vision Transformers and analytic prediction of its time, memory and energy"
 readme = "README.md"
 license = "GPL-3.0-or-later"
@@ -34,6 +34,22 @@ dependencies = [
 hf = ["transformers>=4.47"]
 
 [dependency-groups]
+# Lo único que usa la web (`paravit web`), sin PyTorch: el entorno de `./paravit web` en otro equipo (docs/portatil.md).
+web = [
+    "fastapi>=0.165.0",
+    "huggingface-hub>=2.4.0",
+    "numpy>=2.4.4",
+    "pandas>=3.0.2",
+    "pillow>=12.2.0",
+    "plotly>=6.7.0",
+    "psutil>=7.2.2",
+    "pyarrow>=23.0.1",
+    "pyyaml>=6.0.3",
+    "rich>=13.0.0",
+    "tifffile>=2026.10.15",
+    "typer>=0.24.1",
+    "uvicorn>=0.46.0",
+]
 dev = [
     "httpx>=0.28.0",
     "ipykernel>=7.2.0",

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.jobs import runner
-from src.jobs.hardware import GpuInfo
+from src.jobs.hardware import GpuInfo, has_torch
 from src.jobs.spec import JobSpec
 
 STARTING_GRACE_S = 60       # a job 'starting' for longer than this crashed while launching
@@ -16,6 +16,8 @@ MAX_DESKTOP_MB = 2000        # without them, up to here it is only the desktop (
 # Checks that only warn: the launch is possible, but the person should know (they confirm it).
 WARN_ONLY = frozenset({"gpus free"})
 CLASH = "no clash with other jobs"
+TORCH = "pytorch"
+NO_TORCH = "PyTorch is not installed here (uv sync)"
 BENCHMARKS = "benchmarks"     # folder of the benchmarks (jobs.benchmarks) inside the jobs folder
 INSPECTIONS = "inspections"   # and of the inspections of finished runs (jobs.inspections)
 MAPS = "maps"                 # and of the maps of the datasets (jobs.maps)
@@ -101,6 +103,7 @@ def preflight(spec: JobSpec, gpus_info: list[GpuInfo],
     """Every check (ok or not); the launch makes sense when all are ``ok``."""
     problems = spec.validate()
     checks = [Check("spec", not problems, "valid" if not problems else "; ".join(problems)),
+              Check(TORCH, has_torch(), "installed" if has_torch() else NO_TORCH),
               Check("config", spec.config_path() is not None, spec.config),
               _check_dataset(spec)]
     checks += _check_gpus(spec, gpus_info)

@@ -83,12 +83,15 @@ uv run paravit.py train --strategy single --config configs/medmnist_breast_local
     --data-root ~/datasets/medmnist --epochs 2 --monitor
 ```
 
-**Abrir la web.** La primera vez hay que construir la interfaz, con Node 24 y pnpm:
+**Abrir la web.** No necesita PyTorch, Node ni GPU:
 
 ```bash
-(cd frontend && pnpm install --frozen-lockfile && pnpm build)
-uv run paravit.py web           # muestra el enlace para abrirla (puerto 8600)
+./paravit web                   # la primera vez prepara su entorno; después se abre en el navegador (puerto 8600)
 ```
+
+Si se cambia el código de la interfaz, se construye con Node 24 y pnpm:
+`cd frontend && pnpm install --frozen-lockfile && pnpm build`. Para verla en otro equipo con todos los datos del primero,
+[la web en otro equipo](docs/portatil.md).
 
 La web escucha solo en el propio equipo. `uv run paravit.py menu` guía paso a paso desde el
 terminal y `--help` describe cada comando.

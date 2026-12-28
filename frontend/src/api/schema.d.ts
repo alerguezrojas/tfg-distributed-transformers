@@ -10965,14 +10965,19 @@ export interface operations {
                     "application/json": components["schemas"]["DownloadState"];
                 };
             };
-            /** @description Validation Error */
+            /** @description It is on its way, or it needs PyTorch */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It cannot be downloaded */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };

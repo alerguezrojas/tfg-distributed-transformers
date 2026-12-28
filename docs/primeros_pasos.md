@@ -65,9 +65,12 @@ runs van a `logs/mi_equipo/`, separados de los del autor.
 ya trae los logs de los runs reales, así que la web se puede explorar ya mismo:
 
 ```bash
-(cd frontend && pnpm install --frozen-lockfile && pnpm build)   # una vez; necesita Node 24 y pnpm
-uv run paravit.py web                                           # http://127.0.0.1:8600
+./paravit web                                                   # http://127.0.0.1:8600
 ```
+
+Trae la interfaz ya construida de la versión publicada. Si trabajan en `develop` o cambian la interfaz, hay que construirla, con
+Node 24 y pnpm: `(cd frontend && pnpm install --frozen-lockfile && pnpm build)`. Las imágenes, las vistas en 3D y otros datos
+pesados no están en el repositorio: cómo traerlos de un equipo que los tenga, en [portatil.md](portatil.md).
 
 ## 4. Primer entrenamiento, pequeño
 
