@@ -18,6 +18,20 @@ que sirvan a la herramienta.
 *Bloque a bloque*, *Relieve de errores*), comparar dos runs imagen a imagen, *Qué run compensa* y completar runs ya terminados.
 Para verla: `./paravit web` (antes, `pnpm build` en `frontend/` si cambió el código de la interfaz).
 
+**Siguiente (28/12/2026, tras probar la web en un portátil con WSL): que vaya rápida sin ayuda.** Los datos se copiaron bien y
+`./paravit web --check` pasó entero, pero abrirla fue lento. En este orden:
+
+- [ ] `./paravit web` usa `.venv` si existe. En el portátil era un entorno completo antiguo: *Errores* y *Dentro del modelo* arrancan
+  ahí PyTorch para leer el catálogo de datasets (`ProfileStore.catalog`) y se quedaban cargando. Con `.venv-web` la nube
+  abrió bien. Sin GPU debería preferirse el pequeño, o leer antes el catálogo de `known_profiles.json`.
+- [ ] Limitar los hilos de OpenBLAS en la web (`OPENBLAS_NUM_THREADS=1`), sin que lo hereden los entrenamientos que lanza. Con un
+  solo núcleo, *Comparar* pasa de 11,7 a 1,9 s y *Relieve de errores* de 11,3 a 1,2 s.
+- [ ] Precargar las vistas de los runs recientes al arrancar: lo lento es la primera visita (365 vistas en 43 s con un núcleo).
+- [ ] *Relieve de errores* se quedó colgado en el portátil. Causa sin confirmar: en el equipo principal no se reproduce, ni con el
+  navegador seis veces más lento.
+- [ ] `.gitignore` reincluye `logs/**/*.log`, y eso manda sobre `.git/info/exclude`: si un run copiado con `receive` se sube después,
+  `git pull` se niega.
+
 **Hecho en la 1.21.0 (25 y 26/12/2026):**
 
 - [x] Completar los runs ya terminados con los pesos que guardaron: `paravit inspect` y el botón *Calcularlo* ([`inspeccion.md`](inspeccion.md#completar-un-run-ya-terminado-paravit-inspect)). Completados los 89 runs del autor que conservaban pesos (los datos están solo en su máquina: `inspect_*/` no se versiona).
