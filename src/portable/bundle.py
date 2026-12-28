@@ -62,10 +62,11 @@ def place(root: Path, name: str) -> Path | None:
 
 
 def ignore(root: Path, names: Iterable[str]) -> int:
-    """Tell git, only in this clone, to ignore those runs. They are the ones the other machine has not committed yet:
-    when it does, ``git pull`` would refuse to run over a file it does not know."""
+    """Tell git, only in this clone, to ignore those files, copied as they are on the other machine. They are of runs
+    it has not committed yet: when it does, ``git pull`` would refuse to run over a file it does not know. What git
+    ignores it replaces without a word, so the notes and comparisons (``logs/*.json``) of this machine never go here."""
     try:
-        pending = set(_untracked(root, "--exclude-standard")) & set(names)
+        pending = {n for n in _untracked(root, "--exclude-standard") if n.count("/") > 1} & set(names)
         if pending:
             where = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=root, capture_output=True, check=True)
             path = root / where.stdout.decode("utf-8").strip()

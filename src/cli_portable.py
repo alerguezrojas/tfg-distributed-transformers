@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Optional
+from zipfile import BadZipFile
 
 import typer
 from rich.progress import BarColumn, DownloadColumn, Progress, TimeRemainingColumn, TransferSpeedColumn
@@ -78,12 +79,15 @@ def receive(
             task = bar.add_task("Comparing", total=None)
             result = r.receive(origin, ROOT, lambda n, size: bar.update(task, description=f"{n} files", total=size),
                                lambda n: bar.advance(task, n))
-    except (r.CannotReceive, OSError) as err:
+    except (r.CannotReceive, OSError, BadZipFile) as err:
         raise _fail(err)
     console.print(f"[green]Done:[/green] {result.new} new, {result.same} already here.")
     if result.kept:
         console.print(f"{len(result.kept)} files of runs were already here with another content and stay as they were, "
                       f"for example {result.kept[0]}")
+    if result.changed:
+        console.print(f"[yellow]{len(result.changed)} files changed there while they were being copied, for example "
+                      f"{result.changed[0]}. To bring them: open `paravit share` again there, and repeat this.[/yellow]")
     if result.refused:
         console.print(f"[yellow]{len(result.refused)} files were left out: they are not of a kind that is shared.[/yellow]")
     console.print("Now: [bold]./paravit web[/bold]")

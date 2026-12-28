@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import socket
 import threading
@@ -20,6 +21,7 @@ from pathlib import Path
 PORT = 8601
 LIST = "list.json"
 MAX_WRONG = 20
+CHANGED = 410                                          # the file is not the one of the list any more
 _ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"          # without 0, O, 1 and I: it is typed by hand
 _BLOCK = 2**20
 
@@ -64,6 +66,7 @@ class Server(ThreadingHTTPServer):
 
     def __init__(self, files: dict[str, Path], entries: list[Entry], code: str, host: str = "0.0.0.0", port: int = PORT) -> None:
         self.paths = [files[e.name] for e in entries]
+        self.stamps = [(e.size, e.mtime) for e in entries]
         self.list = json.dumps([asdict(e) for e in entries]).encode("utf-8")
         self.code, self.wrong, self.sent = code, 0, 0
         self.lock = threading.Lock()
@@ -101,12 +104,20 @@ class _Handler(BaseHTTPRequestHandler):
             return None
         if not what.isascii() or not what.isdigit() or int(what) >= len(self.server.paths):
             return self._refuse(404)
+        position = int(what)
         try:
-            with open(self.server.paths[int(what)], "rb") as f:
-                self._head(self.server.paths[int(what)].stat().st_size)
+            f = open(self.server.paths[position], "rb")
+        except OSError:
+            return self._refuse(CHANGED)
+        try:
+            with f:
+                st = os.fstat(f.fileno())
+                if (st.st_size, int(st.st_mtime)) != self.server.stamps[position]:
+                    return self._refuse(CHANGED)
+                self._head(st.st_size)
                 while block := f.read(_BLOCK):
                     self.wfile.write(block)
-        except OSError:                          # the file is gone, or the other side closed
+        except OSError:                          # the other side closed
             self.close_connection = True
             return None
         with self.server.lock:

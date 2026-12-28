@@ -12,14 +12,14 @@ if ! command -v uv >/dev/null; then
   curl -LsSf https://astral.sh/uv/install.sh | sh
 elif [[ "$(uv run --help 2>&1)" != *--only-group* ]]; then
   echo "Actualizando uv, que es de una versión antigua..."
-  uv self update
+  uv self update || curl -LsSf https://astral.sh/uv/install.sh | sh      # instalado con pip, brew o apt
 fi
 
 args=("$@")
 case "${1:-}" in
   web)
     if [[ ! " $* " =~ \ --((no-)?open|check|help)\  ]]; then args+=(--open); fi ;;
-  share | receive | runs) ;;
+  share | receive | runs | --help | "") ;;
   *) exec uv run paravit.py "$@" ;;
 esac
 full=.venv/bin/python

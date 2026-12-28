@@ -2,7 +2,7 @@
 
 La web no importa torch: el *Predictor*, *Lanzar* y la estimación de cada run leen de ese fichero los
 parámetros, las operaciones y la memoria de cada red, así que responden también en un equipo sin torch
-(``paravit pack``, ``uv run --only-group web paravit.py web``). Lo que no esté en él se sigue midiendo en un
+(``./paravit web``, docs/portatil.md). Lo que no esté en él se sigue midiendo en un
 proceso aparte.
 
 Entran las redes de los runs de ``logs/`` tal como se entrenaron y, a 224 px, esas mismas redes y las de la

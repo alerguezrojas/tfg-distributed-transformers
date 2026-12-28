@@ -121,15 +121,60 @@ def test_a_run_with_another_content_stays_as_it_is(served):
     assert (away / "jobs/maps/saved/panda.npz").read_text() == "map"
 
 
-def test_a_file_cut_or_changed_on_the_way_is_not_left(served):
+def test_a_file_cut_on_the_way_is_not_left(served):
     server, _, away = served
     entries = json.loads(server.list)
-    entries[0]["sha256"] = "0" * 64
+    entries[0]["size"] += 1
     server.list = json.dumps(entries).encode()
     with pytest.raises(r.CannotReceive, match="did not arrive whole"):
         r.receive(_from(server), away)
     assert not (away / entries[0]["name"]).exists()
     assert not list(away.rglob("*.part"))
+
+
+def test_what_changes_there_meanwhile_does_not_stop_the_rest(served):
+    server, home, away = served
+    names = [e["name"] for e in json.loads(server.list)]
+    _write(home, names[names.index(f"{RUN}/train_02012026_000000.log")], "new run, one more epoch")
+    (home / "jobs/maps/saved/panda.npz").unlink()
+    entries = json.loads(server.list)
+    entries[names.index(f"{PHOTOS}/ben/metadata.parquet")]["sha256"] = "0" * 64
+    server.list = json.dumps(entries).encode()
+    result = r.receive(_from(server), away)
+    assert sorted(result.changed) == sorted([f"{PHOTOS}/ben/metadata.parquet", f"{RUN}/train_02012026_000000.log", "jobs/maps/saved/panda.npz"])
+    assert result.new == 2 and not any((away / n).exists() for n in result.changed)
+    assert not list(away.rglob("*.part"))
+
+
+def test_git_pull_does_not_replace_what_is_of_this_machine(served, tmp_path):
+    """What git ignores it replaces without a word: neither the notes nor a run kept as it was may be ignored."""
+    _, home, away = served
+    _write(home, "logs/run_notes.json", "notes of home")
+    _write(home, "logs/comparisons.json", "of home")
+    _write(away, "logs/run_notes.json", "notes of away")
+    mine = f"{RUN}/train_02012026_000000.log"
+    _write(away, mine, "mine")
+    files = bundle.collect(home, photos=False)
+    s.write_zip(files, s.listing(files), tmp_path / "x.zip")
+    assert sorted(r.receive(r.Zip(tmp_path / "x.zip"), away).kept) == [mine, "logs/run_notes.json"]
+    assert (away / "logs/comparisons.json").read_text() == "of home"
+    exclude = (away / ".git/info/exclude").read_text()
+    assert ".json" not in exclude and mine not in exclude
+
+
+@pytest.mark.parametrize(("theirs", "here", "taken"), [("1.2.3", None, True), ("1.2.2", None, False), ("1.2.3", "1.2.3", False)])
+def test_the_built_web_only_comes_if_it_is_of_this_version(clones, tmp_path, theirs, here, taken):
+    home, away = clones
+    _write(home, "pyproject.toml", f'[project]\nversion = "{theirs}"\n')
+    for root, version, text in ((home, theirs, "theirs"), (away, here, "mine")):
+        if version:
+            _write(root, "frontend/dist/version.txt", version)
+            _write(root, "frontend/dist/index.html", text)
+    files = bundle.collect(home, photos=False)
+    s.write_zip(files, s.listing(files), tmp_path / "x.zip")
+    r.receive(r.Zip(tmp_path / "x.zip"), away)
+    page = away / "frontend/dist/index.html"
+    assert (page.is_file() and page.read_text() == "theirs") is taken
 
 
 @pytest.mark.parametrize("name", [
@@ -278,9 +323,9 @@ def test_without_torch_it_answers_with_the_known_ones(tmp_path, monkeypatch):
 
 @pytest.fixture
 def no_torch(monkeypatch):
-    from src.api import classify, dataset_map, launch_routes
+    from src.api import classify, dataset_map, explore_routes, launch_routes
     from src.jobs import preflight
-    for module in (classify, dataset_map, launch_routes, preflight):
+    for module in (classify, dataset_map, explore_routes, launch_routes, preflight):
         monkeypatch.setattr(module, "has_torch", lambda: False)
 
 
@@ -288,8 +333,10 @@ def test_without_torch_the_routes_that_need_it_say_so(tmp_path, no_torch):
     from fastapi.testclient import TestClient
     from src.api.app import create_app
     client = TestClient(create_app(tmp_path, dist=tmp_path / "none"), base_url="http://127.0.0.1")
-    for path, action in (("/api/launch", "launch"), ("/api/benchmarks", "benchmark"), ("/api/datasets/panda/map", "map")):
-        answer = client.post(path, json={}, headers={"X-Paravit-Action": action})
+    a_dataset = {"kind": "dataset", "name": "medmnist_breast"}
+    for path, action, body in (("/api/launch", "launch", {}), ("/api/benchmarks", "benchmark", {}),
+                               ("/api/datasets/panda/map", "map", {}), ("/api/downloads", "download", a_dataset)):
+        answer = client.post(path, json=body, headers={"X-Paravit-Action": action})
         assert answer.status_code == 409 and "PyTorch" in answer.json()["detail"], path
 
 

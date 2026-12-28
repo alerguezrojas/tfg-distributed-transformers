@@ -20,8 +20,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO, Protocol
 
-from src.portable import PHOTOS, PROFILE, bundle, samples
-from src.portable.share import LIST, PORT, Entry, digest
+from src.portable import PHOTOS, PROFILE, bundle, frontend, samples
+from src.portable.share import CHANGED, LIST, PORT, Entry, digest
 
 WORKERS = 4
 _BLOCK = 2**20
@@ -31,6 +31,10 @@ _MAX_LIST_BYTES = 32 * 2**20
 
 class CannotReceive(RuntimeError):
     """The message says what to look at."""
+
+
+class Changed(CannotReceive):
+    """That file is no longer the one of the list: the others can still come."""
 
 
 class Source(Protocol):
@@ -73,6 +77,9 @@ class Network:
                                         "and are both machines on the same network?") from err
         if answer.status == 403:
             raise CannotReceive("the code is not right (or there were too many wrong ones: open `paravit share` again)")
+        if answer.status == CHANGED:
+            answer.read()
+            raise Changed(path)
         if answer.status != 200:
             raise CannotReceive(f"the other machine answered {answer.status} for {path}")
         return answer
@@ -121,6 +128,7 @@ class Result:
     same: int = 0
     kept: list[str] = field(default_factory=list)        # of a run, here with another content
     refused: list[str] = field(default_factory=list)     # may not go anywhere
+    changed: list[str] = field(default_factory=list)     # there, since ``share`` was opened
 
 
 def _is_same(path: Path, entry: Entry) -> bool:
@@ -137,7 +145,9 @@ def _write(source: Source, position: int, entry: Entry, target: Path, step: Call
                 dst.write(block)
                 size += len(block)
                 step(len(block))
-        if size != entry.size or found.hexdigest() != entry.sha256:
+        if size == entry.size and found.hexdigest() != entry.sha256:
+            raise Changed(entry.name)
+        if size != entry.size:
             raise CannotReceive(f"{entry.name} did not arrive whole. Run it again: it goes on from here")
         os.utime(part, (entry.mtime, entry.mtime))
         part.replace(target)
@@ -145,11 +155,27 @@ def _write(source: Source, position: int, entry: Entry, target: Path, step: Call
         part.unlink(missing_ok=True)
 
 
+def _write_or_name(source: Source, position: int, entry: Entry, target: Path, step: Callable[[int], None]) -> str:
+    """The name of the file if it has changed there since the list was made; empty if it is written."""
+    try:
+        _write(source, position, entry, target, step)
+    except Changed:
+        return entry.name
+    return ""
+
+
+def _fits(entries: list[Entry], root: Path) -> bool:
+    """Is the built frontend that comes the one of the version of this clone, and is it missing here?"""
+    mine = hashlib.sha256(frontend.version(root).encode("utf-8")).hexdigest()
+    return not frontend.is_current(root) and any(e.name == f"{bundle.DIST}/version.txt" and e.sha256 == mine for e in entries)
+
+
 def receive(source: Source, root: Path, start: Callable[[int, int], None] = lambda files, size: None,
             step: Callable[[int], None] = lambda size: None) -> Result:
     """Bring what is missing. ``start`` is told how many files and bytes there are to bring; ``step``, what arrives."""
     result, todo, photos = Result(), [], []
     entries = source.entries()
+    new_web = _fits(entries, root)
     with ThreadPoolExecutor(WORKERS) as pool:
         places = [bundle.place(root, e.name) for e in entries]
         same = list(pool.map(lambda pair: pair[0] is not None and _is_same(*pair), zip(places, entries)))
@@ -161,6 +187,8 @@ def receive(source: Source, root: Path, start: Callable[[int, int], None] = lamb
                 photos.append(entry.name.removeprefix(f"{PHOTOS}/"))
             if same[i]:
                 result.same += 1
+            elif entry.name.startswith(f"{bundle.DIST}/") and not new_web:
+                continue
             elif target.exists() and bundle.is_result(entry.name):
                 result.kept.append(entry.name)
             else:
@@ -173,9 +201,13 @@ def receive(source: Source, root: Path, start: Callable[[int, int], None] = lamb
         # The log of a run goes last: the web finds a run by it, and must not find one with half its files.
         for logs in (False, True):
             batch = [t for t in todo if (t[2].suffix == ".log") is logs]
-            for _ in pool.map(lambda t: _write(source, *t, step), batch):
-                result.new += 1
-    bundle.ignore(root, (e.name for e in entries if bundle.is_result(e.name)))
+            for name in pool.map(lambda t: _write_or_name(source, *t, step), batch):
+                if name:
+                    result.changed.append(name)
+                else:
+                    result.new += 1
+    apart = {*result.kept, *result.changed}
+    bundle.ignore(root, (e.name for e in entries if bundle.is_result(e.name) and e.name not in apart))
     if photos:
         profile = root / "configs" / "machines" / f"{PROFILE}.yaml"
         profile.write_text(samples.profile(photos, (root / PHOTOS).resolve()), encoding="utf-8")

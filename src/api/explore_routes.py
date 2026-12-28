@@ -9,6 +9,7 @@ from src.api.launch_routes import JobId, LaunchState, get_state, write_guard
 from src.explore import fetch, hub
 from src.i18n import tr
 from src.jobs import downloads
+from src.jobs.hardware import has_torch, no_torch
 
 router = APIRouter(prefix="/api", tags=["explore"])
 
@@ -65,6 +66,8 @@ def _refusal(err: fetch.Refused) -> HTTPException:
 def start_download(body: es.DownloadRequest, state: LaunchState = Depends(get_state),
                    explorer: explore.Explorer = Depends(get_explorer)) -> es.DownloadState:
     """Starts it as a detached process. Only names of the catalogue or datasets of Hugging Face; it checks the free space first."""
+    if body.kind == "dataset" and not has_torch():        # MedMNIST: its reader is one of PyTorch
+        raise HTTPException(status_code=409, detail=no_torch())
     try:
         downloads.start(body.kind, body.name, state.jobs_dir)
     except fetch.Refused as err:

@@ -45,8 +45,8 @@ las sitúa. Nada de esto se versiona.
 
 ## Qué no se puede hacer sin PyTorch
 
-Entrenar, medir la máquina, *Probar una imagen*, *Explicar*, completar un run y hacer el mapa de un dataset. La web lo dice en
-cada sitio. Para tenerlo, `uv sync` (unos 5 GB) y volver a abrirla; probar una imagen necesita además los pesos del run.
+Entrenar, medir la máquina, *Probar una imagen*, *Explicar*, completar un run, hacer el mapa de un dataset y descargar los de
+MedMNIST. La web lo dice en cada sitio. Para tenerlo, `uv sync` (unos 5 GB) y volver a abrirla; probar una imagen necesita además los pesos del run.
 
 ## Sin red entre los dos equipos
 
@@ -63,6 +63,7 @@ Con un pendrive o un disco:
 |---|---|
 | `receive` dice que no contesta | Que `share` siga abierto y que los dos estén en la misma red. Si el primer equipo tiene cortafuegos, abrir el puerto 8601 (`sudo ufw allow 8601/tcp`) y cerrarlo después (`sudo ufw delete allow 8601/tcp`) |
 | Se cortó a medias | Repetir la orden: sigue por donde iba |
+| Dice que hay ficheros que han cambiado | Un entrenamiento los estaba escribiendo. Al terminar, volver a abrir `share` y repetir `receive` |
 | Hay ficheros de runs con otro contenido | Se quedan como estaban en el equipo nuevo; `receive` dice cuántos |
 | El puerto 8600 está ocupado | La web ya está abierta en `http://127.0.0.1:8600`, o usar `--port 8601` |
 | En WSL no se abre el navegador | Abrir en Windows el enlace que sale en la terminal (`http://localhost:8600/?token=...`) |
