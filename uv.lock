@@ -3145,6 +3145,19 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+web = [
+    { name = "fastapi" },
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "pillow" },
+    { name = "psutil" },
+    { name = "pyarrow" },
+    { name = "pyyaml" },
+    { name = "rich" },
+    { name = "tifffile" },
+    { name = "typer" },
+    { name = "uvicorn" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -3181,6 +3194,19 @@ dev = [
     { name = "plantuml", specifier = ">=0.3.0" },
     { name = "pytest", specifier = ">=9.0.3" },
     { name = "ruff", specifier = ">=0.6.9" },
+]
+web = [
+    { name = "fastapi", specifier = ">=0.165.0" },
+    { name = "numpy", specifier = ">=2.4.4" },
+    { name = "pandas", specifier = ">=3.0.2" },
+    { name = "pillow", specifier = ">=12.2.0" },
+    { name = "psutil", specifier = ">=7.2.2" },
+    { name = "pyarrow", specifier = ">=23.0.1" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
+    { name = "rich", specifier = ">=13.0.0" },
+    { name = "tifffile", specifier = ">=2026.10.15" },
+    { name = "typer", specifier = ">=0.24.1" },
+    { name = "uvicorn", specifier = ">=0.46.0" },
 ]
 
 [[package]]

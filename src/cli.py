@@ -33,6 +33,7 @@ from src.training.strategies import get_strategy
 from src.cli_common import ROOT, console, parse_gpus, resolve_dataset_n, run_command, split_csv
 from src.cli_estimate import show_prediction
 from src.cli_jobs import detach_train, jobs_app
+from src.cli_portable import receive, share
 from src.commands import (
     STRATEGIES,
     build_benchmark_cmd,
@@ -140,6 +141,8 @@ def train(
 
 
 app.add_typer(jobs_app, name="jobs")
+app.command()(share)
+app.command()(receive)
 
 
 @app.command(name="estimate")
@@ -451,6 +454,19 @@ def sync(
     raise typer.Exit(rs.run_sync(profile.name, env, config, opts, every=every, echo=console.print))
 
 
+def _frontend_ready(root: Path) -> None:
+    """Bring the built frontend of this version if the one here is missing or of another version."""
+    from src.portable import frontend
+    if frontend.is_current(root):
+        return
+    try:
+        console.print(f"Bringing the web of version {frontend.version(root)}...")
+        frontend.bring(root)
+    except frontend.NotAvailable as err:
+        have = frontend.built_version(root)
+        console.print(f"[yellow]{err}." + (f" The one of version {have} is shown.[/yellow]" if have else "[/yellow]"))
+
+
 @app.command()
 def web(
     port: int = typer.Option(8600, help="Port of the web v2 server (always on 127.0.0.1)."),
@@ -458,15 +474,25 @@ def web(
                                   "local user who can reach the port could launch jobs)."),
     read_only: bool = typer.Option(False, "--read-only", help="Do not let the web launch or stop "
                                    "trainings (the Launch page only shows the jobs)."),
+    open_: bool = typer.Option(False, "--open", help="Open it in the browser when it is ready."),
+    check: bool = typer.Option(False, "--check", help="Ask it for everything its pages show, say what fails and close."),
 ) -> None:
     """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /."""
     from src.api import write_security
-    from src.api.app import DIST, dist_ready, serve
+    from src.api.app import DIST, dist_ready, port_taken, serve
 
+    _frontend_ready(DIST.parents[1])
     if not dist_ready():
         console.print(f"[yellow]The frontend is not built ({DIST} is missing). The API still "
                       "works; to build the UI:[/yellow]\n  cd frontend && pnpm install "
                       "--frozen-lockfile && pnpm build")
+    if port_taken(port):
+        console.print(f"[yellow]Port {port} is taken: the web may be open already at http://127.0.0.1:{port}. "
+                      f"For another one: --port {port + 1}[/yellow]")
+        raise typer.Exit(1)
+    if check:
+        from src.portable.check import run
+        raise typer.Exit(run(port))
     token = None
     url = f"http://127.0.0.1:{port}"
     if not no_token and not read_only:
@@ -477,14 +503,14 @@ def web(
                       "this browser can launch and stop jobs:")
     console.print(f"ParaViT-Lab web v2 at {url}  (OpenAPI schema: /openapi.json)"
                   + ("  [read-only]" if read_only else ""))
-    serve(port, read_only=read_only, token=token)
+    serve(port, read_only=read_only, token=token, open_url=url if open_ else None)
 
 
 @app.command(hidden=True)
 def dashboard() -> None:
     """Old name of the web (the Streamlit dashboard, removed in 2026): the same as `paravit web`."""
     console.print("[yellow]`paravit dashboard` is now `paravit web`.[/yellow]")
-    web(port=8600, no_token=False, read_only=False)
+    web(port=8600, no_token=False, read_only=False, open_=False, check=False)
 
 
 def _run_row(r) -> dict:

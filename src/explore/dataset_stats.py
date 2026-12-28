@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from PIL import Image
 
 from src.data.bigearthnet_classes import CLASSES
 
@@ -68,20 +69,18 @@ def class_distribution_approximate() -> pd.DataFrame:
     ])
 
 
+def patch_folder(root: Path, patch_id: str) -> Path:
+    """``root/scene_id/patch_id``, where the scene is the patch without its row and column."""
+    return Path(root) / "_".join(patch_id.rsplit("_", 2)[:-2]) / patch_id
+
+
 def load_rgb_image(root: Path, patch_id: str) -> "np.ndarray | None":
     """Load a patch's RGB proxy (B04, B03, B02) as an (H, W, 3) uint8 array.
 
     Applies a percentile stretch for display (Sentinel-2 reflectance is dark
     by default). Returns None if the TIF files are not reachable.
     """
-    try:
-        import rasterio
-    except ImportError:
-        return None
-
-    # patch dir: root/scene_id/patch_id/  where scene_id = patch_id sin _row_col
-    scene_id = "_".join(patch_id.rsplit("_", 2)[:-2])
-    patch_dir = Path(root) / scene_id / patch_id
+    patch_dir = patch_folder(root, patch_id)
     if not patch_dir.exists():
         return None
 
@@ -90,10 +89,10 @@ def load_rgb_image(root: Path, patch_id: str) -> "np.ndarray | None":
         tif = patch_dir / f"{patch_id}_{band}.tif"
         if not tif.exists():
             return None
-        try:
-            with rasterio.open(tif) as src:
-                bands.append(src.read(1).astype(np.float32))
-        except Exception:
+        try:                                     # one band per file, not compressed: Pillow reads it
+            with Image.open(tif) as src:
+                bands.append(np.asarray(src).astype(np.float32))
+        except (OSError, ValueError):
             return None
 
     img = np.stack(bands, axis=-1)

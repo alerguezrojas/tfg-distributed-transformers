@@ -9,7 +9,12 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import platform
+import socket
+import subprocess
 import threading
+import time
+import webbrowser
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
@@ -661,14 +666,49 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     return app
 
 
+def _open_when_ready(url: str, port: int, wait_s: float = 60) -> bool:
+    """Open ``url`` in the browser once the port answers."""
+    end = time.monotonic() + wait_s
+    while time.monotonic() < end:
+        if port_taken(port):
+            return open_browser(url)
+        time.sleep(0.2)
+    return False
+
+
+def port_taken(port: int) -> bool:
+    """Does anything answer on ``port`` of this machine?"""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(1)
+        return s.connect_ex((HOST, port)) == 0
+
+
+def in_wsl(release: str | None = None) -> bool:
+    return "microsoft" in (platform.release() if release is None else release).lower()
+
+
+def open_browser(url: str) -> bool:
+    """Open ``url`` in the browser of this machine; in WSL, in the one of Windows."""
+    if not in_wsl():
+        return webbrowser.open(url)
+    try:                                                 # it answers 1 even when it opens it
+        subprocess.run(["explorer.exe", url], stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return True
+
+
 def serve(port: int = DEFAULT_PORT, root: Path | None = None, read_only: bool = False,
-          token: str | None = None) -> None:
-    """Run the app with uvicorn on 127.0.0.1 (the host is not configurable)."""
+          token: str | None = None, open_url: str | None = None, log_level: str = "info") -> None:
+    """Run the app with uvicorn on 127.0.0.1 (the host is not configurable). ``open_url`` is opened in the
+    browser as soon as it answers."""
     import uvicorn
 
     app = create_app(root, read_only=read_only, token=token, index=IndexStore(root or ROOT))
     app.state.store.warm()
-    uvicorn.run(app, host=HOST, port=port, log_level="info")
+    if open_url:
+        threading.Thread(target=_open_when_ready, args=(open_url, port), daemon=True).start()
+    uvicorn.run(app, host=HOST, port=port, log_level=log_level)
 
 
 def dist_ready(dist: Path | None = None) -> bool:

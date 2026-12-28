@@ -283,6 +283,11 @@ class DatasetCatalog:
         return self._memoised("examples", info.name, found.layout, lambda: local.examples(
             info.name, found.layout, info.classes, info.task, len(entries)))
 
+    def examples_here(self, name: str) -> tuple[local.Layout, list[local.Example]]:
+        """Where ``name`` is on this machine and the examples of its classes that its page shows."""
+        info, found = self.info(name), self.locate(name)
+        return found.layout, [e for e in self._examples(info, found) if e is not None]
+
     # ── runs ───────────────────────────────────────────────────────────────────
 
     def _runs_of(self, name: str) -> list[RunInfo]:

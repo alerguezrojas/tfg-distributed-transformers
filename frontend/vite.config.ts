@@ -9,7 +9,12 @@ const version = /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(new URL("../pyproj
 
 // In development Vite serves the UI and proxies /api to the backend (`paravit web`, port 8600).
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // `paravit web` reads it to know whether the built frontend is of the version of the code.
+    { name: "version", generateBundle() { this.emitFile({ type: "asset", fileName: "version.txt", source: version }); } },
+  ],
   define: { __APP_VERSION__: JSON.stringify(version) },
   server: {
     host: "127.0.0.1",

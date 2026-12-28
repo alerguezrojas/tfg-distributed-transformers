@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# ParaViT-Lab en este equipo, sin preparar nada antes: ./paravit web
+#
+# Enseñar la web no necesita PyTorch: la primera vez se crea un entorno pequeño (.venv-web) solo para ella. Si el
+# entorno completo (.venv) ya está instalado y al día, se usa ese, y desde la web también se puede entrenar.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+export PATH="$HOME/.local/bin:$PATH"
+
+if ! command -v uv >/dev/null; then
+  echo "Instalando uv (https://docs.astral.sh/uv/)..."
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+fi
+
+args=("$@")
+case "${1:-}" in
+  web)
+    if [[ ! " $* " =~ \ --(open|check|help)\  ]]; then args+=(--open); fi ;;
+  share | receive | runs) ;;
+  *) exec uv run paravit.py "$@" ;;
+esac
+if [[ -d .venv ]] && uv sync --frozen --check --quiet 2>/dev/null; then
+  exec uv run --no-sync paravit.py "${args[@]}"
+fi
+export UV_PROJECT_ENVIRONMENT=.venv-web
+exec uv run --frozen --only-group web paravit.py "${args[@]}"
