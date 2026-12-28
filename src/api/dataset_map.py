@@ -17,6 +17,7 @@ from src.explore import dataset_local as local
 from src.explore.local import downloaded_models
 from src.i18n import tr
 from src.jobs import maps as jobs
+from src.jobs.hardware import has_torch, no_torch
 
 MAX_DOUBTFUL = 60           # sent, of the ones there are
 
@@ -41,6 +42,8 @@ def _why_not(catalog: DatasetCatalog, name: str, networks: set[str]) -> str:
                   "No tiene imágenes de entrenamiento: solo sirve para validación externa.")
     if not local.available(name, found.layout) or (name == "bigearthnet" and found.layout.root is None):
         return catalog.missing_hint(info)
+    if not has_torch():
+        return no_torch()
     if not networks:
         return tr("There is no network of timm on this machine. One can be downloaded in Models.",
                   "No hay ninguna red de timm en esta máquina. Se puede descargar una en Modelos.")

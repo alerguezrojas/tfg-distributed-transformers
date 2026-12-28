@@ -4,6 +4,24 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **La web en otro equipo** ([`docs/portatil.md`](docs/portatil.md)): `./paravit share` en el que tiene los datos y
+  `./paravit receive <dirección> <código>` en el otro copian por la red local, o con un `.zip`, lo que no está en GitHub (vistas en
+  3D, imágenes, mapas). Solo trae lo que falta y comprueba cada fichero.
+- **`./paravit web`**: abre la web en un clon recién hecho sin instalar nada antes. Monta un entorno pequeño sin PyTorch, trae la
+  interfaz construida de esa versión (ya no hacen falta Node ni pnpm) y abre el navegador, también el de Windows desde WSL.
+- `paravit web --check` pide a la web todo lo que enseña y dice qué falla.
+
+### Cambiado
+
+- Sin PyTorch, la web enseña lo mismo: las redes que usa ya vienen medidas. Lo que sí lo necesita (entrenar, medir, probar una
+  imagen, hacer un mapa) lo dice en su sitio.
+
+### Corregido
+
+- En un clon, los benchmarks salían en cualquier orden, porque iban por la fecha del fichero; ahora, por la suya.
+
 ## [1.21.0] - 2026-12-28
 
 ### Añadido

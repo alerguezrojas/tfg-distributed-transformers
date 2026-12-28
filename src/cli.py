@@ -474,7 +474,7 @@ def web(
                                   "local user who can reach the port could launch jobs)."),
     read_only: bool = typer.Option(False, "--read-only", help="Do not let the web launch or stop "
                                    "trainings (the Launch page only shows the jobs)."),
-    open_: bool = typer.Option(False, "--open", help="Open it in the browser when it is ready."),
+    open_: bool = typer.Option(False, "--open/--no-open", help="Open it in the browser when it is ready."),
     check: bool = typer.Option(False, "--check", help="Ask it for everything its pages show, say what fails and close."),
 ) -> None:
     """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /."""

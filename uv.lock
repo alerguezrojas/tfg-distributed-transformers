@@ -3147,9 +3147,11 @@ dev = [
 ]
 web = [
     { name = "fastapi" },
+    { name = "huggingface-hub" },
     { name = "numpy" },
     { name = "pandas" },
     { name = "pillow" },
+    { name = "plotly" },
     { name = "psutil" },
     { name = "pyarrow" },
     { name = "pyyaml" },
@@ -3197,9 +3199,11 @@ dev = [
 ]
 web = [
     { name = "fastapi", specifier = ">=0.165.0" },
+    { name = "huggingface-hub", specifier = ">=2.4.0" },
     { name = "numpy", specifier = ">=2.4.4" },
     { name = "pandas", specifier = ">=3.0.2" },
     { name = "pillow", specifier = ">=12.2.0" },
+    { name = "plotly", specifier = ">=6.7.0" },
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pyarrow", specifier = ">=23.0.1" },
     { name = "pyyaml", specifier = ">=6.0.3" },

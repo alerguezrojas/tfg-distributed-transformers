@@ -175,6 +175,7 @@ def receive(source: Source, root: Path, start: Callable[[int, int], None] = lamb
             batch = [t for t in todo if (t[2].suffix == ".log") is logs]
             for _ in pool.map(lambda t: _write(source, *t, step), batch):
                 result.new += 1
+    bundle.ignore(root, (e.name for e in entries if bundle.is_result(e.name)))
     if photos:
         profile = root / "configs" / "machines" / f"{PROFILE}.yaml"
         profile.write_text(samples.profile(photos, (root / PHOTOS).resolve()), encoding="utf-8")

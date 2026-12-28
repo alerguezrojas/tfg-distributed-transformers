@@ -11,7 +11,6 @@ The combinations the project already uses come measured in ``known_profiles.json
 """
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import re
@@ -22,6 +21,7 @@ import threading
 from pathlib import Path
 
 from src.data import hf_store
+from src.jobs.hardware import has_torch
 from src.performance_model import MODEL_TABLE, ModelSpec
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,10 +49,6 @@ def model_key(name: str, in_chans: int, num_classes: int, img_size: int) -> str:
 
 def dataset_key(name: str) -> str:
     return f"dataset|{name}"
-
-
-def has_torch() -> bool:
-    return importlib.util.find_spec("torch") is not None
 
 
 def _read(path: Path | None) -> dict[str, object]:

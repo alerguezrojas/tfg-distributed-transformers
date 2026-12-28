@@ -774,9 +774,13 @@ ficheros.
 ## 7. La web
 
 ```bash
-(cd frontend && pnpm install --frozen-lockfile && pnpm build)   # solo la primera vez o tras actualizar
-uv run paravit.py web                                           # http://127.0.0.1:8600
+./paravit web                                                   # http://127.0.0.1:8600
+./paravit web --check                                           # comprueba que todas las páginas contestan
 ```
+
+`./paravit` usa el entorno completo (`.venv`) si está instalado y, si no, uno pequeño sin PyTorch, que basta para verla. La interfaz
+construida viene con cada versión publicada; tras cambiarla: `(cd frontend && pnpm install --frozen-lockfile && pnpm build)`.
+Para verla en otro equipo con los mismos datos, `paravit share` y `paravit receive` ([portatil.md](portatil.md)).
 
 La web lee `logs/` y escucha solo en `127.0.0.1`; para usarla desde otro equipo, un túnel SSH. Al
 arrancar muestra un enlace con un código de un solo arranque: quien abra la web con ese enlace puede

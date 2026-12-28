@@ -16,13 +16,13 @@ class CannotShare(RuntimeError):
     """There is nothing to share from here; the message says why."""
 
 
-def _untracked_logs(root: Path) -> list[Path]:
+def _untracked(root: Path, *options: str) -> list[str]:
     """The files of ``logs/`` that are not in git: a clone already has the others."""
     try:
-        done = subprocess.run(["git", "ls-files", "-z", "--others", "--", LOGS], cwd=root, capture_output=True, check=True)
+        done = subprocess.run(["git", "ls-files", "-z", "--others", *options, "--", LOGS], cwd=root, capture_output=True, check=True)
     except (OSError, subprocess.CalledProcessError) as err:
         raise CannotShare("this is not a git clone") from err
-    return [root / n for n in done.stdout.decode("utf-8").split("\0") if n]
+    return [n for n in done.stdout.decode("utf-8").split("\0") if n]
 
 
 def _files(folder: Path) -> Iterable[Path]:
@@ -31,7 +31,7 @@ def _files(folder: Path) -> Iterable[Path]:
 
 def collect(root: Path, photos: bool = True) -> dict[str, Path]:
     """Every file to share, by its place in a clone."""
-    found = [*_untracked_logs(root), *_files(root / MAPS)]
+    found = [*(root / n for n in _untracked(root)), *_files(root / MAPS)]
     if frontend.is_current(root):
         found += _files(root / DIST)
     out = {p.relative_to(root).as_posix(): p for p in found
@@ -59,6 +59,22 @@ def place(root: Path, name: str) -> Path | None:
         return None
     target = root / pure
     return target if target.resolve().is_relative_to(root.resolve()) else None
+
+
+def ignore(root: Path, names: Iterable[str]) -> int:
+    """Tell git, only in this clone, to ignore those runs. They are the ones the other machine has not committed yet:
+    when it does, ``git pull`` would refuse to run over a file it does not know."""
+    try:
+        pending = set(_untracked(root, "--exclude-standard")) & set(names)
+        if pending:
+            where = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=root, capture_output=True, check=True)
+            path = root / where.stdout.decode("utf-8").strip()
+            path.parent.mkdir(exist_ok=True)
+            with open(path, "a", encoding="utf-8") as f:
+                f.writelines(f"/{n}\n" for n in sorted(pending))
+    except (CannotShare, OSError, subprocess.CalledProcessError):        # not a clone: there is no pull to trip
+        return 0
+    return len(pending)
 
 
 def is_result(name: str) -> bool:

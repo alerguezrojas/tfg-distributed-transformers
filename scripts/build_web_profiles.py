@@ -28,7 +28,7 @@ from src.api.profiles import KNOWN_CATALOG, KNOWN_PATH, ProfileStore, dataset_ke
 from src.api.service import RunStore  # noqa: E402
 
 IMG_SIZE = 224
-SAVE_EVERY = 20                 # what is measured is not lost if it is stopped
+SAVE_EVERY = 5                  # what is measured is not lost if it runs out of memory: run it again
 
 
 def _measure(args: list[str]):

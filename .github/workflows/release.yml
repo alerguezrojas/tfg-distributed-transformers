@@ -1,0 +1,54 @@
+name: Release
+
+# Adjunta a cada versión publicada la web ya construida, para que `./paravit web` funcione en un clon sin
+# Node ni pnpm (src/portable/frontend.py, docs/portatil.md). A mano: `gh workflow run release.yml -f tag=vX.Y.Z`.
+"on":
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Etiqueta de la versión (vX.Y.Z)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write               # subir el fichero a la versión
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.25.0
+          package_json_file: frontend/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file="paravit-frontend-${TAG#v}.zip"
+          test "v$(cat frontend/dist/version.txt)" = "$TAG"
+          (cd frontend/dist && zip -qr "../../$file" .)
+          gh release upload "$TAG" "$file" --clobber

@@ -5,11 +5,24 @@
 """
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 from dataclasses import dataclass, field
 from typing import Callable
 
+from src.i18n import tr
+
 Runner = Callable[[list[str]], str]
+
+
+def has_torch() -> bool:
+    """Is PyTorch installed? The small environment of ``./paravit web`` shows everything without it."""
+    return importlib.util.find_spec("torch") is not None
+
+
+def no_torch() -> str:
+    return tr("PyTorch is not installed on this machine, and this needs it. To install it: uv sync, and open the web again.",
+              "PyTorch no está instalado en esta máquina, y hace falta para esto. Para instalarlo: uv sync, y volver a abrir la web.")
 
 _GPU_QUERY = ["nvidia-smi", "--query-gpu=index,name,uuid,memory.total,memory.used,utilization.gpu",
               "--format=csv,noheader,nounits"]
