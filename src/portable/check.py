@@ -78,10 +78,10 @@ def check(port: int, per_dataset: int = 1, say: Callable[[str], None] = print) -
     known = routes(json.loads(ask("/openapi.json", must=True)) or {"paths": {}})
     for path in known:
         if "{" not in path:
-            ask(path, must=True)
-    runs = json.loads(ask("/api/runs")) or []
+            ask(path)
+    runs = json.loads(ask("/api/runs", must=True)) or []
     result.runs = len(runs)
-    names = [d["name"] for d in (json.loads(ask("/api/datasets")) or {}).get("datasets", [])]
+    names = [d["name"] for d in json.loads(ask("/api/datasets", must=True)) or []]
     for name in names:
         ask(f"/api/datasets/{quote(name)}", must=True)
         page = json.loads(ask(f"/api/datasets/{quote(name)}/map")) or {}

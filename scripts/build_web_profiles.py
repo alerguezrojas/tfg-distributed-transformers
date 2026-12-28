@@ -38,8 +38,9 @@ def _measure(args: list[str]):
     return worker._dataset(args[1]) if args[0] == "dataset" else worker._catalog()
 
 
-def wanted(root: Path) -> tuple[set[tuple[str, int, int, int]], dict]:
-    """``(name, channels, classes, pixels)`` of every network to measure, and the catalogue of datasets."""
+def wanted(root: Path) -> tuple[list[tuple[str, int, int, int]], dict]:
+    """``(name, channels, classes, pixels)`` of every network to measure, the ones of the runs first, and the
+    catalogue of datasets."""
     asked: set[tuple[str, int, int, int]] = set()
 
     def note(args: list[str]):
@@ -56,8 +57,8 @@ def wanted(root: Path) -> tuple[set[tuple[str, int, int, int]], dict]:
     inputs = {(d["in_channels"], len(d["classes"])) for d in catalog.values()} | {
         (3, len(m["classes"])) for m in (predictor.profiles.catalog() or {}).values()}
     names = predictor.known_models()
-    asked |= {(n, c, k, IMG_SIZE) for n in names for c, k in inputs if table_spec(n, c, IMG_SIZE) is None}
-    return asked, catalog
+    others = {(n, c, k, IMG_SIZE) for n in names for c, k in inputs if table_spec(n, c, IMG_SIZE) is None}
+    return [*sorted(asked), *sorted(others - asked)], catalog
 
 
 def _save(out: dict[str, object]) -> None:
@@ -73,7 +74,7 @@ def main() -> None:
     old = {} if args.all or not KNOWN_PATH.is_file() else json.loads(KNOWN_PATH.read_text(encoding="utf-8"))
     asked, catalog = wanted(args.root)
     out: dict[str, object] = {KNOWN_CATALOG: catalog, **{dataset_key(n): worker._dataset(n) for n in catalog}}
-    keys = {model_key(*shape): shape for shape in sorted(asked)}
+    keys = {model_key(*shape): shape for shape in asked}
     out |= {k: old[k] for k in keys if k in old}
     missing = [k for k in keys if k not in out]
     for i, key in enumerate(missing, 1):

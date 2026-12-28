@@ -479,7 +479,7 @@ def web(
 ) -> None:
     """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /."""
     from src.api import write_security
-    from src.api.app import DIST, dist_ready, port_taken, serve
+    from src.api.app import DIST, dist_ready, port_taken, serve, url_of
 
     _frontend_ready(DIST.parents[1])
     if not dist_ready():
@@ -487,14 +487,14 @@ def web(
                       "works; to build the UI:[/yellow]\n  cd frontend && pnpm install "
                       "--frozen-lockfile && pnpm build")
     if port_taken(port):
-        console.print(f"[yellow]Port {port} is taken: the web may be open already at http://127.0.0.1:{port}. "
+        console.print(f"[yellow]Port {port} is taken: the web may be open already at {url_of(port)}. "
                       f"For another one: --port {port + 1}[/yellow]")
         raise typer.Exit(1)
     if check:
         from src.portable.check import run
         raise typer.Exit(run(port))
     token = None
-    url = f"http://127.0.0.1:{port}"
+    url = url_of(port)
     if not no_token and not read_only:
         token = write_security.new_token()
         where = write_security.write_token_file(token)

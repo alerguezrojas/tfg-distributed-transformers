@@ -317,6 +317,38 @@ def test_the_benchmarks_go_by_the_date_of_their_name(tmp_path):
     assert [p.stem[10:] for p in discover_benchmark_csvs(tmp_path)] == ["02012027_090000", "19122026_103358", "27052026_160313"]
 
 
+def _check(root, monkeypatch, lines):
+    from fastapi.testclient import TestClient
+    from src.api.app import create_app
+    from src.portable import check
+    client = TestClient(create_app(root, dist=root / "frontend" / "dist"), base_url="http://127.0.0.1", raise_server_exceptions=False)
+    asked = []
+
+    def get(port, path):
+        asked.append(path)
+        answer = client.get(path)
+        return answer.status_code, answer.content
+    monkeypatch.setattr(check, "_get", get)
+    return check.check(0, say=lines.append), asked
+
+
+def test_the_check_asks_for_every_page_and_says_what_fails(tmp_path, monkeypatch):
+    from src.api import datasets
+    from tests.unit.test_run_import import RUN as FILES, STAMP
+    _write(tmp_path, "frontend/dist/index.html", "<html>")
+    for name, data in FILES.items():
+        path = _write(tmp_path, f"logs/kaggle/panda/ddp/vit/{name}")
+        path.write_bytes(data if isinstance(data, bytes) else data.encode())
+    lines = []
+    result, asked = _check(tmp_path, monkeypatch, lines)
+    assert (result.runs, result.failed, lines) == (1, [], [])
+    assert result.asked == len(asked) and {"/", "/api/datasets/panda", f"/api/runs/{STAMP}", f"/api/runs/{STAMP}/errors"} <= set(asked)
+    assert not any("stream" in p or "/hub/" in p for p in asked)
+    monkeypatch.setattr(datasets.DatasetCatalog, "info", lambda *a: 1 / 0)
+    result, _ = _check(tmp_path, monkeypatch, lines)
+    assert "/api/datasets/panda: 500" in result.failed and any("FAILS /api/datasets/panda (500)" in x for x in lines)
+
+
 # ── The browser ─────────────────────────────────────────────────────────────────────────────
 
 def test_in_wsl_it_opens_the_browser_of_windows(monkeypatch):
@@ -326,6 +358,9 @@ def test_in_wsl_it_opens_the_browser_of_windows(monkeypatch):
     monkeypatch.setattr(app.subprocess, "run", lambda cmd, **kw: ran.append(cmd))
     monkeypatch.setattr(app.webbrowser, "open", lambda url: opened.append(url) or True)
     monkeypatch.setattr(app, "in_wsl", lambda: True)
-    assert app.open_browser("http://127.0.0.1:8600/") and ran == [["explorer.exe", "http://127.0.0.1:8600/"]]
+    assert app.url_of(8600) == "http://localhost:8600"
+    assert app.open_browser("http://localhost:8600/?token=x")
+    assert ran == [["rundll32.exe", "url.dll,FileProtocolHandler", "http://localhost:8600/?token=x"]]
     monkeypatch.setattr(app, "in_wsl", lambda: False)
+    assert app.url_of(8600) == "http://127.0.0.1:8600"
     assert app.open_browser("http://127.0.0.1:8600/") and opened == ["http://127.0.0.1:8600/"] and len(ran) == 1

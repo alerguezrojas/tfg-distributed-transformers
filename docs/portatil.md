@@ -65,7 +65,7 @@ Con un pendrive o un disco:
 | Se cortó a medias | Repetir la orden: sigue por donde iba |
 | Hay ficheros de runs con otro contenido | Se quedan como estaban en el equipo nuevo; `receive` dice cuántos |
 | El puerto 8600 está ocupado | La web ya está abierta en `http://127.0.0.1:8600`, o usar `--port 8601` |
-| En WSL no se abre el navegador | Abrir en Windows el enlace que sale en la terminal |
+| En WSL no se abre el navegador | Abrir en Windows el enlace que sale en la terminal (`http://localhost:8600/?token=...`) |
 
 ## Seguridad
 

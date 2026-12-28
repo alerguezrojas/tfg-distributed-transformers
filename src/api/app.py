@@ -687,15 +687,23 @@ def in_wsl(release: str | None = None) -> bool:
     return "microsoft" in (platform.release() if release is None else release).lower()
 
 
+def url_of(port: int) -> str:
+    """The address for the browser. From Windows, a program in WSL is at ``localhost``, not always at 127.0.0.1."""
+    return f"http://{'localhost' if in_wsl() else HOST}:{port}"
+
+
 def open_browser(url: str) -> bool:
     """Open ``url`` in the browser of this machine; in WSL, in the one of Windows."""
     if not in_wsl():
         return webbrowser.open(url)
-    try:                                                 # it answers 1 even when it opens it
-        subprocess.run(["explorer.exe", url], stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return True
+    for folder in ("", "/mnt/c/Windows/System32/"):       # the folders of Windows may not be in PATH
+        try:
+            subprocess.run([f"{folder}rundll32.exe", "url.dll,FileProtocolHandler", url], stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=20)
+            return True
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return False
 
 
 def serve(port: int = DEFAULT_PORT, root: Path | None = None, read_only: bool = False,
